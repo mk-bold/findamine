@@ -4,18 +4,22 @@ import nextConfig from "../../next.config";
 import { metadata as home } from "@/app/page";
 import { metadata as browse } from "@/app/(app)/browse/page";
 import { metadata as standards } from "@/app/(app)/browse/standards/layout";
+import { metadata as privacy } from "@/app/privacy/page";
+import { metadata as terms } from "@/app/terms/page";
 import sitemap from "@/app/sitemap";
 import robots from "@/app/robots";
 
 describe("public search canonicals", () => {
   it("gives every public sitemap page its own apex canonical", () => {
-    expect([home, browse, standards].map((m) => m.alternates?.canonical)).toEqual([
+    expect([home, browse, standards, privacy, terms].map((m) => m.alternates?.canonical)).toEqual([
       "https://findamine.app/",
       "https://findamine.app/browse",
       "https://findamine.app/browse/standards",
+      "https://findamine.app/privacy",
+      "https://findamine.app/terms",
     ]);
     expect(sitemap().map((entry) => entry.url)).toEqual(
-      [home, browse, standards].map((m) => m.alternates?.canonical),
+      [home, browse, standards, privacy, terms].map((m) => m.alternates?.canonical),
     );
   });
 
@@ -44,7 +48,7 @@ describe("public search canonicals", () => {
 
   it("keeps child profiles and authenticated pages out of the sitemap and crawler rules", () => {
     expect(sitemap().map((entry) => new URL(entry.url).pathname)).toEqual([
-      "/", "/browse", "/browse/standards",
+      "/", "/browse", "/browse/standards", "/privacy", "/terms",
     ]);
     expect(robots().rules).toEqual(expect.arrayContaining([
       expect.objectContaining({ disallow: expect.arrayContaining(["/leaderboard", "/dashboard", "/admin", "/play"]) }),

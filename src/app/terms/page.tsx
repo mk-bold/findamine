@@ -6,6 +6,7 @@ import { OPERATOR_NAME, PRIVACY_PATH } from "@/lib/constants/legal";
 export const metadata: Metadata = {
   title: "Terms of Use",
   description: "The rules for playing Findamine, posting content, and staying safe outdoors.",
+  alternates: { canonical: "https://findamine.app/terms" },
 };
 
 const SECTIONS = [

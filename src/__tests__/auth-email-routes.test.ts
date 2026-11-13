@@ -49,9 +49,14 @@ vi.mock("@/lib/services/auth-emails", async (importOriginal) => ({
   sendPasswordResetEmail: h.sendPasswordResetEmail,
 }));
 
-import { POST as register } from "@/app/api/v1/auth/register/route";
+import { POST as registerRoute } from "@/app/api/v1/auth/register/route";
 import { POST as forgotPassword } from "@/app/api/v1/auth/forgot-password/route";
-import { POST as resendVerification } from "@/app/api/v1/auth/resend-verification/route";
+import { POST as resendVerificationRoute } from "@/app/api/v1/auth/resend-verification/route";
+
+// Routes wrapped in withLogging take Next's route context as a required second argument.
+const ROUTE_CONTEXT = { params: Promise.resolve({}) };
+const register = (req: NextRequest) => registerRoute(req, ROUTE_CONTEXT);
+const resendVerification = (req: NextRequest) => resendVerificationRoute(req, ROUTE_CONTEXT);
 
 function post(path: string, body: unknown): NextRequest {
   return new NextRequest(`http://localhost:3000${path}`, {

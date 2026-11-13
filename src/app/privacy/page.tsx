@@ -6,6 +6,7 @@ import { OPERATOR_LEGAL_NAME, OPERATOR_NAME, SITE_DOMAIN, TERMS_PATH } from "@/l
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description: "What Findamine collects, why, who it is shared with, and the choices you have.",
+  alternates: { canonical: "https://findamine.app/privacy" },
 };
 
 /**
