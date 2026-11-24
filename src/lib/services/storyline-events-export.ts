@@ -114,6 +114,7 @@ export async function generateStorylineEventsExport(config: ExportConfig): Promi
       .eq("study_id", config.studyId)
       .is("withdrawn_at", null)
       .order("user_id", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
   if (enrollments.length === 0) return "";
@@ -131,6 +132,7 @@ export async function generateStorylineEventsExport(config: ExportConfig): Promi
         .select("user_id, exposure_number, notice_style, audience_level, delivered_at, displayed_at, dismissed_at, dismissed_auto, link_clicked_at, dwell_ms, conditions")
         .in("user_id", userIds)
         .order("delivered_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
     ),
     fetchAllRows<CheckinEventLite>((from, to) =>
@@ -139,6 +141,7 @@ export async function generateStorylineEventsExport(config: ExportConfig): Promi
         .select("user_id, notification_id, cadence, exposure_number, action, reason, latency_ms, created_at, conditions")
         .in("user_id", userIds)
         .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
     ),
   ]);

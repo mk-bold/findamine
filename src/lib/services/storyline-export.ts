@@ -352,6 +352,7 @@ export async function loadStorylineColumns(
         .select("user_id, event_type, metadata, norm_exposure_id, created_at")
         .in("user_id", userIds)
         .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
     ),
     rowsOf<SchemeSelectionLite>(
@@ -362,6 +363,7 @@ export async function loadStorylineColumns(
               .select("user_id, source, scheme_before, scheme_after, ratings, display_order, dwell_ms")
               .in("user_id", userIds)
               .order("created_at", { ascending: true })
+              .order("id", { ascending: true })
               .range(from, to)
         : null
     ),
@@ -373,6 +375,7 @@ export async function loadStorylineColumns(
               .select("user_id, exposure_number, notice_style, audience_level, delivered_at, displayed_at, dismissed_at, dismissed_auto, link_clicked_at, dwell_ms")
               .in("user_id", userIds)
               .order("delivered_at", { ascending: true })
+              .order("id", { ascending: true })
               .range(from, to)
         : null
     ),
@@ -384,6 +387,7 @@ export async function loadStorylineColumns(
               .select("user_id, notification_id, cadence, exposure_number, action, reason, latency_ms, created_at")
               .in("user_id", userIds)
               .order("created_at", { ascending: true })
+              .order("id", { ascending: true })
               .range(from, to)
         : null
     ),
@@ -395,6 +399,7 @@ export async function loadStorylineColumns(
               .select("id, user_id, share_shown, created_at")
               .in("user_id", userIds)
               .order("created_at", { ascending: true })
+              .order("id", { ascending: true })
               .range(from, to)
         : null
     ),
@@ -407,6 +412,7 @@ export async function loadStorylineColumns(
               .in("user_id", userIds)
               .in("event_type", [...REFERRAL_EVENT_TYPES])
               .order("created_at", { ascending: true })
+              .order("id", { ascending: true })
               .range(from, to)
         : null
     ),

@@ -13,6 +13,7 @@ import {
   generateWithdrawalsExport,
 } from "@/lib/services/pilot-export";
 import { generatePlaySessionsExport } from "@/lib/services/play-sessions-export";
+import { generateSocialEventsExport, generateSocialTiesExport } from "@/lib/services/social-export";
 
 const FORMATS: ExportFormat[] = ["csv", "tsv", "json"];
 
@@ -32,6 +33,8 @@ export async function GET(request: NextRequest) {
     // (screen views, app state, client errors, forfeit-notice events) and
     // "withdrawals" (Study ID + dates only). "play_sessions": one row per hunt
     // played, with its clue delivery mode and assigned order group (083).
+    // "social_events" (follows, unfollows, crew joins and crew audience
+    // approvals, long format) and "social_ties" (ties as they stand now).
     // Every dataset is keyed by Study ID.
     const dataset = searchParams.get("dataset") || "participants";
 
@@ -51,6 +54,10 @@ export async function GET(request: NextRequest) {
                 ? await generateAppEventsExport({ studyId, format })
                 : dataset === "play_sessions"
                   ? await generatePlaySessionsExport({ studyId, format })
+                : dataset === "social_events"
+                  ? await generateSocialEventsExport({ studyId, format })
+                : dataset === "social_ties"
+                  ? await generateSocialTiesExport({ studyId, format })
                 : dataset === "withdrawals"
                   ? await generateWithdrawalsExport({ studyId, format })
                   : await generateResearchExport({ studyId, format });

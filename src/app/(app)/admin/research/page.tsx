@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getStudyHealth, getDefaultStudyId } from "@/lib/services/research-dashboard";
 import ResearchExportButtons from "@/components/admin/research-export-buttons";
+import StudyPulsePanel from "@/components/admin/study-pulse";
+import { getStudyPulse } from "@/lib/services/research-pulse";
+import { logger } from "@/lib/utils/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +30,16 @@ export default async function ResearchPage() {
   }
 
   const studyId = await getDefaultStudyId();
-  const health = studyId ? await getStudyHealth(studyId) : null;
+  const [health, pulse] = studyId
+    ? await Promise.all([
+        getStudyHealth(studyId),
+        // The pulse is a convenience: if one of its reads fails, show the rest of the page.
+        getStudyPulse(studyId).catch((error: unknown) => {
+          logger.error("research.pulse_failed", { error: error instanceof Error ? error.message : String(error) });
+          return null;
+        }),
+      ])
+    : [null, null];
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-4">
@@ -64,6 +76,8 @@ export default async function ResearchPage() {
             <Stat label="With snapshots" value={`${health.logging.with_snapshots} (${pct(health.logging.with_snapshots, health.logging.participants)})`} />
             <Stat label="Events (24h)" value={health.logging.events_last_24h} />
           </div>
+
+          {pulse && <StudyPulsePanel pulse={pulse} />}
 
           {/* Cell balance */}
           <section className="mb-8">

@@ -44,6 +44,11 @@ export const PLAY_SESSION_HEADERS = [
   // New columns go last, so the columns before them keep their positions.
   "navigation_help",
   "scoring_version",
+  // Hunt performance: the session total, plus stops finished and the sum of
+  // their scores from find_completions (a check on total_score).
+  "total_score",
+  "stops_completed",
+  "stop_score_sum",
 ];
 
 export interface SessionExportRow {
@@ -54,6 +59,13 @@ export interface SessionExportRow {
   started_at: string | null;
   completed_at: string | null;
   metadata: Record<string, unknown> | null;
+  total_score?: number | null;
+}
+
+/** Per-session stop stats from find_completions. */
+export interface SessionStopStats {
+  completed: number;
+  scoreSum: number;
 }
 
 interface EnrollmentKey {
@@ -84,7 +96,8 @@ export function playSessionRows(
   sessions: ReadonlyArray<SessionExportRow>,
   studyHuntIds: ReadonlySet<string>,
   /** Hunts on scoring version 2; every other hunt is on version 1. */
-  v2HuntIds: ReadonlySet<string> = new Set()
+  v2HuntIds: ReadonlySet<string> = new Set(),
+  stopStats: ReadonlyMap<string, SessionStopStats> = new Map()
 ): string[][] {
   const byUser = new Map(enrollments.map((e) => [e.user_id, e]));
   return sessions.flatMap((s) => {
@@ -102,6 +115,9 @@ export function playSessionRows(
       studyHuntIds.has(s.hunt_id) ? "1" : "0",
       sessionNavigationHelpColumn(s.metadata),
       v2HuntIds.has(s.hunt_id) ? "2" : "1",
+      typeof s.total_score === "number" ? String(s.total_score) : "",
+      String(stopStats.get(s.id)?.completed ?? 0),
+      String(stopStats.get(s.id)?.scoreSum ?? 0),
     ]];
   });
 }
@@ -116,7 +132,7 @@ export async function generatePlaySessionsExport(config: ExportConfig): Promise<
     (ids, from, to) =>
       supabase
         .from("play_sessions")
-        .select("id, user_id, hunt_id, status, started_at, completed_at, metadata")
+        .select("id, user_id, hunt_id, status, started_at, completed_at, metadata, total_score")
         .in("user_id", ids)
         .order("started_at", { ascending: true })
         .order("id", { ascending: true })
@@ -124,9 +140,35 @@ export async function generatePlaySessionsExport(config: ExportConfig): Promise<
   );
 
   const hunts = await loadHuntFlags(supabase, sessions);
-  const rows = playSessionRows(enrollments, sessions, hunts.studyHuntIds, hunts.v2HuntIds);
+  const stopStats = await loadStopStats(supabase, sessions);
+  const rows = playSessionRows(enrollments, sessions, hunts.studyHuntIds, hunts.v2HuntIds, stopStats);
   if (rows.length === 0) return "";
   return serialize(PLAY_SESSION_HEADERS, rows, config.format);
+}
+
+/** Stops completed and their score sum per session, from find_completions. */
+async function loadStopStats(
+  supabase: Awaited<ReturnType<typeof createSupabaseServiceClient>>,
+  sessions: ReadonlyArray<SessionExportRow>
+): Promise<Map<string, SessionStopStats>> {
+  const stats = new Map<string, SessionStopStats>();
+  if (sessions.length === 0) return stats;
+  const rows = await fetchAllByIds<{ play_session_id: string; completed_at: string | null; score: number | null }>(
+    sessions.map((s) => s.id),
+    (ids, from, to) =>
+      supabase
+        .from("find_completions")
+        .select("play_session_id, completed_at, score")
+        .in("play_session_id", ids)
+        .order("id", { ascending: true })
+        .range(from, to)
+  );
+  for (const r of rows) {
+    if (!r.completed_at) continue;
+    const cur = stats.get(r.play_session_id) ?? { completed: 0, scoreSum: 0 };
+    stats.set(r.play_session_id, { completed: cur.completed + 1, scoreSum: cur.scoreSum + (r.score ?? 0) });
+  }
+  return stats;
 }
 
 interface HuntFlags {

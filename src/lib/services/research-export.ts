@@ -175,6 +175,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
       .eq("study_id", config.studyId)
       .is("withdrawn_at", null)
       .order("user_id", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
 
@@ -205,6 +206,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
         .select("user_id, effective_band")
         .in("user_id", ids)
         .order("user_id", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
   );
   const bandByUser = new Map(profiles.map((p) => [p.user_id, p.effective_band ?? ""]));
@@ -222,6 +224,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
         .eq("granted", true)
         .is("revoked_at", null)
         .order("signed_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
   );
   const consentVersionByUser = new Map(consents.map((c) => [c.user_id, c.form_version ?? ""]));
@@ -235,6 +238,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
         .select("user_id, level, treatment_dimensions(name)")
         .in("user_id", ids)
         .order("user_id", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
   );
 
@@ -269,6 +273,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
           .select("play_session_id, completed_at")
           .in("play_session_id", ids)
           .order("play_session_id", { ascending: true })
+          .order("id", { ascending: true })
           .range(from, to)
     );
     for (const f of finds) {
@@ -289,6 +294,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
         .select("user_id, amount, source_type")
         .in("user_id", ids)
         .order("user_id", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
   );
   for (const p of ledger) {
@@ -304,6 +310,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
       .select("recruiter_id")
       .in("recruiter_id", ids)
       .order("recruiter_id", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
   for (const m of minions) inc(minionCount, m.recruiter_id);
@@ -328,6 +335,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
       .select("user_id, index_value, source, created_at, visibility")
       .in("user_id", ids)
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
   for (const s of snapshots) {
@@ -370,6 +378,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
       .select("user_id, event_type, metadata, created_at")
       .in("user_id", ids)
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
   for (const e of pEvents) {
@@ -455,6 +464,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
           .in("user_id", ids)
           .in("survey_id", surveyIds)
           .order("user_id", { ascending: true })
+          .order("id", { ascending: true })
           .range(from, to)
     );
     for (const d of deliveries) {
@@ -485,6 +495,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
         .in("user_id", ids)
         .in("survey_id", surveyIds)
         .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
     );
     const latestAnswerAt = new Map<string, string>();
@@ -684,6 +695,7 @@ export async function generateTrajectoryExport(config: ExportConfig): Promise<st
       .eq("study_id", config.studyId)
       .is("withdrawn_at", null)
       .order("user_id", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
 
@@ -711,6 +723,7 @@ export async function generateTrajectoryExport(config: ExportConfig): Promise<st
       .select("user_id, index_value, source, unset, treatment, privacy_default, conditions, created_at")
       .in("user_id", ids)
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
 
@@ -728,6 +741,7 @@ export async function generateTrajectoryExport(config: ExportConfig): Promise<st
         .in("user_id", ids)
         .eq("source_type", "referral")
         .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
   );
   const referralsByUser = new Map<string, { amount: number | null; created_at: string }[]>();
@@ -812,6 +826,7 @@ export async function generateEventsExport(config: ExportConfig): Promise<string
       .eq("study_id", config.studyId)
       .is("withdrawn_at", null)
       .order("user_id", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
 
@@ -845,6 +860,7 @@ export async function generateEventsExport(config: ExportConfig): Promise<string
       )
       .in("user_id", ids)
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, to)
   );
 

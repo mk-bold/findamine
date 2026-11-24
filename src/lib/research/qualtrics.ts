@@ -74,14 +74,23 @@ export interface TwoWaveConfig {
 
 const SURVEY_ID_RE = /^SV_[A-Za-z0-9]{8,24}$/;
 
-function instant(value: string | undefined): number | null {
-  if (!value) return null;
-  const ms = Date.parse(value);
+/** Ends in Z or a ±hh:mm / ±hhmm offset. A value without one would be read as UTC on the server. */
+const HAS_OFFSET_RE = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+/**
+ * An env instant in ms, or null. Tolerates the whitespace and quotes that
+ * pasting into a dashboard or piping into `vercel env add` leaves behind, and
+ * refuses a value with no offset rather than guessing its time zone.
+ */
+export function instant(value: string | undefined): number | null {
+  const trimmed = (value ?? "").trim().replace(/^["']|["']$/g, "").trim();
+  if (!trimmed || !HAS_OFFSET_RE.test(trimmed)) return null;
+  const ms = Date.parse(trimmed);
   return Number.isFinite(ms) ? ms : null;
 }
 
 function surveyId(value: string | undefined): string | null {
-  const trimmed = (value ?? "").trim();
+  const trimmed = (value ?? "").trim().replace(/^["']|["']$/g, "").trim();
   return SURVEY_ID_RE.test(trimmed) ? trimmed : null;
 }
 

@@ -21,6 +21,32 @@ function getResend(): Resend {
 const FROM_ADDRESS = process.env.EMAIL_FROM || "findamine <noreply@findamine.app>";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://findamine.app";
 
+/**
+ * Retries after a per-second rate limit. Kept small so sign-up (which sends
+ * inside the request) waits at most about 3 s in total.
+ */
+export const RATE_LIMIT_RETRIES = 2;
+
+/** True for Resend's short-lived per-second limit, not for daily/monthly quota errors. */
+export function isPerSecondRateLimit(error: { name?: string; message?: string }): boolean {
+  if (/quota/i.test(`${error.name ?? ""} ${error.message ?? ""}`)) return false;
+  return error.name === "rate_limit_exceeded";
+}
+
+/**
+ * Full-jitter exponential backoff: a random wait in [250 ms, 1 s] then
+ * [250 ms, 2 s], so a room of simultaneous senders spreads out instead of
+ * retrying in lockstep.
+ */
+export function rateLimitBackoffMs(attempt: number, random: () => number = Math.random): number {
+  const cap = 1000 * 2 ** attempt;
+  return Math.round(250 + random() * (cap - 250));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export interface SendResult {
   success: boolean;
   id?: string;
@@ -33,19 +59,27 @@ export interface SendResult {
  */
 export async function sendEmail(opts: { to: string; subject: string; html: string }): Promise<SendResult> {
   try {
-    const { data, error } = await getResend().emails.send({
-      from: FROM_ADDRESS,
-      to: opts.to,
-      subject: opts.subject,
-      html: opts.html,
-    });
+    for (let attempt = 0; ; attempt++) {
+      const { data, error } = await getResend().emails.send({
+        from: FROM_ADDRESS,
+        to: opts.to,
+        subject: opts.subject,
+        html: opts.html,
+      });
 
-    if (error) {
+      if (!error) return { success: true, id: data?.id };
+
+      // A classroom signing up at once trips Resend's per-second limit; that
+      // clears within a second or two, so wait and try again. Daily or
+      // monthly quota errors do not clear, so they fail straight away.
+      if (isPerSecondRateLimit(error) && attempt < RATE_LIMIT_RETRIES) {
+        await sleep(rateLimitBackoffMs(attempt));
+        continue;
+      }
+
       console.error("Email send error:", error);
       return { success: false, error: error.message };
     }
-
-    return { success: true, id: data?.id };
   } catch (err) {
     console.error("Email service error:", err);
     return {

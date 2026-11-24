@@ -228,3 +228,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     { status: 201 }
   );
 });
+
+// Sign-up sends the confirmation email inside the request, with short
+// retries when the email provider rate-limits a classroom signing up at once.
+export const maxDuration = 30;

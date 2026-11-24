@@ -77,11 +77,25 @@ describe("playSessionRows", () => {
       "study_hunt",
       "navigation_help",
       "scoring_version",
+      "total_score",
+      "stops_completed",
+      "stop_score_sum",
     ]);
     expect(rows).toEqual([
-      ["FM-ABC234", "s1", "h1", "completed", "2026-11-02T00:00:00.000Z", "2026-11-02T01:00:00.000Z", "1.0000", "assigned_order", "2", "1", "", "1"],
-      ["FM-ABC234", "s3", "h2", "completed", "2026-11-02T00:00:00.000Z", "2026-11-02T01:00:00.000Z", "1.0000", "fixed_order", "", "0", "medium", "2"],
+      ["FM-ABC234", "s1", "h1", "completed", "2026-11-02T00:00:00.000Z", "2026-11-02T01:00:00.000Z", "1.0000", "assigned_order", "2", "1", "", "1", "", "0", "0"],
+      ["FM-ABC234", "s3", "h2", "completed", "2026-11-02T00:00:00.000Z", "2026-11-02T01:00:00.000Z", "1.0000", "fixed_order", "", "0", "medium", "2", "", "0", "0"],
     ]);
+  });
+
+  it("adds the session total and its finished stops", () => {
+    const rows = playSessionRows(
+      [enrollment],
+      [session({ total_score: 1840 })],
+      new Set(),
+      new Set(),
+      new Map([["s1", { completed: 2, scoreSum: 1840 }]])
+    );
+    expect(rows[0].slice(-3)).toEqual(["1840", "2", "1840"]);
   });
 
   it("puts every hunt on scoring version 1 unless it is named as version 2", () => {
@@ -110,7 +124,11 @@ describe("generatePlaySessionsExport", () => {
         { study_id: "st1", user_id: "u1", participant_code: "FM-ABC234", enrolled_at: "2026-11-01T00:00:00.000Z", withdrawn_at: null },
         { study_id: "st1", user_id: "u2", participant_code: "FM-WDRAWN", enrolled_at: "2026-11-01T00:00:00.000Z", withdrawn_at: "2026-11-03T00:00:00.000Z" },
       ],
-      play_sessions: [session(), session({ id: "s2", user_id: "u2" })],
+      play_sessions: [session({ total_score: 950 }), session({ id: "s2", user_id: "u2" })],
+      find_completions: [
+        { id: "c1", play_session_id: "s1", completed_at: "2026-11-02T00:10:00.000Z", score: 900 },
+        { id: "c2", play_session_id: "s1", completed_at: null, score: 50 },
+      ],
       hunts: [{ id: "h1", metadata: { study_hunt: true, scoring_version: 2, scoring_solve_window_min: 777, clue_orders: [["x"]] } }],
     });
     const csv = await generatePlaySessionsExport({ studyId: "st1", format: "csv" });
@@ -118,7 +136,7 @@ describe("generatePlaySessionsExport", () => {
     expect(lines[0]).toBe(PLAY_SESSION_HEADERS.join(","));
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain("FM-ABC234,s1,h1");
-    expect(lines[1].endsWith(",assigned_order,2,1,,2")).toBe(true);
+    expect(lines[1].endsWith(",assigned_order,2,1,,2,950,1,900")).toBe(true);
     // Only the study flag and the scoring version are read from hunt metadata.
     expect(csv).not.toContain("777");
     expect(csv).not.toContain("scoring_solve_window_min");
