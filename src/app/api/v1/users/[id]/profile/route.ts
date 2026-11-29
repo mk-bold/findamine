@@ -13,6 +13,7 @@ import {
 import { getViewerRelationships, resolveViewerRelationship } from "@/lib/utils/viewer";
 import { sumLedger } from "@/lib/utils/points";
 import { withComparableTotals } from "@/lib/hunts/scoring-version";
+import { displayAvatarUrl } from "@/lib/media/avatar-display";
 
 interface FriendRow {
   requester_id: string;
@@ -145,7 +146,9 @@ export async function GET(
       friends_list: friendsList,
     };
 
-    const filtered = filterFullProfileForViewer(full, visibility, relationship, viewerCtx);
+    const visible = filterFullProfileForViewer(full, visibility, relationship, viewerCtx);
+    // Signed only after filtering, so a hidden avatar never gets a URL.
+    const filtered = { ...visible, avatar_url: await displayAvatarUrl(supabase, visible.avatar_url) };
     const hiddenFields =
       relationship === "self"
         ? []

@@ -26,6 +26,12 @@ interface PhotoPickerProps {
   children: ReactNode;
   /** Camera only, no library: for photos that prove the player is at a stop. */
   cameraOnly?: boolean;
+  /**
+   * Web only: the file input's `capture` hint. "environment" (default) opens
+   * the rear camera on phones; false lets the browser offer the photo library
+   * too (e.g. a profile picture).
+   */
+  webCapture?: "environment" | "user" | false;
 }
 
 /**
@@ -37,7 +43,7 @@ interface PhotoPickerProps {
  * yet, plus a "Choose from library" option (the system photo picker, which
  * needs no permission).
  */
-export function PhotoPicker({ onFile, disabled, className, children, cameraOnly = false }: PhotoPickerProps) {
+export function PhotoPicker({ onFile, disabled, className, children, cameraOnly = false, webCapture = "environment" }: PhotoPickerProps) {
   const native = useIsNative();
   const [showPrimer, setShowPrimer] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,7 +56,7 @@ export function PhotoPicker({ onFile, disabled, className, children, cameraOnly 
         <input
           type="file"
           accept="image/*"
-          capture="environment"
+          capture={webCapture || undefined}
           className="sr-only"
           disabled={disabled}
           onChange={async (e) => {

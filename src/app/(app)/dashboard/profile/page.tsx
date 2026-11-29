@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Award, Brain, ChevronRight, CircleUserRound, Trophy, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatRow } from "@/components/ui/progress";
-import { initialsOf } from "@/components/home/home-data";
+import { AvatarEditor } from "./avatar-editor";
 import { BadgeShelf } from "./badge-shelf";
 import { SettingsList } from "./settings-list";
 import { profileSubtitle } from "./profile-format";
@@ -128,22 +128,14 @@ export default function ProfilePage() {
   return (
     <main className="mx-auto max-w-3xl px-4 pb-4 pt-6">
       {/* Stats header */}
-      <header className="flex items-center gap-4">
-        <div
-          className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-juniper-tint font-[family-name:var(--font-display)] text-[26px] font-semibold text-juniper"
-          aria-hidden="true"
-        >
-          {initialsOf(profile.display_name)}
-        </div>
-        <div className="min-w-0">
-          <h1 className="m-0 truncate font-[family-name:var(--font-display)] text-[30px] font-semibold leading-tight text-themed-text">
-            {profile.display_name || "Explorer"}
-          </h1>
-          <p className="m-0 text-[15px] text-themed-muted">
-            {profileSubtitle(profile.role, profile.created_at)}
-          </p>
-        </div>
-      </header>
+      <AvatarEditor displayName={profile.display_name} role={profile.role} avatarUrl={profile.avatar_url}>
+        <h1 className="m-0 truncate font-[family-name:var(--font-display)] text-[30px] font-semibold leading-tight text-themed-text">
+          {profile.display_name || "Explorer"}
+        </h1>
+        <p className="m-0 text-[15px] text-themed-muted">
+          {profileSubtitle(profile.role, profile.created_at)}
+        </p>
+      </AvatarEditor>
 
       {/* A failed stats load says so instead of showing zeros. */}
       {statsFailed && !stats ? (

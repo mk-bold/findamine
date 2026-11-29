@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { displayAvatarUrl } from "@/lib/media/avatar-display";
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,7 +30,12 @@ export async function GET(request: NextRequest) {
       throw new ApiError(404, "User profile not found");
     }
 
-    return Response.json({ user: { ...profile, age_band: bandRow?.effective_band ?? null } });
+    // avatar_url is stored as a path in the private avatars bucket: send a
+    // short-lived signed URL the page can show.
+    const avatarUrl = await displayAvatarUrl(supabase, profile.avatar_url);
+    return Response.json({
+      user: { ...profile, avatar_url: avatarUrl, age_band: bandRow?.effective_band ?? null },
+    });
   } catch (error) {
     return errorResponse(error);
   }
