@@ -12,6 +12,19 @@ import {
   clampStep,
 } from "@/lib/onboarding/steps";
 import { clearTourActive, hasPrivacyTourParam, markTourActive } from "@/lib/onboarding/tour-mode";
+import {
+  logTourEvent,
+  logTourEventNow,
+  newTourRun,
+  readTourRun,
+  saveTourRun,
+  tourPayload,
+  withViewedStep,
+  type TourAwayReason,
+  type TourPosition,
+  type TourRun,
+  type TourSkipMethod,
+} from "@/lib/onboarding/tour-tracking";
 import { tabsFor } from "./nav-links";
 import { TourCard, TourSpotlight } from "./tour-card";
 import { useTourAnchor } from "./use-tour-anchor";
@@ -104,6 +117,7 @@ export function restartOnboardingTour(): void {
     // The event below still opens the tour in this page.
   }
   saveStep(0);
+  saveTourRun(null); // a replay is a new run in the tour telemetry
   window.dispatchEvent(new Event(REPLAY_EVENT));
 }
 
@@ -136,6 +150,11 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
   const [step, setStep] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
   const storageKeyRef = useRef<string | null>(null);
+  // Tour telemetry (tour-tracking.ts): the current run, the last step logged
+  // as viewed (so re-renders don't repeat it), and whether the user left.
+  const runRef = useRef<TourRun | null>(null);
+  const lastViewRef = useRef<string | null>(null);
+  const awayRef = useRef(false);
 
   // The consent / first-choice gates render above the tour. While one of them
   // (or any other modal) is open the tour stands down entirely: not rendered,
@@ -155,6 +174,8 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
   const destination = onboardingDestination(role);
   const finalCta = finalCtaLabel(role);
   const { rect, settled } = useTourAnchor(current?.anchor, `${index}:${current?.id}`, visible);
+  const stepId = current?.id;
+  const total = steps.length;
 
   const open = useCallback((at: number) => {
     markTourActive();
@@ -213,7 +234,12 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
 
   // Settings asked for the tour again while this page is open.
   useEffect(() => {
-    const reopen = () => open(0);
+    const reopen = () => {
+      runRef.current = null;
+      lastViewRef.current = null;
+      awayRef.current = false;
+      open(0);
+    };
     window.addEventListener(REPLAY_EVENT, reopen);
     return () => window.removeEventListener(REPLAY_EVENT, reopen);
   }, [open]);
@@ -228,6 +254,73 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
   useEffect(() => {
     if (show) saveStep(index);
   }, [show, index]);
+
+  // Tour telemetry: start (or resume after a reload) the first time the tour
+  // is actually on screen, not while a gate hides it, then log each step view.
+  useEffect(() => {
+    if (!visible || !stepId) return;
+    const at: TourPosition = { index, id: stepId, total };
+    let run = runRef.current;
+    if (!run) {
+      const saved = readTourRun();
+      run = saved ?? newTourRun(replayRequested());
+      void logTourEvent(saved ? "tour_resumed" : "tour_started", tourPayload(run, at, saved ? { reason: "reload" } : {}));
+    }
+    const viewKey = `${run.id}:${index}`;
+    if (lastViewRef.current !== viewKey) {
+      lastViewRef.current = viewKey;
+      run = withViewedStep(run, stepId);
+      void logTourEvent("tour_step_viewed", tourPayload(run, at));
+    }
+    runRef.current = run;
+    saveTourRun(run);
+  }, [visible, index, stepId, total]);
+
+  // Leaving mid-tour (app backgrounded, tab closed, page unloaded) is logged as
+  // abandoned, sent right away; coming back to the app logs a resume.
+  useEffect(() => {
+    if (!show || !stepId) return;
+    const at: TourPosition = { index, id: stepId, total };
+    const leave = (reason: TourAwayReason) => {
+      const run = runRef.current;
+      if (!run || awayRef.current) return;
+      awayRef.current = true;
+      logTourEventNow("tour_abandoned", tourPayload(run, at, { reason }));
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        leave("hidden");
+        return;
+      }
+      const run = runRef.current;
+      if (run && awayRef.current) {
+        awayRef.current = false;
+        void logTourEvent("tour_resumed", tourPayload(run, at, { reason: "foreground" }));
+      }
+    };
+    const onPageHide = () => leave("page_hide");
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [show, index, stepId, total]);
+
+  /** Log how the run ended and forget it. */
+  const endRun = useCallback(
+    (outcome: "tour_completed" | "tour_skipped", method?: TourSkipMethod) => {
+      const run = runRef.current;
+      if (run && stepId) {
+        void logTourEvent(outcome, tourPayload(run, { index, id: stepId, total }, method ? { method } : {}));
+      }
+      runRef.current = null;
+      lastViewRef.current = null;
+      awayRef.current = false;
+      saveTourRun(null);
+    },
+    [index, stepId, total]
+  );
 
   const end = useCallback(async () => {
     setShow(false);
@@ -248,16 +341,21 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
 
   // Skip / Escape: dismiss and stay put — unless the tour left the user on the
   // read-only privacy view, which only exists for the tour.
-  const handleSkip = useCallback(() => {
-    void end();
-    if (hasPrivacyTourParam(window.location.search)) router.replace("/dashboard");
-  }, [end, router]);
+  const handleSkip = useCallback(
+    (method: TourSkipMethod) => {
+      endRun("tour_skipped", method);
+      void end();
+      if (hasPrivacyTourParam(window.location.search)) router.replace("/dashboard");
+    },
+    [end, endRun, router]
+  );
 
   // Finish: dismiss AND propel the user into their first fun moment.
   const handleFinish = useCallback(() => {
+    endRun("tour_completed");
     void end();
     router.push(destination);
-  }, [end, router, destination]);
+  }, [end, endRun, router, destination]);
 
   const handleNext = useCallback(() => {
     if (index < steps.length - 1) setStep(index + 1);
@@ -269,7 +367,7 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
     if (!visible) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        handleSkip();
+        handleSkip("escape");
         return;
       }
       if (e.key === "Tab" && cardRef.current) {
@@ -321,7 +419,7 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
           reducedMotion={reducedMotion}
           onBack={() => setStep(index - 1)}
           onNext={handleNext}
-          onSkip={handleSkip}
+          onSkip={() => handleSkip("button")}
         />
       )}
     </div>

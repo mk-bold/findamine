@@ -26,6 +26,7 @@ import { fetchAllByIds, fetchAllRows } from "@/lib/utils/paginate";
 import { preT3Index, T3_TIMEPOINT, type IndexPoint } from "@/lib/utils/pre-t3-index";
 import { IN_APP_SURVEYS_ENABLED } from "@/lib/research/study-config";
 import { loadQualtricsColumns } from "@/lib/services/pilot-export";
+import { loadTourColumns } from "@/lib/services/tour-export";
 
 export type ExportFormat = "csv" | "tsv" | "json";
 
@@ -534,6 +535,8 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
   const storyline = await loadStorylineColumns(supabase, userIds, dimensionNames);
   // Qualtrics schedule: subset flags, when each wave opened, launches (082).
   const qualtrics = await loadQualtricsColumns(supabase, config.studyId);
+  // Welcome tour: started / completed / skipped / partial (tour-export.ts).
+  const tour = await loadTourColumns(supabase, enrollments);
 
   const num = (n: number | undefined, dp = 0) =>
     n === undefined ? "" : dp > 0 ? n.toFixed(dp) : String(n);
@@ -580,6 +583,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
     ...surveyHeaders,
     ...qualtrics.headers,
     ...storyline.headers,
+    ...tour.headers,
   ];
 
   const rows: string[][] = [];
@@ -661,6 +665,7 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
       ...surveyValues,
       ...qualtrics.valuesFor(userId),
       ...storyline.valuesFor(userId),
+      ...tour.valuesFor(userId),
     ]);
   }
 

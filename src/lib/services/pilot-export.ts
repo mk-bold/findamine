@@ -27,6 +27,7 @@ export const APP_EVENT_TYPES = [
   "screen_view",
   "app_state",
   "client_error",
+  "tour",
   "forfeit_notice_eligible",
   "forfeit_notice_viewed",
 ] as const;

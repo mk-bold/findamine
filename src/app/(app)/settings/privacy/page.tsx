@@ -33,7 +33,10 @@ const VISIBILITY_LEVELS: VisibilityLevel[] = ["nobody", "team", "class", "everyo
 /** How the participant arrived: an S4 check-in or an S6 score notice (`?from=`). */
 const ENTRY_SOURCES = ["checkin", "notice"] as const;
 
-/** Marks the first block of whichever controls are on screen, for the welcome tour. */
+/**
+ * Welcome-tour spotlight, on the page header only: the tour presents the
+ * screen as a whole and never singles out one category or field.
+ */
 const TOUR_ANCHOR = { "data-tour-anchor": PRIVACY_TOUR_ANCHOR };
 
 type OverrideChoice = "inherit" | "see" | "hidden";
@@ -609,10 +612,13 @@ export default function PrivacySettingsPage() {
           below it changes. Leaving with unsaved edits is still logged as an
           abandon by the unmount handler above. */}
       <BackButton fallbackHref="/settings" className="mb-3" />
-      <h1 className="text-base font-bold text-gray-900 mb-1">Privacy Settings</h1>
-      <p className="text-xs text-gray-500 mb-4">
-        Choose who can see different parts of your profile. You can change these anytime.
-      </p>
+      {/* Welcome-tour spotlight: the page as a whole, the same in every arm. */}
+      <div {...TOUR_ANCHOR}>
+        <h1 className="text-base font-bold text-gray-900 mb-1">Privacy Settings</h1>
+        <p className="text-xs text-gray-500 mb-4">
+          Choose who can see different parts of your profile. You can change these anytime.
+        </p>
+      </div>
 
       {/* S5 descriptive norm line (migration 062), descriptive arm only. */}
       {normLine && (
@@ -699,7 +705,7 @@ export default function PrivacySettingsPage() {
 
       {/* HIGH-friction gate: controls stay collapsed behind one more step. */}
       {ready && !controlsRevealed && (
-        <div {...TOUR_ANCHOR} className="rounded-lg border border-gray-200 bg-white p-4 mb-6">
+        <div className="rounded-lg border border-gray-200 bg-white p-4 mb-6">
           <p className="text-sm text-gray-700 mb-1">
             Your profile is currently using your saved sharing preferences.
           </p>
@@ -718,7 +724,7 @@ export default function PrivacySettingsPage() {
 
       {/* SIMPLE treatment: one master toggle */}
       {showControls && treatment === "simple" && (
-        <div {...TOUR_ANCHOR} className="space-y-3 mb-6">
+        <div className="space-y-3 mb-6">
           <p className="text-sm font-medium text-gray-700">Who can see your profile?</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {VISIBILITY_LEVELS.map((level) => {
@@ -745,7 +751,7 @@ export default function PrivacySettingsPage() {
       {/* MODERATE treatment: 3 categories × 3 levels */}
       {showControls && treatment === "moderate" && (
         <div className="space-y-4 mb-6">
-          {CATEGORIES.map((cat, catIndex) => {
+          {CATEGORIES.map((cat) => {
             // Highlight a level only when every field in the category shares it;
             // if the fields disagree (mixed), highlight nothing rather than
             // misrepresenting the state with the first field's value.
@@ -754,7 +760,7 @@ export default function PrivacySettingsPage() {
             const currentLevel = allSame ? fieldLevels[0] : null;
 
             return (
-              <div key={cat.key} {...(catIndex === 0 ? TOUR_ANCHOR : {})} className="rounded-lg border border-gray-200 p-3">
+              <div key={cat.key} className="rounded-lg border border-gray-200 p-3">
                 <p className="text-sm font-medium text-gray-900 mb-1">{cat.label}</p>
                 <p className="text-xs text-gray-600 mb-2">
                   {cat.fields.map((f) => f.label).join(", ")}
@@ -787,8 +793,8 @@ export default function PrivacySettingsPage() {
       {/* COMPLEX treatment: per-field × 4 levels */}
       {showControls && treatment === "complex" && (
         <div className="space-y-2 mb-6">
-          {PROFILE_FIELDS.map((field, fieldIndex) => (
-            <div key={field.key} {...(fieldIndex === 0 ? TOUR_ANCHOR : {})} className="rounded-lg border border-gray-200 p-3">
+          {PROFILE_FIELDS.map((field) => (
+            <div key={field.key} className="rounded-lg border border-gray-200 p-3">
               <div className="flex items-start justify-between mb-1">
                 <div>
                   <p className="text-sm font-medium text-gray-900">{field.label}</p>

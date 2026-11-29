@@ -10,7 +10,8 @@
 
 import { eventEnvelope } from "@/lib/telemetry/envelope";
 
-export type ClientEventType = "screen_view" | "app_state" | "client_error";
+/** `tour`: welcome-tour progress (lib/onboarding/tour-tracking.ts). */
+export type ClientEventType = "screen_view" | "app_state" | "client_error" | "tour";
 
 export const FLUSH_MS = 10_000;
 export const FLUSH_AT = 20;
@@ -64,13 +65,16 @@ export async function flushClientEvents(keepalive = false): Promise<void> {
   }
 }
 
-/** Queue one event. Never throws. */
+/**
+ * Queue one event. Never throws or rejects. The promise settles once the event
+ * is queued, so a page-hide handler can flush right after it.
+ */
 export function logClientEvent(
   eventType: ClientEventType,
   eventName: string,
   payload: Record<string, unknown> = {}
-): void {
-  void (async () => {
+): Promise<void> {
+  return (async () => {
     try {
       const envelope = await eventEnvelope();
       queue = [
