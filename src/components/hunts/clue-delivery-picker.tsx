@@ -11,18 +11,25 @@ import { cn } from "@/lib/utils/cn";
 interface ClueDeliveryPickerProps {
   /** Radio group name; unique per form. */
   name: string;
-  value: ClueDelivery;
+  /** The chosen option, or null when the creator has not chosen yet (nothing is checked). */
+  value: ClueDelivery | null;
   onChange: (mode: ClueDelivery) => void;
   disabled?: boolean;
+  /** Inline message shown under the options, e.g. "Choose one" when the form was submitted without a choice. */
+  error?: string;
 }
 
 /**
  * The four ways a hunt can hand out clues (lib/play/clue-delivery.ts), as a
  * radio group. Shared by the new-hunt form and the hunt settings.
  */
-export function ClueDeliveryPicker({ name, value, onChange, disabled = false }: ClueDeliveryPickerProps) {
+export function ClueDeliveryPicker({ name, value, onChange, disabled = false, error }: ClueDeliveryPickerProps) {
   return (
-    <fieldset className="space-y-1.5" disabled={disabled}>
+    <fieldset
+      className="space-y-1.5"
+      disabled={disabled}
+      aria-describedby={error ? `${name}-error` : undefined}
+    >
       <legend className="text-sm font-medium text-gray-700 mb-1">How clues are given</legend>
       {CLUE_DELIVERY_MODES.map((mode) => {
         const id = `${name}-${mode}`;
@@ -53,6 +60,11 @@ export function ClueDeliveryPicker({ name, value, onChange, disabled = false }: 
           </label>
         );
       })}
+      {error && (
+        <p id={`${name}-error`} role="alert" className="pt-1 text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

@@ -8,11 +8,16 @@ import {
   VALID_DIFFICULTY_PROGRESSIONS, validateEnum, clampInt, sanitizeForPrompt,
 } from "@/lib/utils/ai-validation";
 import { DEFAULT_GRADE_BAND, gradeBandFor } from "@/lib/utils/grade-bands";
+import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 
 export async function POST(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    // "Build with AI" is limited to admins and researchers (lib/hunts/ai-builder-access).
+    if (!canUseAiHuntBuilder(user)) {
+      throw new ApiError(403, "Build with AI is not available for this account.");
+    }
     await aiLimiter.check(request, user.id);
 
     const body = await request.json();

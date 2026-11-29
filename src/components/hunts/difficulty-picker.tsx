@@ -13,9 +13,12 @@ import { cn } from "@/lib/utils/cn";
 interface DifficultyPickerProps {
   /** Radio group name; unique per form. */
   name: string;
-  value: NavigationHelp;
+  /** The chosen option, or null when the creator has not chosen yet (nothing is checked). */
+  value: NavigationHelp | null;
   onChange: (level: NavigationHelp) => void;
   disabled?: boolean;
+  /** Inline message shown under the options, e.g. "Choose one" when the form was submitted without a choice. */
+  error?: string;
 }
 
 /**
@@ -23,9 +26,13 @@ interface DifficultyPickerProps {
  * (lib/play/navigation-help.ts). A radio group shared by the new-hunt form and
  * the hunt settings.
  */
-export function DifficultyPicker({ name, value, onChange, disabled = false }: DifficultyPickerProps) {
+export function DifficultyPicker({ name, value, onChange, disabled = false, error }: DifficultyPickerProps) {
   return (
-    <fieldset className="space-y-1.5" disabled={disabled}>
+    <fieldset
+      className="space-y-1.5"
+      disabled={disabled}
+      aria-describedby={error ? `${name}-error` : undefined}
+    >
       <legend className="text-sm font-medium text-gray-700 mb-1">Difficulty: how much help players get finding each stop</legend>
       {NAVIGATION_HELP_LEVELS.map((level) => {
         const id = `${name}-${level}`;
@@ -56,7 +63,12 @@ export function DifficultyPicker({ name, value, onChange, disabled = false }: Di
           </label>
         );
       })}
-      {hidesPlace(value) && <p className="pt-1 text-xs text-gray-600">{NAVIGATION_HELP_CREATOR_NOTE}</p>}
+      {error && (
+        <p id={`${name}-error`} role="alert" className="pt-1 text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
+      {value !== null && hidesPlace(value) && <p className="pt-1 text-xs text-gray-600">{NAVIGATION_HELP_CREATOR_NOTE}</p>}
     </fieldset>
   );
 }
