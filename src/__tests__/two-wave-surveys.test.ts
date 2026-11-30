@@ -8,6 +8,7 @@ import {
   waveOpensAt,
   END_FALLBACK_DAY,
   FOUR_WAVE_PLAN,
+  MIDWEEK_FALLBACK_DAY,
   START_FALLBACK_HOURS,
   TWO_WAVE_PLAN,
   WAVE_DEFINITIONS,
@@ -21,12 +22,15 @@ const DAY = 24 * HOUR;
 const FROM = "2026-11-30T00:00:00-07:00";
 const ENROLLED = "2026-11-30T17:00:00.000Z"; // Monday 10:00 Mountain Time
 const PILOT_ENROLLED = "2026-11-18T17:00:00.000Z";
+const MIDWEEK_OPENS = "2026-12-04T08:00:00-07:00";
 const END_OPENS = "2026-12-08T08:00:00-07:00";
 const after = (iso: string, ms: number) => new Date(Date.parse(iso) + ms);
 
 const ENV = {
   QUALTRICS_TWO_WAVE_FROM: FROM,
   QUALTRICS_START_SURVEY_ID: "SV_startSURVEY0001",
+  QUALTRICS_MIDWEEK_SURVEY_ID: "SV_midweekSURVEY03",
+  QUALTRICS_MIDWEEK_OPENS_AT: MIDWEEK_OPENS,
   QUALTRICS_END_SURVEY_ID: "SV_endSURVEY00002",
   QUALTRICS_END_OPENS_AT: END_OPENS,
 };
@@ -52,7 +56,9 @@ describe("two-wave survey config", () => {
     expect(CONFIG).toEqual({
       fromMs: Date.parse(FROM),
       startSurveyId: "SV_startSURVEY0001",
+      midweekSurveyId: "SV_midweekSURVEY03",
       endSurveyId: "SV_endSURVEY00002",
+      midweekOpensAtMs: Date.parse(MIDWEEK_OPENS),
       endOpensAtMs: Date.parse(END_OPENS),
     });
   });
@@ -61,10 +67,28 @@ describe("two-wave survey config", () => {
     const config = twoWaveConfig({
       QUALTRICS_TWO_WAVE_FROM: FROM,
       QUALTRICS_START_SURVEY_ID: "https://evil.example/?x=",
+      QUALTRICS_MIDWEEK_SURVEY_ID: "SV_bad/../x",
+      QUALTRICS_MIDWEEK_OPENS_AT: "2026-12-04T08:00:00",
       QUALTRICS_END_SURVEY_ID: " SV_endSURVEY00002 ",
       QUALTRICS_END_OPENS_AT: "next week",
     });
-    expect(config).toMatchObject({ startSurveyId: null, endSurveyId: "SV_endSURVEY00002", endOpensAtMs: null });
+    expect(config).toMatchObject({
+      startSurveyId: null,
+      midweekSurveyId: null,
+      // No offset: refused rather than read as UTC.
+      midweekOpensAtMs: null,
+      endSurveyId: "SV_endSURVEY00002",
+      endOpensAtMs: null,
+    });
+  });
+
+  it("trims pasted quotes and whitespace from the mid-week settings", () => {
+    const config = twoWaveConfig({
+      QUALTRICS_TWO_WAVE_FROM: FROM,
+      QUALTRICS_MIDWEEK_SURVEY_ID: ' "SV_midweekSURVEY03"\n',
+      QUALTRICS_MIDWEEK_OPENS_AT: ` '${MIDWEEK_OPENS}' `,
+    });
+    expect(config).toMatchObject({ midweekSurveyId: "SV_midweekSURVEY03", midweekOpensAtMs: Date.parse(MIDWEEK_OPENS) });
   });
 });
 
@@ -107,6 +131,19 @@ describe("two-wave schedule", () => {
     );
   });
 
+  it("opens MIDWEEK at the cohort's instant, never within a day of enrolling", () => {
+    const base = { enrolledAt: ENROLLED, midSurvey: null, firstPrivacyViewAt: null };
+    expect(waveOpensAt("MIDWEEK", base, 28, CONFIG)).toBe(new Date(MIDWEEK_OPENS).toISOString());
+
+    const late = after(MIDWEEK_OPENS, -2 * HOUR).toISOString();
+    expect(waveOpensAt("MIDWEEK", { ...base, enrolledAt: late }, 28, CONFIG)).toBe(after(late, DAY).toISOString());
+
+    const noDate = { ...CONFIG, midweekOpensAtMs: null };
+    expect(waveOpensAt("MIDWEEK", base, 28, noDate)).toBe(after(ENROLLED, MIDWEEK_FALLBACK_DAY * DAY).toISOString());
+    // The pilot's MID is untouched: it still needs mid_survey and opens on day 14.
+    expect(waveOpensAt("MIDWEEK", { ...base, enrolledAt: PILOT_ENROLLED }, 28, CONFIG)).toBeNull();
+  });
+
   it("opens END at the cohort's instant, never within a day of enrolling", () => {
     const base = { enrolledAt: ENROLLED, midSurvey: null, firstPrivacyViewAt: null };
     expect(waveOpensAt("END", base, 28, CONFIG)).toBe(new Date(END_OPENS).toISOString());
@@ -121,7 +158,11 @@ describe("two-wave schedule", () => {
   it("walks a participant through not-yet, open and done", () => {
     const viewed = after(ENROLLED, 5 * 60_000).toISOString();
     const beforeTour = surveyWaves(state(), after(ENROLLED, 60_000), 28, CONFIG);
-    expect(beforeTour.map((w) => [w.wave, w.status])).toEqual([["START", "not_yet"], ["END", "not_yet"]]);
+    expect(beforeTour.map((w) => [w.wave, w.status])).toEqual([
+      ["START", "not_yet"],
+      ["MIDWEEK", "not_yet"],
+      ["END", "not_yet"],
+    ]);
 
     const afterTour = surveyWaves(state({ firstPrivacyViewAt: viewed }), after(ENROLLED, 6 * 60_000), 28, CONFIG);
     const start = afterTour[0];
@@ -132,6 +173,23 @@ describe("two-wave schedule", () => {
     // The PEOU half-split belongs to the pilot's T2 only.
     expect(url.searchParams.has("peou")).toBe(false);
     expect(afterTour[1].status).toBe("not_yet");
+    expect(afterTour[2].status).toBe("not_yet");
+
+    const midweek = surveyWaves(
+      state({ firstPrivacyViewAt: viewed, markedDone: new Set(["START"]) }),
+      after(MIDWEEK_OPENS, HOUR),
+      28,
+      CONFIG
+    );
+    expect(midweek.map((w) => [w.wave, w.status])).toEqual([
+      ["START", "done"],
+      ["MIDWEEK", "open"],
+      ["END", "not_yet"],
+    ]);
+    const midUrl = new URL(midweek[1].url ?? "missing:");
+    expect(midUrl.pathname).toBe("/jfe/form/SV_midweekSURVEY03");
+    expect(midUrl.searchParams.get("sid")).toBe("FM-ABC234");
+    expect(midUrl.searchParams.has("peou")).toBe(false);
 
     const lastClass = surveyWaves(
       state({ firstPrivacyViewAt: viewed, markedDone: new Set(["START"]) }),
@@ -139,9 +197,14 @@ describe("two-wave schedule", () => {
       28,
       CONFIG
     );
-    expect(lastClass.map((w) => [w.wave, w.status])).toEqual([["START", "done"], ["END", "open"]]);
-    expect(lastClass[1].url).toContain("/jfe/form/SV_endSURVEY00002?");
-    expect(new URL(lastClass[1].url ?? "missing:").searchParams.has("peou")).toBe(false);
+    // MIDWEEK stays open alongside END for anyone who has not finished it.
+    expect(lastClass.map((w) => [w.wave, w.status])).toEqual([
+      ["START", "done"],
+      ["MIDWEEK", "open"],
+      ["END", "open"],
+    ]);
+    expect(lastClass[2].url).toContain("/jfe/form/SV_endSURVEY00002?");
+    expect(new URL(lastClass[2].url ?? "missing:").searchParams.has("peou")).toBe(false);
   });
 
   it("keeps a wave closed, with no link, while its survey ID is not set", () => {
@@ -151,15 +214,24 @@ describe("two-wave schedule", () => {
     expect(waves[0]).toMatchObject({ wave: "START", status: "not_yet", url: null });
     expect(waves[0].opensAt).toBe(ENROLLED);
   });
+
+  it("keeps MIDWEEK closed, with no link, while its survey ID is not set", () => {
+    const config = { ...CONFIG, midweekSurveyId: null };
+    expect(buildSurveyUrl("MIDWEEK", "FM-ABC234", {}, config)).toBeNull();
+    const waves = surveyWaves(state(), after(MIDWEEK_OPENS, HOUR), 28, config);
+    expect(waves[1]).toMatchObject({ wave: "MIDWEEK", status: "not_yet", url: null });
+    expect(waves[1].opensAt).toBe(new Date(MIDWEEK_OPENS).toISOString());
+  });
 });
 
 describe("two-wave bookkeeping", () => {
   it("accepts the new wave names and gives them export columns", () => {
     expect(isQualtricsWave("START")).toBe(true);
+    expect(isQualtricsWave("MIDWEEK")).toBe(true);
     expect(isQualtricsWave("END")).toBe(true);
     expect(isQualtricsWave("start")).toBe(false);
     expect(QUALTRICS_COLUMN_HEADERS).toEqual(
-      expect.arrayContaining(["q_t0_opens_at", "q_start_opens_at", "q_start_marked_done_at", "q_end_first_launch_at"])
+      expect.arrayContaining(["q_t0_opens_at", "q_start_opens_at", "q_start_marked_done_at", "q_end_first_launch_at", "q_midweek_opens_at", "q_midweek_first_launch_at", "q_midweek_marked_done_at"])
     );
   });
 
@@ -167,5 +239,11 @@ describe("two-wave bookkeeping", () => {
     for (const wave of TWO_WAVE_PLAN) {
       expect(WAVE_DEFINITIONS[wave].title).not.toMatch(/privacy|expect/i);
     }
+  });
+
+  it("gives every two-week survey its own title (bell items are deduped on title)", () => {
+    const titles = TWO_WAVE_PLAN.map((w) => WAVE_DEFINITIONS[w].title);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(TWO_WAVE_PLAN).toEqual(["START", "MIDWEEK", "END"]);
   });
 });

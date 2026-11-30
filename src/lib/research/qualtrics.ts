@@ -7,10 +7,12 @@
  *
  *   four-wave (pilot, 2026-11)  T0, T1, MID, T2. Survey IDs come from
  *     ~/Desktop/Findamine/qualtrics/surveys.json (built by qualtrics/build.mjs).
- *   two-wave (two-week study, from 2026-11-30)  START, END. On only when
- *     QUALTRICS_TWO_WAVE_FROM is set; survey IDs come from the environment
+ *   two-wave (two-week study, from 2026-11-30)  START, MIDWEEK, END. On only
+ *     when QUALTRICS_TWO_WAVE_FROM is set; survey IDs come from the environment
  *     (built by qualtrics/build-twoweek.mjs), so they can be set without a
- *     code change. See twoWaveConfig.
+ *     code change. See twoWaveConfig. The plan kept its "two-wave" name when
+ *     the short MIDWEEK check-in was added (2026-11-29); MIDWEEK is its own
+ *     name so it never mixes with the pilot's MID in the launch log or exports.
  *
  * The link fields match the builders' URL_FIELDS: sid, src, platform,
  * app_version, and peou (four-wave T2 only).
@@ -20,10 +22,11 @@
 
 export const QUALTRICS_HOST = "https://byu.az1.qualtrics.com";
 
-export type QualtricsWave = "T0" | "T1" | "MID" | "T2" | "START" | "END";
+export type QualtricsWave = "T0" | "T1" | "MID" | "T2" | "START" | "MIDWEEK" | "END";
 
 export const FOUR_WAVE_PLAN: readonly QualtricsWave[] = ["T0", "T1", "MID", "T2"];
-export const TWO_WAVE_PLAN: readonly QualtricsWave[] = ["START", "END"];
+/** The two-week study's plan, in the order the surveys open. */
+export const TWO_WAVE_PLAN: readonly QualtricsWave[] = ["START", "MIDWEEK", "END"];
 
 /** Every wave of either plan (export columns, input validation). */
 export const QUALTRICS_WAVES: readonly QualtricsWave[] = [...FOUR_WAVE_PLAN, ...TWO_WAVE_PLAN];
@@ -57,6 +60,15 @@ export function t2OpenDay(env: Env = process.env): number {
  */
 export const START_FALLBACK_HOURS = 24;
 
+/** MIDWEEK with no fixed opening time: this many days after enrolling. */
+export const MIDWEEK_FALLBACK_DAY = 7;
+
+/**
+ * MIDWEEK never opens sooner than this after enrolling, even for a late
+ * joiner, so it always comes after START (which opens within 24 hours).
+ */
+export const MIDWEEK_MIN_HOURS_AFTER_ENROLLING = 24;
+
 /** END with no fixed opening time: this many days after enrolling. */
 export const END_FALLBACK_DAY = 10;
 
@@ -67,7 +79,10 @@ export interface TwoWaveConfig {
   /** Enrollments at or after this instant (ms) are on the two-wave plan. */
   fromMs: number;
   startSurveyId: string | null;
+  midweekSurveyId: string | null;
   endSurveyId: string | null;
+  /** The instant (ms) MIDWEEK opens for the whole cohort; null = MIDWEEK_FALLBACK_DAY after enrolling. */
+  midweekOpensAtMs: number | null;
   /** The instant (ms) END opens for the whole cohort; null = END_FALLBACK_DAY after enrolling. */
   endOpensAtMs: number | null;
 }
@@ -99,9 +114,11 @@ function surveyId(value: string | undefined): string | null {
  *
  *   QUALTRICS_TWO_WAVE_FROM    instant with an offset, e.g. 2026-11-30T00:00:00-07:00.
  *                              Required: without it the plan is off.
- *   QUALTRICS_START_SURVEY_ID  SV_… of the Start survey
- *   QUALTRICS_END_SURVEY_ID    SV_… of the End survey
- *   QUALTRICS_END_OPENS_AT     instant END opens for everyone (optional)
+ *   QUALTRICS_START_SURVEY_ID    SV_… of the Start survey
+ *   QUALTRICS_MIDWEEK_SURVEY_ID  SV_… of the mid-week check-in
+ *   QUALTRICS_MIDWEEK_OPENS_AT   instant MIDWEEK opens for everyone (optional)
+ *   QUALTRICS_END_SURVEY_ID      SV_… of the End survey
+ *   QUALTRICS_END_OPENS_AT       instant END opens for everyone (optional)
  *
  * A wave whose survey ID is missing or malformed stays closed rather than
  * opening with a broken link.
@@ -112,7 +129,9 @@ export function twoWaveConfig(env: Env = process.env): TwoWaveConfig | null {
   return {
     fromMs,
     startSurveyId: surveyId(env.QUALTRICS_START_SURVEY_ID),
+    midweekSurveyId: surveyId(env.QUALTRICS_MIDWEEK_SURVEY_ID),
     endSurveyId: surveyId(env.QUALTRICS_END_SURVEY_ID),
+    midweekOpensAtMs: instant(env.QUALTRICS_MIDWEEK_OPENS_AT),
     endOpensAtMs: instant(env.QUALTRICS_END_OPENS_AT),
   };
 }
@@ -137,12 +156,16 @@ export const WAVE_DEFINITIONS: Readonly<Record<QualtricsWave, WaveDefinition>> =
   MID: { surveyId: "SV_2ueC01ALd6ulahE", title: "Week 2 check-in", minutes: 1 },
   T2: { surveyId: "SV_54maen9G7fb4g3Y", title: "End-of-study survey", minutes: 4 },
   START: { surveyId: "", title: "Start-of-study survey", minutes: 8 },
+  // Two open-ended questions. Title must differ from every other two-week
+  // title: open-survey bell items are deduped on title.
+  MIDWEEK: { surveyId: "", title: "Mid-study check-in", minutes: 3 },
   END: { surveyId: "", title: "End-of-study survey", minutes: 9 },
 };
 
 /** The Qualtrics survey behind a wave, or null when it has not been set up. */
 export function surveyIdFor(wave: QualtricsWave, config: TwoWaveConfig | null): string | null {
   if (wave === "START") return config?.startSurveyId ?? null;
+  if (wave === "MIDWEEK") return config?.midweekSurveyId ?? null;
   if (wave === "END") return config?.endSurveyId ?? null;
   return WAVE_DEFINITIONS[wave].surveyId;
 }
@@ -197,6 +220,11 @@ export function waveOpensAt(
       const fallback = enrolled + START_FALLBACK_HOURS * HOUR_MS;
       const viewed = state.firstPrivacyViewAt ? Date.parse(state.firstPrivacyViewAt) : Number.NaN;
       return new Date(Number.isFinite(viewed) ? Math.min(viewed, fallback) : fallback).toISOString();
+    }
+    case "MIDWEEK": {
+      // Stays open once open (like every wave): it does not close when END opens.
+      const scheduled = config?.midweekOpensAtMs ?? enrolled + MIDWEEK_FALLBACK_DAY * DAY_MS;
+      return new Date(Math.max(scheduled, enrolled + MIDWEEK_MIN_HOURS_AFTER_ENROLLING * HOUR_MS)).toISOString();
     }
     case "END": {
       const scheduled = config?.endOpensAtMs ?? enrolled + END_FALLBACK_DAY * DAY_MS;

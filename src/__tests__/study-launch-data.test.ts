@@ -182,6 +182,23 @@ describe("study pulse helpers", () => {
       { wave: "END", assigned: 2, launched: 0, markedDone: 0 },
     ]);
   });
+
+  it("counts MIDWEEK apart from the pilot's MID", () => {
+    const plans = new Map([
+      ["u1", ["START", "MIDWEEK", "END"] as const],
+      ["u3", ["T0", "T1", "MID", "T2"] as const],
+    ]);
+    const launches = [
+      { user_id: "u1", wave: "MIDWEEK", action: "launched" },
+      { user_id: "u1", wave: "MIDWEEK", action: "marked_done" },
+      { user_id: "u3", wave: "MID", action: "launched" },
+    ];
+    expect(waveCounts(plans, launches, ["START", "MIDWEEK", "END"])).toEqual([
+      { wave: "START", assigned: 1, launched: 0, markedDone: 0 },
+      { wave: "MIDWEEK", assigned: 1, launched: 1, markedDone: 1 },
+      { wave: "END", assigned: 1, launched: 0, markedDone: 0 },
+    ]);
+  });
 });
 
 describe("email rate-limit retry", () => {

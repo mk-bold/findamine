@@ -1,3 +1,4 @@
+import { MIDWEEK_FALLBACK_DAY } from "@/lib/research/qualtrics";
 import type { StudyPulse } from "@/lib/services/research-pulse";
 
 interface StudyPulsePanelProps {
@@ -18,7 +19,11 @@ function TwoWaveBanner({ status }: { status: StudyPulse["twoWave"] }) {
   const problems: string[] = [];
   if (!status.on) problems.push("QUALTRICS_TWO_WAVE_FROM is not set, so new students get the old four-survey plan");
   if (status.on && !status.startSurveySet) problems.push("QUALTRICS_START_SURVEY_ID is missing, so START never opens");
+  if (status.on && !status.midweekSurveySet)
+    problems.push("QUALTRICS_MIDWEEK_SURVEY_ID is missing, so the mid-week check-in (MIDWEEK) never opens");
   if (status.on && !status.endSurveySet) problems.push("QUALTRICS_END_SURVEY_ID is missing, so END never opens");
+  if (status.on && status.midweekOpensAt && status.endOpensAt && status.midweekOpensAt >= status.endOpensAt)
+    problems.push("QUALTRICS_MIDWEEK_OPENS_AT is not before QUALTRICS_END_OPENS_AT, so MIDWEEK would open with or after END");
   const ok = problems.length === 0;
   return (
     <div
@@ -27,8 +32,14 @@ function TwoWaveBanner({ status }: { status: StudyPulse["twoWave"] }) {
       }`}
       role={ok ? "status" : "alert"}
     >
-      <p className="font-semibold">Two-survey plan: {ok ? "ready" : status.on ? "on, but incomplete" : "OFF"}</p>
+      <p className="font-semibold">Two-week survey plan (START, MIDWEEK, END): {ok ? "ready" : status.on ? "on, but incomplete" : "OFF"}</p>
       {status.from && <p>Applies to enrollments from {shortDate(status.from)} (Mountain).</p>}
+      {status.on && (
+        <p>
+          MIDWEEK opens{" "}
+          {status.midweekOpensAt ? `for everyone at ${shortDate(status.midweekOpensAt)}` : `${MIDWEEK_FALLBACK_DAY} days after each enrollment`}.
+        </p>
+      )}
       {status.on && (
         <p>END opens {status.endOpensAt ? `for everyone at ${shortDate(status.endOpensAt)}` : "10 days after each enrollment"}.</p>
       )}
@@ -49,7 +60,7 @@ export default function StudyPulsePanel({ pulse }: StudyPulsePanelProps) {
       <TwoWaveBanner status={pulse.twoWave} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-4 text-sm">
-        <Cell label="Two-survey cohort" value={pulse.cohorts.twoWave} hint={`${pulse.cohorts.earlier} earlier enrollees`} />
+        <Cell label="Two-week cohort" value={pulse.cohorts.twoWave} hint={`${pulse.cohorts.earlier} earlier enrollees`} />
         <Cell label="Opened app (24h)" value={pulse.active24h.inApp} />
         <Cell label="Finished a stop (24h)" value={pulse.active24h.played} />
         <Cell

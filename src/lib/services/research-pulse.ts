@@ -2,15 +2,21 @@
  * Day-to-day study pulse for the researcher dashboard (two-week study).
  *
  * Answers the questions the team checks each morning: is the two-survey plan
- * switched on, how many joined each day, how many opened / finished the START
- * and END surveys (as far as the app knows: a launch is "opened the link", a
+ * switched on, how many joined each day, how many opened / finished the START,
+ * MIDWEEK and END surveys (as far as the app knows: a launch is "opened the link", a
  * finished tap is self-report; true completion is in Qualtrics), how many were
  * active in the last 24 hours, and how many follows and crew links exist.
  */
 
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { fetchAllByIds, fetchAllRows, ID_CHUNK } from "@/lib/utils/paginate";
-import { surveyPlanFor, twoWaveConfig, type QualtricsWave } from "@/lib/research/qualtrics";
+import {
+  FOUR_WAVE_PLAN,
+  TWO_WAVE_PLAN,
+  surveyPlanFor,
+  twoWaveConfig,
+  type QualtricsWave,
+} from "@/lib/research/qualtrics";
 
 export const PULSE_TIME_ZONE = "America/Denver";
 const DAY_MS = 86_400_000;
@@ -19,7 +25,9 @@ export interface TwoWaveStatus {
   on: boolean;
   from: string | null;
   startSurveySet: boolean;
+  midweekSurveySet: boolean;
   endSurveySet: boolean;
+  midweekOpensAt: string | null;
   endOpensAt: string | null;
 }
 
@@ -98,7 +106,9 @@ export async function getStudyPulse(studyId: string, nowMs: number = Date.now())
     on: config !== null,
     from: config ? new Date(config.fromMs).toISOString() : null,
     startSurveySet: Boolean(config?.startSurveyId),
+    midweekSurveySet: Boolean(config?.midweekSurveyId),
     endSurveySet: Boolean(config?.endSurveyId),
+    midweekOpensAt: config?.midweekOpensAtMs ? new Date(config.midweekOpensAtMs).toISOString() : null,
     endOpensAt: config?.endOpensAtMs ? new Date(config.endOpensAtMs).toISOString() : null,
   };
 
@@ -170,7 +180,7 @@ export async function getStudyPulse(studyId: string, nowMs: number = Date.now())
       enrollments.map((e) => e.enrolled_at),
       nowMs
     ),
-    waves: waveCounts(plans, launches, twoWaveCount > 0 || twoWave.on ? ["START", "END"] : ["T0", "T1", "MID", "T2"]),
+    waves: waveCounts(plans, launches, twoWaveCount > 0 || twoWave.on ? TWO_WAVE_PLAN : FOUR_WAVE_PLAN),
     active24h: { inApp: new Set(recentEvents.map((e) => e.user_id)).size, played: played.size },
     social: {
       follows,

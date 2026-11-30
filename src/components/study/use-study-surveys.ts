@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { eventEnvelope, type EventEnvelope } from "@/lib/telemetry/envelope";
 import { nativePlatform } from "@/lib/native/platform";
+import type { QualtricsWave } from "@/lib/research/qualtrics";
 
 export type WaveStatus = "not_yet" | "open" | "done" | "not_assigned";
 
 export interface StudyWave {
-  wave: "T0" | "T1" | "MID" | "T2";
+  wave: QualtricsWave;
   title: string;
   minutes: number;
   status: WaveStatus;
