@@ -9,6 +9,7 @@ import { postJson } from "@/app/login/auth-client";
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/app/login/auth-shell";
 import EmailCodeForm from "@/app/login/email-code-form";
 import { safeNextPath } from "@/lib/utils/safe-next-path";
+import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
 
 type Outcome = { resent: boolean; referralApplied: boolean | null };
 
@@ -24,6 +25,7 @@ function RegisterForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [fullName, setFullName] = useState("");
   const [role, setRole] = useState("adult");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState("");
@@ -38,6 +40,8 @@ function RegisterForm() {
   // Self-registered players confirm their age range: teens 13+, adults 18+.
   // No date of birth is asked for (App Store guideline 5.1.1(v)).
   const needsAgeConfirm = role === "teen" || role === "adult";
+  // Full name is asked of adult roles only; teens are never asked for one.
+  const needsFullName = asksFullName(role);
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
@@ -52,6 +56,7 @@ function RegisterForm() {
         email: email.trim().toLowerCase(),
         password,
         display_name: displayName,
+        full_name: needsFullName ? fullName : undefined,
         role,
         age_confirmed: needsAgeConfirm ? ageConfirmed : undefined,
         referral_code: referralCode || undefined,
@@ -171,7 +176,7 @@ function RegisterForm() {
 
         <div>
           <label htmlFor="displayName" className="block text-sm font-medium text-gray-700 mb-1">
-            Explorer name
+            Player name
           </label>
           <input
             id="displayName"
@@ -179,10 +184,36 @@ function RegisterForm() {
             required
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
+            autoComplete="nickname"
+            aria-describedby="displayNameHelp"
             className={AUTH_INPUT_CLASS}
-            placeholder="Your display name"
           />
+          <p id="displayNameHelp" className="mt-1 text-xs text-gray-500">
+            Shown to other players in Findamine.
+          </p>
         </div>
+
+        {needsFullName && (
+          <div>
+            <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-1">
+              Full name
+            </label>
+            <input
+              id="fullName"
+              type="text"
+              required
+              autoComplete="name"
+              maxLength={FULL_NAME_MAX}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              aria-describedby="fullNameHelp"
+              className={AUTH_INPUT_CLASS}
+            />
+            <p id="fullNameHelp" className="mt-1 text-xs text-gray-500">
+              Your first and last name.
+            </p>
+          </div>
+        )}
 
         <div>
           <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">

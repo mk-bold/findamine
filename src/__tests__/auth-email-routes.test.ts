@@ -123,7 +123,14 @@ function existingUnconfirmedLink(token: string) {
   };
 }
 
-const ADULT = { email: "a@byu.edu", password: "long-enough-1", display_name: "Ana", role: "adult", age_confirmed: true };
+const ADULT = {
+  email: "a@byu.edu",
+  password: "long-enough-1",
+  display_name: "Ana",
+  full_name: "Ana Lima",
+  role: "adult",
+  age_confirmed: true,
+};
 
 describe("POST /api/v1/auth/register", () => {
   it("creates the account through a signup link and emails the confirmation", async () => {
@@ -168,6 +175,46 @@ describe("POST /api/v1/auth/register", () => {
     const inserted = (queries.users[1].insert as ReturnType<typeof vi.fn>).mock.calls[0][0] as { email: string };
     expect(inserted.email).toBe("a@byu.edu");
     expect((h.sendVerificationEmail.mock.calls[0][0] as { to: string }).to).toBe("a@byu.edu");
+  });
+
+  it("stores the full name as metadata.real_name, separate from the player name", async () => {
+    const queries = install({ users: [NO_PROFILE, { data: { id: "u1", email: ADULT.email }, error: null }] });
+    h.service.auth.admin.generateLink.mockResolvedValue(freshLink("tok"));
+
+    const res = await register(post("/api/v1/auth/register", { ...ADULT, full_name: "  Ana   Lima " }));
+
+    expect(res.status).toBe(201);
+    const inserted = (queries.users[1].insert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Record<string, unknown>;
+    expect(inserted.display_name).toBe("Ana");
+    expect(inserted.metadata).toEqual({ real_name: "Ana Lima" });
+  });
+
+  it.each(["adult", "teacher", "parent"])("requires a full name for a %s account before creating anything", async (role) => {
+    install();
+    for (const full_name of [undefined, "", "   "]) {
+      const res = await register(post("/api/v1/auth/register", { ...ADULT, role, full_name }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("Please enter your full name");
+    }
+    expect(h.service.auth.admin.generateLink).not.toHaveBeenCalled();
+  });
+
+  it("refuses a full name longer than 120 characters", async () => {
+    install();
+    const res = await register(post("/api/v1/auth/register", { ...ADULT, full_name: "x".repeat(121) }));
+    expect(res.status).toBe(400);
+    expect(h.service.auth.admin.generateLink).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "Tia Moss"])("never stores a full name for a teen (sent: %s)", async (full_name) => {
+    const queries = install({ users: [NO_PROFILE, { data: { id: "u1", email: ADULT.email }, error: null }] });
+    h.service.auth.admin.generateLink.mockResolvedValue(freshLink("tok"));
+
+    const res = await register(post("/api/v1/auth/register", { ...ADULT, role: "teen", full_name }));
+
+    expect(res.status).toBe(201);
+    const inserted = (queries.users[1].insert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Record<string, unknown>;
+    expect(inserted).not.toHaveProperty("metadata");
   });
 
   it("re-sends the link for an existing unconfirmed account and never deletes it", async () => {

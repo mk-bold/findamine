@@ -12,6 +12,7 @@ import {
   isPlausibleEmail,
   normalizeEmail,
   resolveSelfRegisterRole,
+  resolveSignupFullName,
   wasCreatedDuringRequest,
 } from "@/lib/utils/registration";
 import { logger } from "@/lib/utils/logger";
@@ -105,6 +106,13 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
   if (typeof display_name === "string") {
     assertCleanText(display_name, { role: userRole, label: "That display name" });
   }
+  // Full name (stored as metadata.real_name): required for adult roles, never
+  // taken from a teen. Private data, so it is not run through moderation,
+  // matching the profile route.
+  const fullName = resolveSignupFullName(userRole, body.full_name);
+  if (!fullName.ok) {
+    throw new ApiError(400, fullName.message);
+  }
 
   // Resolve before creating anything so a misconfigured deploy leaves no orphans.
   const siteUrl = resolveSiteUrl(request.nextUrl.origin);
@@ -156,6 +164,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
       display_name: display_name || null,
       role: userRole,
       date_of_birth: date_of_birth || null,
+      ...(fullName.value ? { metadata: { real_name: fullName.value } } : {}),
     })
     .select()
     .single();

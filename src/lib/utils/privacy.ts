@@ -133,11 +133,12 @@ export const PROFILE_FIELDS: ProfileField[] = [
     defaultAdults: "everyone",
   },
   {
+    // Stored key stays real_name (exports, existing data); participants see "Full Name".
     key: "real_name",
-    label: "Real Name",
+    label: "Full Name",
     category: "identity",
-    description: "Your actual first and last name",
-    educationalTip: "Your real name is private by default. Only share it if you want people outside your team to know who you are.",
+    description: "Your first and last name",
+    educationalTip: "Your full name is private by default. Only share it if you want people outside your team to know who you are.",
     defaultKids: "nobody",
     defaultTeens: "nobody",
     defaultAdults: "class",

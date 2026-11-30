@@ -12,6 +12,7 @@ import { SettingsList } from "./settings-list";
 import { profileSubtitle } from "./profile-format";
 import { ProfileLoadError, StatsLoadError } from "./profile-load-error";
 import type { PrivacyFriction } from "@/components/layout/nav-links";
+import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
 
 interface ProfileData {
   id: string;
@@ -162,34 +163,39 @@ export default function ProfilePage() {
 
       <BadgeShelf />
 
-      {/* Real name (optional). Who can see it is set in privacy settings
-          (the Privacy settings row below, or Settings → More for high
-          friction: see showPrivacyProfileRow in components/layout/nav-links.ts). */}
-      <section className="mt-7 rounded-card border border-themed-border bg-surface p-4">
-        <label htmlFor="realName" className="mb-1 block font-[family-name:var(--font-display)] text-lg font-semibold text-themed-text">
-          Real name <span className="font-[family-name:var(--font-body)] text-sm font-normal text-themed-muted">(optional)</span>
-        </label>
-        <p className="mb-3 text-sm text-themed-muted">Shown to others only if you allow it in your privacy settings.</p>
-        <div className="flex flex-wrap gap-2">
-          <input
-            id="realName"
-            type="text"
-            value={realName}
-            onChange={(e) => setRealName(e.target.value)}
-            maxLength={120}
-            placeholder="First and last name"
-            className="min-h-12 min-w-0 flex-1 basis-48 rounded-[14px] border border-themed-border bg-themed-bg px-3 py-2 text-base text-themed-text focus:border-brand focus:bg-surface focus:outline-none focus:ring-1 focus:ring-brand"
-          />
-          <Button onClick={handleSaveRealName} disabled={savingName || realName.trim() === savedRealName}>
-            {savingName ? "Saving…" : "Save"}
-          </Button>
-        </div>
-        {nameError && (
-          <p role="alert" className="mt-2 text-sm font-medium text-error">
-            {nameError}
-          </p>
-        )}
-      </section>
+      {/* Full name (stored as metadata.real_name). Who can see it is set in
+          privacy settings (the Privacy settings row below, or Settings → More
+          for high friction: see showPrivacyProfileRow in components/layout/nav-links.ts).
+          Accounts made before sign-up asked for it add it here. Children and
+          teens are never asked; one with a stored name can still clear it. */}
+      {(asksFullName(profile.role) || savedRealName) && (
+        <section className="mt-7 rounded-card border border-themed-border bg-surface p-4">
+          <label htmlFor="realName" className="mb-1 block font-[family-name:var(--font-display)] text-lg font-semibold text-themed-text">
+            Full name
+          </label>
+          <p className="mb-3 text-sm text-themed-muted">Shown to others only if you allow it in your privacy settings.</p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id="realName"
+              type="text"
+              value={realName}
+              onChange={(e) => setRealName(e.target.value)}
+              maxLength={FULL_NAME_MAX}
+              autoComplete="name"
+              placeholder="First and last name"
+              className="min-h-12 min-w-0 flex-1 basis-48 rounded-[14px] border border-themed-border bg-themed-bg px-3 py-2 text-base text-themed-text focus:border-brand focus:bg-surface focus:outline-none focus:ring-1 focus:ring-brand"
+            />
+            <Button onClick={handleSaveRealName} disabled={savingName || realName.trim() === savedRealName}>
+              {savingName ? "Saving…" : "Save"}
+            </Button>
+          </div>
+          {nameError && (
+            <p role="alert" className="mt-2 text-sm font-medium text-error">
+              {nameError}
+            </p>
+          )}
+        </section>
+      )}
 
       {/* You */}
       <nav aria-label="Your pages" className="mt-7">

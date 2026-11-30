@@ -6,6 +6,9 @@ import {
   isPlausibleEmail,
   escapeLikePattern,
   wasCreatedDuringRequest,
+  asksFullName,
+  resolveSignupFullName,
+  FULL_NAME_MAX,
 } from "@/lib/utils/registration";
 
 const NOW = new Date("2026-09-14T12:00:00Z").getTime();
@@ -87,5 +90,30 @@ describe("wasCreatedDuringRequest", () => {
     expect(wasCreatedDuringRequest("2026-09-01T00:00:00Z", STARTED)).toBe(false);
     expect(wasCreatedDuringRequest(undefined, STARTED)).toBe(false);
     expect(wasCreatedDuringRequest("not a date", STARTED)).toBe(false);
+  });
+});
+describe("full name at sign-up", () => {
+  it("is asked of every adult role and never of a teen or child", () => {
+    for (const role of ["adult", "parent", "teacher", "hunt_creator"]) expect(asksFullName(role)).toBe(true);
+    expect(asksFullName("teen")).toBe(false);
+    expect(asksFullName("child")).toBe(false);
+  });
+
+  it("is required for adult roles, trimmed, with inner spacing collapsed", () => {
+    expect(resolveSignupFullName("adult", "  Ana   Lima ")).toEqual({ ok: true, value: "Ana Lima" });
+    expect(resolveSignupFullName("teacher", "Pat Doe")).toEqual({ ok: true, value: "Pat Doe" });
+    for (const missing of [undefined, null, "", "   ", 42]) {
+      expect(resolveSignupFullName("adult", missing)).toEqual({ ok: false, message: "Please enter your full name" });
+    }
+  });
+
+  it("caps the length", () => {
+    expect(resolveSignupFullName("adult", "x".repeat(FULL_NAME_MAX)).ok).toBe(true);
+    expect(resolveSignupFullName("adult", "x".repeat(FULL_NAME_MAX + 1)).ok).toBe(false);
+  });
+
+  it("drops anything a teen client sends", () => {
+    expect(resolveSignupFullName("teen", "Tia Moss")).toEqual({ ok: true, value: null });
+    expect(resolveSignupFullName("teen", undefined)).toEqual({ ok: true, value: null });
   });
 });
