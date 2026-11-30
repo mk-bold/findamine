@@ -29,7 +29,7 @@ vi.mock("@/lib/utils/rate-limit", () => ({
 }));
 vi.mock("@/lib/utils/bot-guard", () => ({ botGuard: async () => null }));
 vi.mock("@/lib/utils/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/services/findbot", () => ({ generateHint: async () => "An AI hint about the bell tower" }));
+vi.mock("@/lib/services/findbot", () => ({ generateHint: async () => "An AI hint about the bell tower", findbotModel: () => "test-model" }));
 
 import { GET as getStops } from "@/app/api/v1/play/[huntId]/stops/route";
 import { POST as startStop } from "@/app/api/v1/play/[huntId]/start-stop/route";

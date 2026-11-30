@@ -38,7 +38,7 @@ vi.mock("@/lib/utils/bot-guard", () => ({ botGuard: async () => null }));
 vi.mock("@/lib/utils/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/utils/track-event", () => ({ trackEvent: async () => {} }));
 vi.mock("@/lib/utils/run-after", () => ({ runAfter: () => {} }));
-vi.mock("@/lib/services/findbot", () => ({ generateHint: async () => "An AI hint that names the Centennial Bell Tower" }));
+vi.mock("@/lib/services/findbot", () => ({ generateHint: async () => "An AI hint that names the Centennial Bell Tower", findbotModel: () => "test-model" }));
 
 import { GET as getStops } from "@/app/api/v1/play/[huntId]/stops/route";
 import { POST as startStop } from "@/app/api/v1/play/[huntId]/start-stop/route";
