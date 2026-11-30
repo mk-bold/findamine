@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -7,6 +8,10 @@ import LegalLinks from "@/components/legal/legal-links";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { launchRedirect } from "@/lib/auth/session";
 import { selectHeroBanner, getHeroBannerContext } from "@/lib/services/hero-banner";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "https://findamine.app/" },
+};
 
 /**
  * The launch screen: `/` is the iOS app's start URL and the PWA's start_url.

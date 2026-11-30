@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { HuntCard } from "@/components/ui/hunt-card";
@@ -25,6 +26,10 @@ import { getBrowseViewer } from "./viewer";
 const SEARCH_MAX_LEN = 120;
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+export const metadata: Metadata = {
+  alternates: { canonical: "https://findamine.app/browse" },
+};
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";

@@ -4,6 +4,7 @@ import { NativeBootstrap } from "@/components/native/native-bootstrap";
 import { InAppHistoryTracker } from "@/components/layout/in-app-history-tracker";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://findamine.app"),
   // Sections set a short title (metadata-only layout.tsx files); the template
   // brands it. Pages with no title of their own fall back to `default`.
   title: {
