@@ -14,6 +14,8 @@ import { installDouble } from "@/__tests__/support/supabase-double";
 const h = vi.hoisted(() => ({
   user: null as null | { id: string; auth_id: string; role: string },
   recommend: vi.fn(),
+  clue: vi.fn(),
+  module: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, back: () => {} }) }));
@@ -27,7 +29,7 @@ vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   getAuthUser: async () => h.user,
 }));
 vi.mock("@/lib/utils/rate-limit", () => ({ aiLimiter: { check: async () => {} } }));
-vi.mock("@/lib/services/findbot", () => ({ recommendHunt: h.recommend }));
+vi.mock("@/lib/services/findbot", () => ({ recommendHunt: h.recommend, generateClueWithHints: h.clue, generateModule: h.module }));
 
 import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 import { AI_REQUIRED_CHOICES, CHOOSE_ONE, MANUAL_REQUIRED_CHOICES, missingChoices } from "@/lib/hunts/new-hunt-choices";
@@ -37,6 +39,8 @@ import { ClueDeliverySettings } from "@/components/hunts/clue-delivery-settings"
 import { DifficultySettings } from "@/components/hunts/difficulty-settings";
 import NewHuntForm from "@/components/hunts/new-hunt-form";
 import { POST } from "@/app/api/v1/ai/recommend-hunt/route";
+import { POST as generateCluePOST } from "@/app/api/v1/ai/generate-clue/route";
+import { POST as generateModulePOST } from "@/app/api/v1/ai/generate-module/route";
 
 const noop = () => {};
 const render = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(el);
@@ -169,6 +173,52 @@ describe("POST /api/v1/ai/recommend-hunt gate", () => {
       const status = (await POST(req())).status;
       expect(status).not.toBe(403);
       expect(status).not.toBe(401);
+    }
+  });
+});
+
+describe("stop-editor AI routes (generate-clue, generate-module) gate", () => {
+  const routes = [
+    { name: "generate-clue", post: generateCluePOST, body: { task_content: { question: "What is here?" } } },
+    { name: "generate-module", post: generateModulePOST, body: { topic: "Bridges", lesson_plan_text: "Bridges", challenge_type: "short_answer" } },
+  ];
+  const req = (name: string, body: unknown) =>
+    new NextRequest(`http://localhost:3000/api/v1/ai/${name}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  beforeEach(() => {
+    h.clue.mockReset();
+    h.module.mockReset();
+    installDouble({});
+  });
+
+  it("refuses hunt creators, teachers and players with 403 before any AI call", async () => {
+    for (const { name, post, body } of routes) {
+      for (const role of ["hunt_creator", "teacher", "adult"]) {
+        h.user = { id: "u1", auth_id: "a1", role };
+        expect((await post(req(name, body))).status).toBe(403);
+      }
+    }
+    expect(h.clue).not.toHaveBeenCalled();
+    expect(h.module).not.toHaveBeenCalled();
+  });
+
+  it("still returns 401 to signed-out callers", async () => {
+    h.user = null;
+    for (const { name, post, body } of routes) expect((await post(req(name, body))).status).toBe(401);
+  });
+
+  it("lets admins and researchers past the gate", async () => {
+    for (const { name, post, body } of routes) {
+      for (const role of ["admin", "researcher"]) {
+        h.user = { id: "u1", auth_id: "a1", role };
+        const status = (await post(req(name, body))).status;
+        expect(status).not.toBe(403);
+        expect(status).not.toBe(401);
+      }
     }
   });
 });

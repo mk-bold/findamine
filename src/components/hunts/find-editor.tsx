@@ -11,6 +11,8 @@ import { MAX_SAFETY_NOTES_LENGTH } from "@/lib/play/safety";
 import { classifyLocationError, getCurrentLocation, locationSupported } from "@/lib/native/geolocation";
 import { DEFAULT_STOP_RADIUS_M, MAX_STOP_RADIUS_M, MIN_STOP_RADIUS_M } from "@/lib/play/arrival-check";
 import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
+import { useMe } from "@/lib/hooks/use-me";
+import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 
 /** An existing stop, as returned by GET /api/v1/hunts/{id} (finds with their relations). */
 export interface EditableFind {
@@ -140,6 +142,9 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
   const [generatingClue, setGeneratingClue] = useState(false);
   const [generatingModule, setGeneratingModule] = useState(false);
   const [lessonPlanInput, setLessonPlanInput] = useState("");
+  // AI building tools are limited to admins and researchers; the API enforces it too.
+  const { me } = useMe();
+  const canUseAi = canUseAiHuntBuilder(me?.user ? { role: String(me.user.role ?? "") } : null);
   const [showLessonPlan, setShowLessonPlan] = useState(false);
   const [showStandards, setShowStandards] = useState(false);
   const [showAiPrompts, setShowAiPrompts] = useState(false);
@@ -540,6 +545,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
           rows={2}
           className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
         />
+        {canUseAi && (
         <button
           type="button"
           onClick={handleGenerateClue}
@@ -548,6 +554,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
         >
           {generatingClue ? "Generating..." : "Generate clue with AI"}
         </button>
+        )}
       </fieldset>
 
       {/* ── Curriculum Library Browser ── */}
@@ -590,7 +597,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
                 Browse Library
               </button>
             )}
-            {showScaffolding ? (
+            {canUseAi && (showScaffolding ? (
               <button
                 type="button"
                 onClick={() => { setShowAiPrompts(!showAiPrompts); setShowLessonPlan(false); }}
@@ -606,7 +613,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
               >
                 {showLessonPlan ? "Hide" : "Generate with AI"}
               </button>
-            )}
+            ))}
             <button
               type="button"
               onClick={() => setShowStandards(!showStandards)}
@@ -616,7 +623,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
             </button>
           </span>
         </legend>
-        {showAiPrompts && (
+        {canUseAi && showAiPrompts && (
           <div className="mb-3">
             <AiPromptTemplates
               topic={taskTitle || primerTitle || ""}
@@ -630,7 +637,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
           </div>
         )}
 
-        {showLessonPlan && (
+        {canUseAi && showLessonPlan && (
           <div className="rounded-lg bg-violet-50 border border-violet-200 p-4 mb-3">
             {showScaffolding && currentAiMode && (
               <div className="mb-2">
