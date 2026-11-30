@@ -12,8 +12,6 @@
  * the tour is on it (see tour-mode.ts).
  */
 
-import { CATEGORIES } from "@/lib/utils/privacy";
-
 export interface OnboardingStep {
   id: string;
   title: string;
@@ -59,16 +57,11 @@ export function tabAnchor(icon: string): string {
   return `tab:${icon}`;
 }
 
-/** "A, B, and C" from the privacy categories, in the order the screen lists them. Pure. */
-export function listPrivacyCategories(labels: readonly string[] = CATEGORIES.map((c) => c.label)): string {
-  if (labels.length <= 2) return labels.join(" and ");
-  return `${labels.slice(0, -1).join(", ")}, and ${labels[labels.length - 1]}`;
-}
-
 /**
  * The privacy stop. Same words in every condition: says what the screen is,
- * names every privacy category with equal weight (no one category is singled
- * out or spotlit: the anchor is the page header, see the privacy page), says
+ * describes everything the settings cover in plain words with equal weight
+ * (never the moderate arm's group names, which the simple and complex arms
+ * don't show; and no one part is spotlit: the anchor is the page header), says
  * where to find it again ("under Profile" is true in every friction arm: a
  * direct row for low friction, Profile → Settings → More for high), and that
  * nothing needs doing now.
@@ -76,7 +69,7 @@ export function listPrivacyCategories(labels: readonly string[] = CATEGORIES.map
 export const PRIVACY_STEP: OnboardingStep = {
   id: "privacy",
   title: "Your privacy settings",
-  body: `This screen holds all of your privacy settings. They cover these parts of your profile: ${listPrivacyCategories()}. You don't need to do anything here now. You can find this screen under Profile whenever you want it.`,
+  body: "This screen holds all of your privacy settings. They cover everything on your profile: who you are, how you're doing in the game, and who you're connected with. You don't need to do anything here now. You can find this screen under Profile whenever you want it.",
   icon: "🔒",
   route: PRIVACY_TOUR_ROUTE,
   anchor: PRIVACY_TOUR_ANCHOR,

@@ -155,6 +155,8 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
   const runRef = useRef<TourRun | null>(null);
   const lastViewRef = useRef<string | null>(null);
   const awayRef = useRef(false);
+  /** Signed-in user the tour is for, so a run is never continued by another account. */
+  const userIdRef = useRef<string | null>(null);
 
   // The consent / first-choice gates render above the tour. While one of them
   // (or any other modal) is open the tour stands down entirely: not rendered,
@@ -197,6 +199,7 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
         if (cancelled) return;
         const key = id ? storageKeyFor(id) : null;
         storageKeyRef.current = key;
+        userIdRef.current = id;
 
         // An explicit "run the tour again" beats both completion records.
         if (replayRequested()) {
@@ -260,10 +263,17 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
   useEffect(() => {
     if (!visible || !stepId) return;
     const at: TourPosition = { index, id: stepId, total };
+    const uid = userIdRef.current;
     let run = runRef.current;
+    if (run && run.userId !== uid) {
+      // A different account is signed in: its tour is a new run.
+      run = null;
+      lastViewRef.current = null;
+      awayRef.current = false;
+    }
     if (!run) {
-      const saved = readTourRun();
-      run = saved ?? newTourRun(replayRequested());
+      const saved = readTourRun(uid);
+      run = saved ?? newTourRun(replayRequested(), uid);
       void logTourEvent(saved ? "tour_resumed" : "tour_started", tourPayload(run, at, saved ? { reason: "reload" } : {}));
     }
     const viewKey = `${run.id}:${index}`;

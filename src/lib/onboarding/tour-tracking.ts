@@ -34,6 +34,12 @@ export type TourSkipMethod = "button" | "escape";
 
 export interface TourRun {
   id: string;
+  /**
+   * Signed-in user the run belongs to (null if unknown). Kept only in this
+   * tab's sessionStorage, never sent: on a shared device a stored run is only
+   * resumed by the same account.
+   */
+  userId: string | null;
   /** Started from "Run welcome tutorial again" rather than first login. */
   replay: boolean;
   /** Distinct step ids seen in this run, in first-seen order. */
@@ -56,9 +62,18 @@ function newRunId(): string {
   }
 }
 
-/** A fresh run. Pure given `makeId`. */
-export function newTourRun(replay: boolean, makeId: () => string = newRunId): TourRun {
-  return { id: makeId(), replay, viewed: [] };
+/** A fresh run for `userId`. Pure given `makeId`. */
+export function newTourRun(replay: boolean, userId: string | null, makeId: () => string = newRunId): TourRun {
+  return { id: makeId(), userId, replay, viewed: [] };
+}
+
+/**
+ * The stored run if it belongs to `userId`, else null (start a fresh run).
+ * A run with no recorded user, or a lookup with no known user, never matches,
+ * so one account can't continue another's run. Pure.
+ */
+export function runForUser(run: TourRun | null, userId: string | null): TourRun | null {
+  return run && userId && run.userId === userId ? run : null;
 }
 
 /** The run with `stepId` recorded as seen (a new object; unchanged if already seen). Pure. */
@@ -73,15 +88,21 @@ export function parseTourRun(raw: string | null): TourRun | null {
     const v = JSON.parse(raw) as Partial<TourRun>;
     if (typeof v.id !== "string" || !v.id) return null;
     const viewed = Array.isArray(v.viewed) ? v.viewed.filter((s): s is string => typeof s === "string") : [];
-    return { id: v.id.slice(0, 64), replay: v.replay === true, viewed: viewed.slice(0, 50) };
+    return {
+      id: v.id.slice(0, 64),
+      userId: typeof v.userId === "string" && v.userId ? v.userId : null,
+      replay: v.replay === true,
+      viewed: viewed.slice(0, 50),
+    };
   } catch {
     return null;
   }
 }
 
-export function readTourRun(): TourRun | null {
+/** This tab's stored run, only if it belongs to `userId`. */
+export function readTourRun(userId: string | null): TourRun | null {
   try {
-    return parseTourRun(sessionStorage.getItem(RUN_STORAGE_KEY));
+    return runForUser(parseTourRun(sessionStorage.getItem(RUN_STORAGE_KEY)), userId);
   } catch {
     return null;
   }

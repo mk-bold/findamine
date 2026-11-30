@@ -13,24 +13,27 @@ import {
   logTourEventNow,
   newTourRun,
   parseTourRun,
+  readTourRun,
+  runForUser,
+  saveTourRun,
   tourPayload,
   withViewedStep,
 } from "@/lib/onboarding/tour-tracking";
 import { summarizeTour, TOUR_COLUMN_HEADERS, type TourEventLite } from "@/lib/services/tour-export";
 import { toEventRow } from "@/lib/telemetry/event-row";
 import { APP_EVENT_TYPES } from "@/lib/services/pilot-export";
-import { PRIVACY_STEP, listPrivacyCategories } from "@/lib/onboarding/steps";
+import { PRIVACY_STEP } from "@/lib/onboarding/steps";
 import { CATEGORIES } from "@/lib/utils/privacy";
 
 const at = { index: 2, id: "explore", total: 8 };
 
 describe("tour runs", () => {
   it("starts empty with the given id and replay flag", () => {
-    expect(newTourRun(true, () => "r1")).toEqual({ id: "r1", replay: true, viewed: [] });
+    expect(newTourRun(true, "u1", () => "r1")).toEqual({ id: "r1", userId: "u1", replay: true, viewed: [] });
   });
 
   it("records each step once without mutating the run", () => {
-    const run = newTourRun(false, () => "r1");
+    const run = newTourRun(false, "u1", () => "r1");
     const a = withViewedStep(run, "welcome");
     const b = withViewedStep(a, "home");
     expect(run.viewed).toEqual([]);
@@ -39,21 +42,59 @@ describe("tour runs", () => {
   });
 
   it("parses stored runs and rejects junk", () => {
-    expect(parseTourRun(JSON.stringify({ id: "r1", replay: true, viewed: ["a", 3, "b"] }))).toEqual({
+    expect(parseTourRun(JSON.stringify({ id: "r1", userId: "u1", replay: true, viewed: ["a", 3, "b"] }))).toEqual({
       id: "r1",
+      userId: "u1",
       replay: true,
       viewed: ["a", "b"],
     });
     expect(parseTourRun(null)).toBeNull();
     expect(parseTourRun("{not json")).toBeNull();
     expect(parseTourRun(JSON.stringify({ viewed: [] }))).toBeNull();
-    expect(parseTourRun(JSON.stringify({ id: "r1" }))).toEqual({ id: "r1", replay: false, viewed: [] });
+    expect(parseTourRun(JSON.stringify({ id: "r1" }))).toEqual({ id: "r1", userId: null, replay: false, viewed: [] });
+  });
+});
+
+describe("tour runs on a shared device", () => {
+  it("resumes a stored run only for the account that started it", () => {
+    const run = newTourRun(false, "u1", () => "r1");
+    expect(runForUser(run, "u1")).toBe(run);
+    expect(runForUser(run, "u2")).toBeNull();
+  });
+
+  it("never resumes a run with no recorded user, or for an unknown user", () => {
+    expect(runForUser(newTourRun(false, null, () => "r1"), "u1")).toBeNull();
+    expect(runForUser(newTourRun(false, "u1", () => "r1"), null)).toBeNull();
+    expect(runForUser(null, "u1")).toBeNull();
+  });
+
+  it("reads sessionStorage per account: another user starts fresh", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    try {
+      const run = withViewedStep(newTourRun(false, "u1", () => "r1"), "welcome");
+      saveTourRun(run);
+      expect(readTourRun("u1")).toEqual(run);
+      expect(readTourRun("u2")).toBeNull();
+      expect(readTourRun(null)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("never sends the user id in an event payload", () => {
+    expect(tourPayload(newTourRun(false, "u1", () => "r1"), at)).not.toHaveProperty("userId");
+    expect(JSON.stringify(tourPayload(newTourRun(false, "u1", () => "r1"), at))).not.toContain("u1");
   });
 });
 
 describe("tour event payloads", () => {
   it("carries the run, the step and how many steps were seen", () => {
-    const run = withViewedStep(withViewedStep(newTourRun(false, () => "r1"), "welcome"), "home");
+    const run = withViewedStep(withViewedStep(newTourRun(false, "u1", () => "r1"), "welcome"), "home");
     expect(tourPayload(run, at)).toEqual({
       run_id: "r1",
       replay: false,
@@ -65,7 +106,7 @@ describe("tour event payloads", () => {
   });
 
   it("adds the skip method or away/resume reason only when given", () => {
-    const run = newTourRun(true, () => "r1");
+    const run = newTourRun(true, "u1", () => "r1");
     expect(tourPayload(run, at, { method: "escape" })).toMatchObject({ method: "escape" });
     expect(tourPayload(run, at, { reason: "hidden" })).toMatchObject({ reason: "hidden" });
     expect(tourPayload(run, at)).not.toHaveProperty("reason");
@@ -73,7 +114,7 @@ describe("tour event payloads", () => {
   });
 
   it("holds no free text: only ids, numbers and fixed words", () => {
-    const payload = tourPayload(newTourRun(false, () => "r1"), at, { reason: "page_hide" });
+    const payload = tourPayload(newTourRun(false, "u1", () => "r1"), at, { reason: "page_hide" });
     for (const v of Object.values(payload)) {
       expect(["string", "number", "boolean"]).toContain(typeof v);
       if (typeof v === "string") expect(v).toMatch(/^[\w-]+$/);
@@ -103,7 +144,7 @@ describe("tour events through the telemetry pipeline", () => {
       const row = toEventRow("u1", {
         event_type: TOUR_EVENT_TYPE,
         event_name: name,
-        payload: tourPayload(newTourRun(false, () => "r1"), at),
+        payload: tourPayload(newTourRun(false, "u1", () => "r1"), at),
         client_ts: "2026-11-30T15:00:00.000Z",
       });
       expect(row?.event_type).toBe("tour");
@@ -186,27 +227,24 @@ describe("tour export columns", () => {
 });
 
 describe("neutral privacy stop", () => {
-  it("names every privacy category, once each, in the screen's order", () => {
-    const labels = CATEGORIES.map((c) => c.label);
-    expect(labels.length).toBeGreaterThan(1);
-    let last = -1;
-    for (const label of labels) {
-      const first = PRIVACY_STEP.body.indexOf(label);
-      expect(first).toBeGreaterThan(last);
-      expect(PRIVACY_STEP.body.indexOf(label, first + 1)).toBe(-1);
-      last = first;
-    }
-  });
-
-  it("presents the screen as a whole", () => {
+  it("presents the screen as a whole, in plain words", () => {
     expect(PRIVACY_STEP.body).toBe(
-      "This screen holds all of your privacy settings. They cover these parts of your profile: Who I Am, How I'm Doing, and My Connections. You don't need to do anything here now. You can find this screen under Profile whenever you want it."
+      "This screen holds all of your privacy settings. They cover everything on your profile: who you are, how you're doing in the game, and who you're connected with. You don't need to do anything here now. You can find this screen under Profile whenever you want it."
     );
   });
 
-  it("lists categories as plain prose", () => {
-    expect(listPrivacyCategories(["A", "B", "C"])).toBe("A, B, and C");
-    expect(listPrivacyCategories(["A", "B"])).toBe("A and B");
-    expect(listPrivacyCategories(["A"])).toBe("A");
+  it("uses no arm's UI vocabulary: no category group names, no field labels", () => {
+    // The groups only exist in the moderate arm; field labels only in the complex one.
+    const body = PRIVACY_STEP.body;
+    for (const cat of CATEGORIES) {
+      expect(body).not.toContain(cat.label);
+      for (const f of cat.fields) expect(body).not.toContain(f.label);
+    }
+  });
+
+  it("stays free of nudges", () => {
+    expect(PRIVACY_STEP.body.toLowerCase()).not.toMatch(
+      /(should|recommend|protect|safe|risk|hide|share more|make sure|change|most people|keep)/
+    );
   });
 });
