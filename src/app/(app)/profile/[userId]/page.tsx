@@ -236,7 +236,7 @@ export default function PeerProfilePage({ params }: { params: Promise<{ userId: 
           <HiddenNote label="Friends list" />
         ) : null}
 
-        {hidden.has("real_name") && <HiddenNote label="Real name" />}
+        {hidden.has("real_name") && <HiddenNote label="Full name" />}
       </div>
     </main>
   );

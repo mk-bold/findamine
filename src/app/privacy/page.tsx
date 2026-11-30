@@ -51,14 +51,14 @@ export default function PrivacyPolicyPage() {
     >
       <LegalSection id="collect" title="1. What we collect">
         <p><strong>Account information.</strong>{" "}Your email address, a password (stored by our
-          authentication provider, never in readable form), the display name you choose, and your
-          account type (adult, teen, parent, teacher or hunt creator). Teen and adult accounts also
+          authentication provider, never in readable form), the display name you choose, your full
+          name (asked of every account type except teen accounts), and your account type (adult, teen, parent, teacher or hunt creator). Teen and adult accounts also
           give a date of birth so we can confirm the person&apos;s age. Parent, teacher and
           hunt-creator accounts do not give a date of birth when they sign up; they are asked for
           one only if they choose to join the research study, and it is used only to confirm they
           are 18 or older.</p>
         <p><strong>Profile information.</strong>{" "}Anything you add to your profile, such as an avatar
-          or real name, along with game information shown on it: badges, total score, hunt history,
+          or full name, along with game information shown on it: badges, total score, hunt history,
           friends, and personality-assessment results (such as Big Five and growth-mindset
           scores) if you complete those assessments. Personality results can be used to form
           balanced teams. You decide who can see each
@@ -155,11 +155,11 @@ export default function PrivacyPolicyPage() {
           cannot send you kudos, shoutouts or friend requests; and any friendship between you is
           removed. They are not told that you blocked them. When you report a chat message or
           kudos, it is also hidden from you straight away.</p>
-        <p>For profile details (display name, avatar, real name, personality results, badges,
+        <p>For profile details (display name, avatar, full name, personality results, badges,
           total score, hunt history and friends list) you choose who can see each one: nobody, your
           team, your class, or everyone. You can change this at any time in <strong>Settings →
           Privacy</strong>. If you are not taking part in the research study, your profile starts
-          out private-leaning: nothing is shown to everyone, and your real name and personality
+          out private-leaning: nothing is shown to everyone, and your full name and personality
           results are shown to nobody, until you change them. If you take part in the study, your
           starting settings are set as part of the study (section 5) and some may be visible to
           everyone, so please check them.</p>

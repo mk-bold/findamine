@@ -107,3 +107,32 @@ export function wasCreatedDuringRequest(
   const created = new Date(createdAt).getTime();
   return Number.isFinite(created) && created >= requestStartedAt - CREATED_SKEW_MS;
 }
+/**
+ * Full name at sign-up, stored as users.metadata.real_name (the field the
+ * privacy page's "Full Name" row controls and the admin real-names view reads).
+ *
+ * Asked of every self-registered role except teens: minors are never asked
+ * for or shown a real name (children are registered by a parent through
+ * register-child, which never collects one). Required where it is asked, so
+ * the privacy setting has something to control.
+ */
+export const FULL_NAME_MAX = 120;
+
+export function asksFullName(role: unknown): boolean {
+  return role !== "teen" && role !== "child";
+}
+
+export type FullNameResolution =
+  | { ok: true; value: string | null }
+  | { ok: false; message: string };
+
+export function resolveSignupFullName(role: SelfRegisterRole, value: unknown): FullNameResolution {
+  // Never stored for a minor, whatever a client sends.
+  if (!asksFullName(role)) return { ok: true, value: null };
+  const trimmed = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (!trimmed) return { ok: false, message: "Please enter your full name" };
+  if (trimmed.length > FULL_NAME_MAX) {
+    return { ok: false, message: `Full name must be ${FULL_NAME_MAX} characters or fewer` };
+  }
+  return { ok: true, value: trimmed };
+}

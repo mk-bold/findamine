@@ -29,6 +29,7 @@ import { ownsNormExposure } from "@/lib/services/class-norms";
 import { parseAvatarUrl } from "@/lib/media/avatar-url";
 import { removeReplacedAvatar } from "@/lib/media/avatar-display";
 import { logger } from "@/lib/utils/logger";
+import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
 
 interface PrivacyMeta {
   duration_ms?: number;
@@ -95,6 +96,17 @@ export async function PUT(request: NextRequest) {
       body.metadata !== undefined ||
       body.real_name !== undefined;
 
+    // Full name (stored as metadata.real_name) is never collected from a
+    // child or teen; they may only clear one that is already stored.
+    const requestedRealName =
+      typeof body.real_name === "string" ? body.real_name.trim().replace(/\s+/g, " ") : "";
+    if (requestedRealName && !asksFullName(user.role)) {
+      throw new ApiError(400, "Full name isn't collected for this account");
+    }
+    if (requestedRealName.length > FULL_NAME_MAX) {
+      throw new ApiError(400, `Full name must be ${FULL_NAME_MAX} characters or fewer`);
+    }
+
     // When privacy settings or metadata are part of this update, read the current
     // state first: privacy changes are logged authoritatively here (never lost to
     // best-effort client telemetry), and metadata is always MERGED — a partial
@@ -149,6 +161,7 @@ export async function PUT(request: NextRequest) {
         "privacy_default",
         "privacy_friction",
         "privacy_first_choice_at",
+        "real_name", // set only through body.real_name, validated above
         ...SCHEME_META_KEYS, // S2 flow state, written only by the scheme-choice route
         WITHDRAWN_META_KEY, // written only by the withdraw route
       ];
@@ -164,10 +177,7 @@ export async function PUT(request: NextRequest) {
         ...clientMeta,
       };
       if (body.real_name !== undefined) {
-        mergedMeta.real_name =
-          typeof body.real_name === "string" && body.real_name.trim()
-            ? body.real_name.trim().slice(0, 120)
-            : null;
+        mergedMeta.real_name = requestedRealName || null;
       }
       if (changed && !mergedMeta.privacy_first_choice_at) {
         mergedMeta.privacy_first_choice_at = new Date().toISOString();
