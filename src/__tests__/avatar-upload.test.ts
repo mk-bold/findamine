@@ -1,10 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
-import { createElement } from "react";
+import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { avatarStoragePath, displayAvatarUrl, type AvatarStorage } from "@/lib/media/avatar-display";
+import {
+  avatarStoragePath,
+  displayAvatarUrl,
+  removeReplacedAvatar,
+  type AvatarStorage,
+  type AvatarCleanupClient,
+} from "@/lib/media/avatar-display";
 import { fitWithin, jpegName, downscaleImage } from "@/lib/media/downscale-image";
 import { uploadAvatar, removeAvatar } from "@/lib/media/avatar-client";
-import { parseAvatarUrl } from "@/lib/media/avatar-url";
+import { parseAvatarUrl, ownAvatarObjectPath } from "@/lib/media/avatar-url";
 import { buildObjectPath, SIGNED_URL_SECONDS } from "@/lib/media/upload-policy";
 import { canSetAvatar } from "@/app/(app)/dashboard/profile/avatar-editor";
 import { PhotoPicker } from "@/components/native/photo-picker";
@@ -27,7 +33,7 @@ describe("upload -> profile contract", () => {
   it("the path the upload route stores is accepted by PUT /auth/profile", () => {
     const path = buildObjectPath(USER, OBJ, "jpg");
     expect(path).toBe(PATH);
-    expect(parseAvatarUrl(path, USER, "https://x.supabase.co")).toEqual({ ok: true, value: PATH });
+    expect(parseAvatarUrl(path, USER)).toEqual({ ok: true, value: PATH });
   });
 });
 
@@ -57,10 +63,13 @@ describe("displayAvatarUrl", () => {
     const throwing = { storage: { from: () => ({ createSignedUrl: () => Promise.reject(new Error("down")) }) } };
     await expect(displayAvatarUrl(throwing as AvatarStorage, PATH)).resolves.toBeNull();
   });
-  it("does not touch storage for null, and passes stored URLs through", async () => {
+  it("does not touch storage for null, and never passes a stored URL through", async () => {
     const s = storage({ data: { signedUrl: "https://signed" }, error: null });
     await expect(displayAvatarUrl(s.client, null)).resolves.toBeNull();
-    await expect(displayAvatarUrl(s.client, "https://cdn/x.jpg")).resolves.toBe("https://cdn/x.jpg");
+    await expect(displayAvatarUrl(s.client, "https://cdn/x.jpg")).resolves.toBeNull();
+    await expect(
+      displayAvatarUrl(s.client, `https://x.supabase.co/storage/v1/object/sign/avatars/${PATH}?token=old`)
+    ).resolves.toBeNull();
     expect(s.from).not.toHaveBeenCalled();
   });
 });
@@ -145,7 +154,7 @@ describe("canSetAvatar", () => {
 
 describe("PhotoPicker webCapture", () => {
   const render = (props: Record<string, unknown>) =>
-    renderToStaticMarkup(createElement(PhotoPicker, { onFile: () => {}, className: "c", children: "Pick", ...props }));
+    renderToStaticMarkup(createElement(PhotoPicker as unknown as ComponentType<Record<string, unknown>>, { onFile: () => {}, className: "c", ...props }, "Pick"));
 
   it("keeps the rear-camera hint by default", () => {
     expect(render({})).toContain('capture="environment"');
@@ -154,5 +163,45 @@ describe("PhotoPicker webCapture", () => {
     const html = render({ webCapture: false });
     expect(html).toContain('type="file"');
     expect(html).not.toContain("capture=");
+  });
+});
+
+describe("ownAvatarObjectPath", () => {
+  it("returns the bucket-relative path only for the user's own folder", () => {
+    expect(ownAvatarObjectPath(PATH, USER)).toBe(PATH);
+    expect(ownAvatarObjectPath(`avatars/${PATH}`, USER)).toBe(PATH);
+    expect(ownAvatarObjectPath(PATH, "someone-else")).toBeNull();
+    expect(ownAvatarObjectPath(`https://x.supabase.co/storage/v1/object/public/avatars/${PATH}`, USER)).toBeNull();
+    expect(ownAvatarObjectPath(null, USER)).toBeNull();
+  });
+});
+
+describe("removeReplacedAvatar", () => {
+  function cleanup(error: unknown = null) {
+    const remove = vi.fn().mockResolvedValue({ error });
+    const from = vi.fn().mockReturnValue({ remove });
+    return { client: { storage: { from } } as AvatarCleanupClient, from, remove };
+  }
+  const NEXT = `${USER}/bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee.png`;
+
+  it("removes the previous own object on replace and on clear", async () => {
+    const c = cleanup();
+    await expect(removeReplacedAvatar(c.client, USER, PATH, NEXT)).resolves.toBe("removed");
+    await expect(removeReplacedAvatar(c.client, USER, `avatars/${PATH}`, null)).resolves.toBe("removed");
+    expect(c.from).toHaveBeenCalledWith("avatars");
+    expect(c.remove).toHaveBeenCalledWith([PATH]);
+  });
+  it("skips when unchanged, empty, or not the user's own path", async () => {
+    const c = cleanup();
+    await expect(removeReplacedAvatar(c.client, USER, PATH, `avatars/${PATH}`)).resolves.toBe("skipped");
+    await expect(removeReplacedAvatar(c.client, USER, null, NEXT)).resolves.toBe("skipped");
+    await expect(removeReplacedAvatar(c.client, "other", PATH, null)).resolves.toBe("skipped");
+    await expect(removeReplacedAvatar(c.client, USER, "https://cdn/x.jpg", null)).resolves.toBe("skipped");
+    expect(c.remove).not.toHaveBeenCalled();
+  });
+  it("reports failure without throwing", async () => {
+    await expect(removeReplacedAvatar(cleanup({ message: "x" }).client, USER, PATH, null)).resolves.toBe("failed");
+    const throwing = { storage: { from: () => ({ remove: () => Promise.reject(new Error("down")) }) } };
+    await expect(removeReplacedAvatar(throwing as AvatarCleanupClient, USER, PATH, null)).resolves.toBe("failed");
   });
 });

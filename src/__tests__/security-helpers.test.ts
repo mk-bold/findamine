@@ -9,18 +9,22 @@ const OTHER = "22222222-2222-4222-8222-222222222222";
 const SUPABASE = "https://abcdefghijkl.supabase.co";
 
 describe("parseAvatarUrl (PUT /auth/profile)", () => {
-  const parse = (value: unknown) => parseAvatarUrl(value, ME, SUPABASE);
+  const parse = (value: unknown) => parseAvatarUrl(value, ME);
 
   it("clears the avatar with null or an empty string", () => {
     expect(parse(null)).toEqual({ ok: true, value: null });
     expect(parse("")).toEqual({ ok: true, value: null });
   });
 
-  it("accepts an object in the caller's own avatars folder, as a path or a storage URL", () => {
-    expect(parse(`${ME}/abc-123.png`).ok).toBe(true);
+  it("accepts an object in the caller's own avatars folder, as a storage path", () => {
+    expect(parse(`${ME}/abc-123.png`)).toEqual({ ok: true, value: `${ME}/abc-123.png` });
     expect(parse(`avatars/${ME}/abc-123.webp`).ok).toBe(true);
-    expect(parse(`${SUPABASE}/storage/v1/object/public/avatars/${ME}/abc.jpg`).ok).toBe(true);
-    expect(parse(`${SUPABASE}/storage/v1/object/sign/avatars/${ME}/abc.jpg?token=x`).ok).toBe(true);
+  });
+
+  it("refuses URL forms, even of the caller's own avatar (public bypasses the private bucket; signed goes stale)", () => {
+    expect(parse(`${SUPABASE}/storage/v1/object/public/avatars/${ME}/abc.jpg`).ok).toBe(false);
+    expect(parse(`${SUPABASE}/storage/v1/object/sign/avatars/${ME}/abc.jpg?token=x`).ok).toBe(false);
+    expect(parse(`${SUPABASE}/storage/v1/object/authenticated/avatars/${ME}/abc.jpg`).ok).toBe(false);
   });
 
   it("refuses anything else", () => {

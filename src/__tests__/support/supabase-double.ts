@@ -475,12 +475,22 @@ export class SupabaseDouble {
           this.uploads.push({ bucket, path, contentType: opts?.contentType });
           return { data: { path }, error: null };
         },
+        // Removals are recorded in `removals`; set `failRemovals` to make them fail.
+        remove: async (paths: string[]) => {
+          if (this.failRemovals) return { data: null, error: { message: "remove failed" } };
+          this.removals.push({ bucket, paths: [...paths] });
+          return { data: paths.map((name) => ({ name })), error: null };
+        },
       }),
     },
   };
 
   /** Storage uploads made through `client.storage`. */
   readonly uploads: { bucket: string; path: string; contentType?: string }[] = [];
+  /** Storage removals made through `client.storage`. */
+  readonly removals: { bucket: string; paths: string[] }[] = [];
+  /** When true, `storage.from(..).remove` returns an error. */
+  failRemovals = false;
 }
 
 let active: SupabaseDouble | null = null;

@@ -27,6 +27,8 @@ import {
 import { SCHEME_META_KEYS } from "@/lib/utils/scheme-selection";
 import { ownsNormExposure } from "@/lib/services/class-norms";
 import { parseAvatarUrl } from "@/lib/media/avatar-url";
+import { removeReplacedAvatar } from "@/lib/media/avatar-display";
+import { logger } from "@/lib/utils/logger";
 
 interface PrivacyMeta {
   duration_ms?: number;
@@ -124,10 +126,14 @@ export async function PUT(request: NextRequest) {
       }
       updates.display_name = body.display_name;
     }
+    // The previous avatar, so a replaced or removed photo can be deleted.
+    let previousAvatar: unknown = null;
     if (body.avatar_url !== undefined) {
       const avatar = parseAvatarUrl(body.avatar_url, user.id);
       if (!avatar.ok) throw new ApiError(400, avatar.message);
       updates.avatar_url = avatar.value;
+      const { data: current } = await supabase.from("users").select("avatar_url").eq("id", user.id).maybeSingle();
+      previousAvatar = (current as { avatar_url?: unknown } | null)?.avatar_url ?? null;
     }
     if (visibilityChanged) updates.profile_visibility = newVisibility;
     if (overridesTouched) updates.profile_visibility_overrides = newOverrides;
@@ -182,6 +188,14 @@ export async function PUT(request: NextRequest) {
 
     if (error) {
       throw new ApiError(500, "Failed to update profile");
+    }
+
+    if (updates.avatar_url !== undefined) {
+      const cleanup = await removeReplacedAvatar(supabase, user.id, previousAvatar, updates.avatar_url as string | null);
+      if (cleanup === "failed") {
+        // Not fatal: the profile no longer points at it, but it is still stored.
+        logger.error("profile.avatar.cleanup_failed", { userId: user.id });
+      }
     }
 
     // Authoritative privacy-change record + index snapshot, with condition

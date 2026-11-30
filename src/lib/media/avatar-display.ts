@@ -4,12 +4,14 @@
  * The avatars bucket is private (migration 077), so the profile stores the
  * durable object path (`<users.id>/<id>.<ext>`, optionally prefixed with
  * `avatars/`) and the API swaps it for a short-lived signed URL when it sends
- * the profile out. A stored full URL (none exist today) is passed through.
+ * the profile out. A stored full URL (none exist; PUT /auth/profile refuses
+ * them) is never passed through: it could be unsigned or a stale signature.
  *
  * Sign only AFTER privacy filtering: a hidden avatar is already null by then,
  * so no signed URL is ever minted for a viewer who may not see it.
  */
 import { SIGNED_URL_SECONDS } from "./upload-policy";
+import { ownAvatarObjectPath } from "./avatar-url";
 
 const AVATAR_BUCKET = "avatars";
 
@@ -36,8 +38,8 @@ export interface AvatarStorage {
 
 /**
  * A displayable URL for a stored avatar value: a signed URL for a stored
- * path, the value itself for a stored URL, null when there is none or the
- * signing fails (the UI then falls back to initials).
+ * path; null for no value, a legacy stored URL, or a failed signing (the UI
+ * then falls back to initials).
  */
 export async function displayAvatarUrl(
   client: AvatarStorage,
@@ -45,11 +47,45 @@ export async function displayAvatarUrl(
 ): Promise<string | null> {
   if (typeof value !== "string" || !value.trim()) return null;
   const path = avatarStoragePath(value);
-  if (!path) return value.includes("://") ? value : null;
+  if (!path) return null;
   try {
     const { data, error } = await client.storage.from(AVATAR_BUCKET).createSignedUrl(path, SIGNED_URL_SECONDS);
     return !error && data?.signedUrl ? data.signedUrl : null;
   } catch {
     return null;
+  }
+}
+
+/** The slice of a Supabase client the cleanup needs (kept narrow for tests). */
+export interface AvatarCleanupClient {
+  storage: {
+    from(bucket: string): {
+      remove(paths: string[]): PromiseLike<{ error: unknown }>;
+    };
+  };
+}
+
+export type AvatarCleanupResult = "skipped" | "removed" | "failed";
+
+/**
+ * After avatar_url changes or is cleared, delete the previous object so a
+ * removed or replaced photo is not kept. Deletes only when the previous value
+ * is a path in this user's own avatars folder and differs from the new one.
+ * Never throws: the profile update has already succeeded.
+ */
+export async function removeReplacedAvatar(
+  client: AvatarCleanupClient,
+  userId: string,
+  previous: unknown,
+  next: string | null
+): Promise<AvatarCleanupResult> {
+  const oldPath = ownAvatarObjectPath(previous, userId);
+  if (!oldPath) return "skipped";
+  if (next !== null && ownAvatarObjectPath(next, userId) === oldPath) return "skipped";
+  try {
+    const { error } = await client.storage.from(AVATAR_BUCKET).remove([oldPath]);
+    return error ? "failed" : "removed";
+  } catch {
+    return "failed";
   }
 }
