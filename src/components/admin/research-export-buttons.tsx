@@ -9,7 +9,7 @@ const DATASETS = [
   { key: "events", label: "Events", desc: "One row per raw privacy event" },
   { key: "storylines", label: "Storylines", desc: "One row per notice / check-in" },
   { key: "qualtrics", label: "Qualtrics launches", desc: "One row per survey opened / finished tap" },
-  { key: "app_events", label: "App events", desc: "Screen views, app state, errors, forfeit notice" },
+  { key: "app_events", label: "App events", desc: "Screen views, app state, errors, welcome tour, forfeit notice" },
   { key: "play_sessions", label: "Play sessions", desc: "One row per hunt played, with clue delivery and order group" },
   { key: "social_events", label: "Social events", desc: "Follows, unfollows, crew joins, crew audience approvals" },
   { key: "social_ties", label: "Social ties", desc: "Follows and crew links as they stand now" },

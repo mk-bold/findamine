@@ -29,7 +29,11 @@ export const ONBOARDING_MILESTONE = "onboarding_completed";
 /** Query flag that opens /settings/privacy read-only for the tour. */
 export const PRIVACY_TOUR_PARAM = "tour";
 export const PRIVACY_TOUR_ROUTE = `/settings/privacy?${PRIVACY_TOUR_PARAM}=1`;
-/** Anchor the privacy page puts on the first block of whichever controls it shows. */
+/**
+ * Anchor the privacy page puts on its header (title + intro), so the tour
+ * presents the screen as a whole in every arm and never spotlights one
+ * category or field.
+ */
 export const PRIVACY_TOUR_ANCHOR = "privacy-controls";
 
 const CREATOR_ROLES = new Set(["teacher", "hunt_creator", "admin"]);
@@ -55,6 +59,9 @@ export function tabAnchor(icon: string): string {
 
 /**
  * The privacy stop. Same words in every condition: says what the screen is,
+ * describes everything the settings cover in plain words with equal weight
+ * (never the moderate arm's group names, which the simple and complex arms
+ * don't show; and no one part is spotlit: the anchor is the page header), says
  * where to find it again ("under Profile" is true in every friction arm: a
  * direct row for low friction, Profile → Settings → More for high), and that
  * nothing needs doing now.
@@ -62,7 +69,7 @@ export function tabAnchor(icon: string): string {
 export const PRIVACY_STEP: OnboardingStep = {
   id: "privacy",
   title: "Your privacy settings",
-  body: "This screen is where you choose who can see parts of your profile. You don't need to do anything here now. You can find it under Profile whenever you want it.",
+  body: "This screen holds all of your privacy settings. They cover everything on your profile: who you are, how you're doing in the game, and who you're connected with. You don't need to do anything here now. You can find this screen under Profile whenever you want it.",
   icon: "🔒",
   route: PRIVACY_TOUR_ROUTE,
   anchor: PRIVACY_TOUR_ANCHOR,

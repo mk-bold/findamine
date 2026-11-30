@@ -16,9 +16,11 @@ export interface EventRow {
 /**
  * The only types a client may log. Study events (referral payouts and
  * forfeits, forfeit-notice exposure, privacy events) are written server-side;
- * accepting them here would let a participant forge them.
+ * accepting them here would let a participant forge them. `tour` (welcome-tour
+ * progress) is client UI telemetry like screen_view: nothing is paid or
+ * unlocked from it.
  */
-export const CLIENT_EVENT_TYPES: ReadonlySet<string> = new Set(["screen_view", "app_state", "client_error"]);
+export const CLIENT_EVENT_TYPES: ReadonlySet<string> = new Set(["screen_view", "app_state", "client_error", "tour"]);
 
 /** Envelope fields are short identifiers; anything else is dropped (no free text). */
 const SAFE_TEXT = /^[\w:/.\- ()+]+$/;
