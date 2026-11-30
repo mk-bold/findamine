@@ -340,7 +340,7 @@ describe.each(["medium", "hard"])("%s: the stop's coordinates never reach the br
 
   it("the AI hint is written from the place name, so it waits for the arrival", async () => {
     seed(metadata, { completions: [completion("f0")] });
-    const ask = () => aiHint(req("POST", "/ai/hints", { find_id: "f0", level: 1 }));
+    const ask = () => aiHint(req("POST", "/ai/hints", { find_id: "f0", level: 1 }), { params: Promise.resolve({}) });
     const early = await ask();
     expect(early.status).toBe(409);
     expectNoCoordinates(await early.json());

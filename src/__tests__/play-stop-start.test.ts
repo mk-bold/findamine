@@ -444,7 +444,7 @@ describe("the other play routes hold a stop's details until it is started", () =
 
   it("AI hint: only for a stop the caller has started (or a hunt they manage)", async () => {
     seed();
-    const ask = () => aiHint(req("POST", "/ai/hints", { find_id: "f0", level: 1 }));
+    const ask = () => aiHint(req("POST", "/ai/hints", { find_id: "f0", level: 1 }), { params: Promise.resolve({}) });
     expect((await ask()).status).toBe(409);
     h.user = { id: "u2", role: "adult" };
     expect((await ask()).status).toBe(404);
