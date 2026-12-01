@@ -13,6 +13,14 @@ import { DEFAULT_STOP_RADIUS_M, MAX_STOP_RADIUS_M, MIN_STOP_RADIUS_M } from "@/l
 import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
 import { useMe } from "@/lib/hooks/use-me";
 import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
+import {
+  HAZARD_FLAGS,
+  HAZARD_LABELS,
+  NOTE_REQUIRED_FLAGS,
+  flagsMissingNote,
+  normalizeHazardFlags,
+  type HazardFlag,
+} from "@/lib/safety/hazards";
 
 /** An existing stop, as returned by GET /api/v1/hunts/{id} (finds with their relations). */
 export interface EditableFind {
@@ -23,7 +31,14 @@ export interface EditableFind {
   location_id: string | null;
   task_id: string | null;
   primer_id: string | null;
-  locations: { name: string; latitude: number; longitude: number; radius_meters?: number | null; safety_notes?: string | null } | null;
+  locations: {
+    name: string;
+    latitude: number;
+    longitude: number;
+    radius_meters?: number | null;
+    safety_notes?: string | null;
+    hazard_flags?: string[] | null;
+  } | null;
   tasks: {
     title: string;
     challenge_type: string;
@@ -61,6 +76,12 @@ function strings(value: unknown): string[] | null {
 async function errorFrom(res: Response, fallback: string): Promise<string> {
   const data = await res.json().catch(() => null);
   return data?.error ? `${fallback}: ${data.error}` : `${fallback} (error ${res.status})`;
+}
+
+/** "Near water and Steep or uneven ground" */
+function labelList(flags: ReadonlyArray<HazardFlag>): string {
+  const labels = flags.map((flag) => HAZARD_LABELS[flag]);
+  return labels.length <= 1 ? labels.join("") : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
 }
 
 const CHALLENGE_TYPES = [
@@ -102,6 +123,13 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
   const [longitude, setLongitude] = useState(find?.locations ? String(find.locations.longitude) : "");
   const [radiusMeters, setRadiusMeters] = useState(String(find?.locations?.radius_meters ?? DEFAULT_STOP_RADIUS_M));
   const [safetyNotes, setSafetyNotes] = useState(find?.locations?.safety_notes || "");
+  const [hazardFlags, setHazardFlags] = useState<HazardFlag[]>(() =>
+    normalizeHazardFlags(find?.locations?.hazard_flags)
+  );
+  const noteRequired = hazardFlags.some((flag) => NOTE_REQUIRED_FLAGS.has(flag));
+  const missingNoteFor = flagsMissingNote(hazardFlags, safetyNotes);
+  // FindBot's reminder that it has not seen the place (shown after it writes something).
+  const [aiReminder, setAiReminder] = useState("");
 
   // Stop settings
   const [scaffoldingLevel, setScaffoldingLevel] = useState(find?.scaffolding_level || "medium");
@@ -132,7 +160,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
   const [primerText, setPrimerText] = useState(existingPrimerText);
 
   // Snapshots of what was loaded, so an edit only replaces the parts that changed.
-  const locationKey = JSON.stringify([locationName, latitude, longitude, radiusMeters, safetyNotes.trim()]);
+  const locationKey = JSON.stringify([locationName, latitude, longitude, radiusMeters, safetyNotes.trim(), hazardFlags]);
   const taskKey = JSON.stringify([libraryTaskId, taskTitle, challengeType, question, correctAnswer, options, sortingItems]);
   const primerKey = JSON.stringify([primerTitle, primerText]);
   const [initialKeys] = useState({ location: locationKey, task: taskKey, primer: primerKey });
@@ -197,6 +225,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
       const data = await res.json().catch(() => null);
       if (typeof data?.clue_text === "string" && data.clue_text.trim()) {
         setClueText(data.clue_text);
+        if (typeof data.safety_reminder === "string") setAiReminder(data.safety_reminder);
       } else {
         setError("No clue was generated: the AI returned an empty answer. Try again, or write the clue yourself.");
       }
@@ -230,6 +259,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
         setError("Nothing was generated: the AI returned an empty answer. Try again, or write the challenge yourself.");
         return;
       }
+      if (typeof data.safety_reminder === "string") setAiReminder(data.safety_reminder);
       if (data.primer) {
         setPrimerTitle(data.primer.title || "");
         const pc = data.primer.content;
@@ -298,6 +328,12 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
       return setError("A primer needs both a title and text — fill in both, or clear both to skip the primer");
     }
 
+    if (missingNoteFor.length > 0) {
+      return setError(
+        `Add a safety note for this stop. You marked it ${labelList(missingNoteFor)}, so players need to know what to watch for.`
+      );
+    }
+
     const locationChanged = !isEdit || !find.location_id || locationKey !== initialKeys.location;
     const taskChanged = !isEdit || !find.task_id || taskKey !== initialKeys.task;
     const primerChanged = !isEdit || primerKey !== initialKeys.primer;
@@ -320,6 +356,7 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
             longitude: lng,
             radius_meters: radius,
             safety_notes: safetyNotes.trim() || null,
+            hazard_flags: hazardFlags,
           }),
         });
         if (!locRes.ok) throw new Error(await errorFrom(locRes, "Failed to save location"));
@@ -435,6 +472,12 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
         </div>
       )}
 
+      {aiReminder && (
+        <div role="status" className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900 mb-4">
+          {aiReminder}
+        </div>
+      )}
+
       {needsPlacement && (
         <div className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800 mb-4">
           This stop was generated by AI and has a placeholder location near the hunt center. Give it a real name and move the pin to where players should actually go.
@@ -495,9 +538,34 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
           >
             Use my current location
           </button>
+          <fieldset>
+            <legend className="block text-xs text-gray-500 mb-1">What should players know about this spot?</legend>
+            <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {HAZARD_FLAGS.map((flag) => (
+                <label key={flag} className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={hazardFlags.includes(flag)}
+                    onChange={(e) =>
+                      setHazardFlags((prev) =>
+                        normalizeHazardFlags(e.target.checked ? [...prev, flag] : prev.filter((f) => f !== flag))
+                      )
+                    }
+                    className="h-4 w-4 accent-sky-600"
+                  />
+                  {HAZARD_LABELS[flag]}
+                </label>
+              ))}
+            </div>
+            {hazardFlags.includes("unlit_at_night") && (
+              <p className="mt-1 text-xs text-amber-800">
+                A stop that is unlit at night makes the whole hunt daylight only.
+              </p>
+            )}
+          </fieldset>
           <div>
             <label htmlFor="stop-safety-notes" className="block text-xs text-gray-500 mb-1">
-              Safety notes (optional)
+              {noteRequired ? "Safety notes (required)" : "Safety notes (optional)"}
             </label>
             <textarea
               id="stop-safety-notes"
@@ -505,10 +573,19 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
               onChange={(e) => setSafetyNotes(e.target.value)}
               maxLength={MAX_SAFETY_NOTES_LENGTH}
               rows={2}
+              required={noteRequired}
+              aria-invalid={missingNoteFor.length > 0 || undefined}
               placeholder="e.g. Use the crosswalk at 3rd St. Stay on the path near the pond."
               aria-describedby="stop-safety-notes-help"
-              className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className={`block w-full rounded-md border px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 ${
+                missingNoteFor.length > 0 ? "border-amber-400" : "border-gray-300"
+              }`}
             />
+            {missingNoteFor.length > 0 && (
+              <p className="mt-1 text-xs font-medium text-amber-800">
+                You marked this stop {labelList(missingNoteFor)}. Write a short note so players know what to watch for.
+              </p>
+            )}
             <p id="stop-safety-notes-help" className="mt-1 text-xs text-gray-500">
               Players see this while walking to the stop. Put pins only on public, safe, accessible ground.
             </p>

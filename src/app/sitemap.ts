@@ -13,6 +13,10 @@ const ROUTES: Array<{
   { path: "/browse/standards", priority: 0.6, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.3, changeFrequency: "yearly" },
   { path: "/terms", priority: 0.3, changeFrequency: "yearly" },
+  // Safety pages (plan 8): public so players, parents and property owners can find them.
+  { path: "/safety", priority: 0.4, changeFrequency: "yearly" },
+  { path: "/creators/guidelines", priority: 0.3, changeFrequency: "yearly" },
+  { path: "/removal-request", priority: 0.3, changeFrequency: "yearly" },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

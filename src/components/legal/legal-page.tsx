@@ -1,11 +1,21 @@
 import Link from "next/link";
 import Image from "next/image";
 import { BackButton } from "@/components/ui/back-button";
-import { CONTACT_EMAIL, LAST_UPDATED, PRIVACY_PATH, TERMS_PATH, formatLegalDate } from "@/lib/constants/legal";
+import {
+  CONTACT_EMAIL,
+  CREATOR_GUIDELINES_PATH,
+  LAST_UPDATED,
+  PRIVACY_PATH,
+  REMOVAL_REQUEST_PATH,
+  SAFETY_PATH,
+  TERMS_PATH,
+  formatLegalDate,
+} from "@/lib/constants/legal";
 
 /**
- * Shared shell for the public legal pages (/privacy, /terms). Server component,
- * no auth: both pages must load for signed-out visitors, App Review and parents.
+ * Shared shell for the public legal and safety pages (/privacy, /terms,
+ * /safety, /creators/guidelines). Server component, no auth: every one must
+ * load for signed-out visitors, App Review and parents.
  */
 
 export interface LegalSectionProps {
@@ -43,9 +53,11 @@ interface LegalPageProps {
   intro: React.ReactNode;
   sections: ReadonlyArray<{ id: string; title: string }>;
   children: React.ReactNode;
+  /** ISO date shown as "Last updated". Defaults to the terms and privacy date. */
+  lastUpdated?: string;
 }
 
-export default function LegalPage({ title, intro, sections, children }: LegalPageProps) {
+export default function LegalPage({ title, intro, sections, children, lastUpdated = LAST_UPDATED }: LegalPageProps) {
   return (
     <main className="min-h-screen bg-[#FEFCF6] px-4 py-8 sm:py-12">
       <div className="mx-auto w-full max-w-3xl">
@@ -69,7 +81,7 @@ export default function LegalPage({ title, intro, sections, children }: LegalPag
             {title}
           </h1>
           <p className="mt-2 text-sm text-gray-500">
-            Last updated <time dateTime={LAST_UPDATED}>{formatLegalDate(LAST_UPDATED)}</time>
+            Last updated <time dateTime={lastUpdated}>{formatLegalDate(lastUpdated)}</time>
           </p>
           <div className="mt-4 text-[15px] leading-relaxed text-gray-700 space-y-3">{intro}</div>
         </header>
@@ -104,6 +116,9 @@ export default function LegalPage({ title, intro, sections, children }: LegalPag
             <Link href="/" className="inline-flex min-h-8 items-center hover:text-gray-700">Home</Link>
             <Link href={PRIVACY_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Privacy Policy</Link>
             <Link href={TERMS_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Terms of Use</Link>
+            <Link href={SAFETY_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">How to play safely</Link>
+            <Link href={CREATOR_GUIDELINES_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Creator guidelines</Link>
+            <Link href={REMOVAL_REQUEST_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Ask to move a stop</Link>
           </nav>
         </footer>
       </div>

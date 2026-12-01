@@ -14,6 +14,11 @@ import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { logger } from "@/lib/utils/logger";
 import { validateClueDelivery } from "@/lib/play/clue-delivery";
 import { fullDeliveryMetadata } from "@/lib/hunts/clue-orders-store";
+import {
+  PUBLISH_CHECKLIST,
+  PUBLISH_CHECKLIST_VERSION,
+  readChecklist,
+} from "@/lib/hunts/safety-checklists";
 
 /**
  * Publish a hunt. For teachers and hunt creators this makes the hunt playable
@@ -21,6 +26,10 @@ import { fullDeliveryMetadata } from "@/lib/hunts/clue-orders-store";
  * it only joins the public catalogue once a reviewer approves it
  * (POST /hunts/{id}/review). Admins and researchers are the reviewers, so
  * their own publishes are approved immediately.
+ *
+ * Body: { safety_affirmed: true, safety_checks: [every PUBLISH_CHECKLIST id] }.
+ * The checklist (plan 7.3, D12) is required from everyone, a self-approving
+ * admin included, and is recorded in hunt_safety_checks (migration 093).
  */
 export async function POST(
   request: NextRequest,
@@ -52,12 +61,20 @@ export async function POST(
       return Response.json({ hunt: existing, review_status: "approved" });
     }
 
-    // The creator must affirm every stop is safe to reach (PublishSafetyCheck).
+    // The creator must affirm every stop is safe to reach, item by item
+    // (PublishSafetyCheck). Every checklist item has to be ticked.
     const body = await request.json().catch(() => null);
     if (body?.safety_affirmed !== true) {
       throw new ApiError(
         400,
         "Confirm that every stop is on public, safe, accessible ground before submitting this hunt."
+      );
+    }
+    const checklist = readChecklist(body?.safety_checks, PUBLISH_CHECKLIST);
+    if (!checklist.complete) {
+      throw new ApiError(
+        400,
+        `Tick every item on the safety checklist before submitting this hunt. ${checklist.missing.length} of ${PUBLISH_CHECKLIST.length} are not ticked.`
       );
     }
 
@@ -125,6 +142,22 @@ export async function POST(
 
     const now = new Date();
     const affirmation = { safety_affirmed_at: now.toISOString(), safety_affirmed_by: user.id };
+
+    // Record the checklist before the hunt goes out, so a published hunt never
+    // lacks its record. If the publish below then fails, the record stays: it
+    // is still a true record of what this person ticked, and when.
+    const { error: checkError } = await supabase.from("hunt_safety_checks").insert({
+      hunt_id: id,
+      user_id: user.id,
+      kind: "publish",
+      checklist_version: PUBLISH_CHECKLIST_VERSION,
+      items: checklist.items,
+      checked_at: now.toISOString(),
+    });
+    if (checkError) {
+      logger.error("hunt.publish.safety_check_failed", { huntId: id, error: checkError.message });
+      throw new ApiError(500, "Couldn't save your safety checklist, so the hunt was not submitted. Please try again.");
+    }
     const updates = isReviewer(user.role)
       ? {
           status: "published",

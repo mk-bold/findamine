@@ -6,21 +6,26 @@ import { metadata as browse } from "@/app/(app)/browse/page";
 import { metadata as standards } from "@/app/(app)/browse/standards/layout";
 import { metadata as privacy } from "@/app/privacy/page";
 import { metadata as terms } from "@/app/terms/page";
+import { metadata as safety } from "@/app/safety/page";
+import { metadata as creatorGuidelines } from "@/app/creators/guidelines/page";
+import { metadata as removalRequest } from "@/app/removal-request/page";
 import sitemap from "@/app/sitemap";
 import robots from "@/app/robots";
 
 describe("public search canonicals", () => {
   it("gives every public sitemap page its own apex canonical", () => {
-    expect([home, browse, standards, privacy, terms].map((m) => m.alternates?.canonical)).toEqual([
+    const pages = [home, browse, standards, privacy, terms, safety, creatorGuidelines, removalRequest];
+    expect(pages.map((m) => m.alternates?.canonical)).toEqual([
       "https://findamine.app/",
       "https://findamine.app/browse",
       "https://findamine.app/browse/standards",
       "https://findamine.app/privacy",
       "https://findamine.app/terms",
+      "https://findamine.app/safety",
+      "https://findamine.app/creators/guidelines",
+      "https://findamine.app/removal-request",
     ]);
-    expect(sitemap().map((entry) => entry.url)).toEqual(
-      [home, browse, standards, privacy, terms].map((m) => m.alternates?.canonical),
-    );
+    expect(sitemap().map((entry) => entry.url)).toEqual(pages.map((m) => m.alternates?.canonical));
   });
 
   it.each(["/", "/browse?q=science&audience=family", "/browse/standards?grade=3", "/login?next=%2Fdashboard"])(
@@ -48,7 +53,7 @@ describe("public search canonicals", () => {
 
   it("keeps child profiles and authenticated pages out of the sitemap and crawler rules", () => {
     expect(sitemap().map((entry) => new URL(entry.url).pathname)).toEqual([
-      "/", "/browse", "/browse/standards", "/privacy", "/terms",
+      "/", "/browse", "/browse/standards", "/privacy", "/terms", "/safety", "/creators/guidelines", "/removal-request",
     ]);
     expect(robots().rules).toEqual(expect.arrayContaining([
       expect.objectContaining({ disallow: expect.arrayContaining(["/leaderboard", "/dashboard", "/admin", "/play"]) }),

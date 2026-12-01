@@ -60,6 +60,7 @@ import { POST as addFind } from "@/app/api/v1/hunts/[id]/finds/route";
 import { PUT as putFind } from "@/app/api/v1/hunts/[id]/finds/[findId]/route";
 import { GET as getRatings } from "@/app/api/v1/hunts/[id]/rate/route";
 import { canAccessHunt } from "@/lib/hunts/review";
+import { PUBLISH_CHECKLIST, REVIEW_CHECKLIST } from "@/lib/hunts/safety-checklists";
 
 /** Queue one result per `from(table)` call, in call order. */
 function install(queue: Record<string, Result[]>) {
@@ -86,7 +87,8 @@ const HUNT_ID = "11111111-1111-4111-8111-111111111111";
 const huntParams = { params: Promise.resolve({ id: HUNT_ID }) };
 const findParams = { params: Promise.resolve({ id: HUNT_ID, findId: "f1" }) };
 const ok = (data: unknown): Result => ({ data, error: null });
-const AFFIRMED = { safety_affirmed: true };
+// The 9-item publish checklist (plan 7.3) is required with the affirmation.
+const AFFIRMED = { safety_affirmed: true, safety_checks: PUBLISH_CHECKLIST.map((i) => i.id) };
 const PLAYABLE_STOP = { id: "a", location_id: "l1", metadata: {}, clue_text: "By the old oak", clue_hints: [] };
 
 beforeEach(() => {
@@ -187,8 +189,16 @@ describe("POST /hunts/{id}/review", () => {
     id: HUNT_ID, title: "Campus Walk", status: "published", review_status: "pending",
     review_submitted_at: "2026-10-01T12:00:00+00:00", created_by: "teacher-1",
   };
+  // The full reviewer checklist (plan 7.5) is sent unless a test overrides it.
   const decide = (body: Record<string, unknown>) =>
-    reviewHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/review`, { review_submitted_at: SUBMITTED, ...body }), huntParams);
+    reviewHunt(
+      req("POST", `/api/v1/hunts/${HUNT_ID}/review`, {
+        review_submitted_at: SUBMITTED,
+        safety_checks: REVIEW_CHECKLIST.map((i) => i.id),
+        ...body,
+      }),
+      huntParams
+    );
 
   it("is for reviewers only", async () => {
     install({});
@@ -366,7 +376,11 @@ describe("GET /hunts/review-queue", () => {
         content: ["How many?", "3", "4"], feedback: ["Nice!"],
       },
       primer: { title: "Oaks", content: ["Oaks are old."] },
-      place: { name: "Quad", description: "Grass", address: "1 Main St", safety_notes: "Watch for bikes" },
+      // Pin and hazard flags for the reviewer checklist (plan 7.5); none stored here.
+      place: {
+        name: "Quad", description: "Grass", address: "1 Main St", safety_notes: "Watch for bikes",
+        latitude: null, longitude: null, hazard_flags: [],
+      },
     });
   });
 });

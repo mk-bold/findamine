@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { REVIEW_CHECKLIST, REVIEW_SCOPE_NOTE } from "@/lib/hunts/safety-checklists";
+import { HAZARD_LABELS, isHazardFlag } from "@/lib/safety/hazards";
 
 type QueueStatus = "pending" | "approved" | "rejected";
 
@@ -17,7 +19,15 @@ interface QueuedStop {
     feedback: string[];
   } | null;
   primer: { title: string | null; content: string[] } | null;
-  place: { name: string | null; description: string | null; address: string | null; safety_notes: string | null } | null;
+  place: {
+    name: string | null;
+    description: string | null;
+    address: string | null;
+    safety_notes: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    hazard_flags?: string[];
+  } | null;
 }
 
 interface QueuedHunt {
@@ -33,6 +43,10 @@ interface QueuedHunt {
   review_reason: string | null;
   review_submitted_at: string | null;
   creator: { display_name: string | null; role: string | null } | null;
+  /** The creator's own daylight-only setting. */
+  daylight_only?: boolean;
+  /** A stop is marked unlit at night, so the hunt is daylight only anyway. */
+  daylight_only_auto?: boolean;
   finds: QueuedStop[];
 }
 
@@ -68,7 +82,91 @@ function StopForReview({ stop, index }: { stop: QueuedStop; index: number }) {
         <ReviewText label="Place" lines={[stop.place.name, stop.place.address, stop.place.description]} />
       )}
       {stop.place && <ReviewText label="Safety notes" lines={[stop.place.safety_notes]} />}
+      {stop.place && <StopHazards place={stop.place} />}
     </li>
+  );
+}
+
+/** The stop's hazard flags and a link to its pin, for the reviewer checklist. */
+function StopHazards({ place }: { place: NonNullable<QueuedStop["place"]> }) {
+  const flags = (place.hazard_flags ?? []).filter(isHazardFlag);
+  const hasPin = typeof place.latitude === "number" && typeof place.longitude === "number";
+  return (
+    <div className="mt-1">
+      <span className="text-xs font-medium uppercase tracking-wide text-gray-500">Hazard flags</span>
+      {flags.length === 0 ? (
+        <p className="text-sm text-gray-500">None marked</p>
+      ) : (
+        <ul className="mt-0.5 flex flex-wrap gap-1">
+          {flags.map((flag) => (
+            <li key={flag} className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">
+              {HAZARD_LABELS[flag]}
+            </li>
+          ))}
+        </ul>
+      )}
+      {hasPin && (
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1 inline-block text-xs text-brand hover:underline"
+        >
+          Check the pin on the map ({place.latitude!.toFixed(5)}, {place.longitude!.toFixed(5)})
+        </a>
+      )}
+    </div>
+  );
+}
+
+/** Whether the hunt is daylight only, and why. */
+function daylightLine(h: QueuedHunt): string {
+  if (h.daylight_only && h.daylight_only_auto) return "Daylight only (set by the creator, and a stop is unlit at night).";
+  if (h.daylight_only) return "Daylight only (set by the creator).";
+  if (h.daylight_only_auto) return "Daylight only (a stop is marked unlit at night).";
+  return "Not daylight only. Players can start it after dark.";
+}
+
+/** The reviewer checklist (plan 7.5). Approve needs every item ticked. */
+function ReviewerChecklist({
+  huntId,
+  ticked,
+  onChange,
+}: {
+  huntId: string;
+  ticked: readonly string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <fieldset className="mt-3 border-t border-gray-100 pt-3">
+      <legend className="text-sm font-medium text-gray-900">Reviewer checklist</legend>
+      <p className="mb-2 text-xs text-gray-500">{REVIEW_SCOPE_NOTE} Tick every item to approve. Rejecting does not need them.</p>
+      <ul className="space-y-1">
+        {REVIEW_CHECKLIST.map((item) => {
+          const id = `review-${huntId}-${item.id}`;
+          return (
+            <li key={item.id}>
+              <label htmlFor={id} className="flex cursor-pointer items-start gap-2 text-sm text-gray-700">
+                <input
+                  id={id}
+                  type="checkbox"
+                  checked={ticked.includes(item.id)}
+                  onChange={(e) =>
+                    onChange(
+                      REVIEW_CHECKLIST.map((i) => i.id).filter((x) =>
+                        x === item.id ? e.target.checked : ticked.includes(x)
+                      )
+                    )
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-green-600"
+                />
+                <span>{item.text}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
   );
 }
 
@@ -89,6 +187,10 @@ export default function HuntReviewQueue() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  // Reviewer checklist items ticked, per hunt.
+  const [checks, setChecks] = useState<Record<string, string[]>>({});
+  const checklistDone = (huntId: string) =>
+    REVIEW_CHECKLIST.every((item) => (checks[huntId] ?? []).includes(item.id));
 
   useEffect(() => {
     let cancelled = false;
@@ -142,10 +244,16 @@ export default function HuntReviewQueue() {
         headers: { "Content-Type": "application/json" },
         // The submission time this reviewer saw: if the hunt was edited since,
         // the server refuses (409) instead of approving content nobody read.
+        // The reviewer checklist goes with both decisions and is recorded.
         body: JSON.stringify(
           decision === "reject"
-            ? { decision, reason: reason.trim(), review_submitted_at: hunt.review_submitted_at }
-            : { decision, review_submitted_at: hunt.review_submitted_at }
+            ? {
+                decision,
+                reason: reason.trim(),
+                review_submitted_at: hunt.review_submitted_at,
+                safety_checks: checks[huntId] ?? [],
+              }
+            : { decision, review_submitted_at: hunt.review_submitted_at, safety_checks: checks[huntId] ?? [] }
         ),
       });
       if (!res.ok) {
@@ -224,6 +332,7 @@ export default function HuntReviewQueue() {
                   {h.theme_narrative && (
                     <p className="text-sm text-gray-600 mt-1 break-words italic">{h.theme_narrative}</p>
                   )}
+                  <p className="text-sm text-gray-700 mt-1">{daylightLine(h)}</p>
                   {h.finds.length > 0 && (
                     <ol className="mt-3 space-y-2">
                       {h.finds.map((f, i) => (
@@ -245,7 +354,8 @@ export default function HuntReviewQueue() {
                   {tab === "pending" && (
                     <button
                       onClick={() => decide(h, "approve")}
-                      disabled={busyId === h.id}
+                      disabled={busyId === h.id || !checklistDone(h.id)}
+                      title={checklistDone(h.id) ? undefined : "Tick every item on the reviewer checklist first."}
                       className="min-h-11 rounded-md bg-green-600 px-3 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
                     >
                       Approve
@@ -265,6 +375,13 @@ export default function HuntReviewQueue() {
                   )}
                 </div>
               </div>
+              {tab === "pending" && (
+                <ReviewerChecklist
+                  huntId={h.id}
+                  ticked={checks[h.id] ?? []}
+                  onChange={(next) => setChecks((prev) => ({ ...prev, [h.id]: next }))}
+                />
+              )}
               {rejecting === h.id && (
                 <div className="mt-3 border-t border-gray-100 pt-3">
                   <label htmlFor={`reason-${h.id}`} className="block text-xs text-gray-600 mb-1">
