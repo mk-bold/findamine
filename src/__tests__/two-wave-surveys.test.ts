@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildSurveyUrl,
   isQualtricsWave,
+  participantVisibleWaves,
   surveyPlanFor,
   surveyWaves,
   twoWaveConfig,
@@ -221,6 +222,47 @@ describe("two-wave schedule", () => {
     const waves = surveyWaves(state(), after(MIDWEEK_OPENS, HOUR), 28, config);
     expect(waves[1]).toMatchObject({ wave: "MIDWEEK", status: "not_yet", url: null });
     expect(waves[1].opensAt).toBe(new Date(MIDWEEK_OPENS).toISOString());
+  });
+});
+
+describe("participant-facing wave list", () => {
+  it("shows every wave when all two-week surveys are configured", () => {
+    const waves = surveyWaves(state(), after(ENROLLED, HOUR), 28, CONFIG);
+    expect(participantVisibleWaves(waves, CONFIG)).toEqual(waves);
+  });
+
+  it("hides a wave whose survey ID is not set instead of showing a date it will never open on", () => {
+    const config = { ...CONFIG, endSurveyId: null };
+    const waves = surveyWaves(state(), after(ENROLLED, HOUR), 28, config);
+    expect(waves.map((w) => w.wave)).toEqual(["START", "MIDWEEK", "END"]);
+    expect(waves[2]).toMatchObject({ status: "not_yet" });
+    expect(waves[2].opensAt).not.toBeNull();
+    expect(participantVisibleWaves(waves, config).map((w) => w.wave)).toEqual(["START", "MIDWEEK"]);
+  });
+
+  it("hides every two-week wave while no IDs are set, but keeps a finished one", () => {
+    const config = { ...CONFIG, startSurveyId: null, midweekSurveyId: null, endSurveyId: null };
+    const none = surveyWaves(state(), after(ENROLLED, 2 * DAY), 28, config);
+    expect(participantVisibleWaves(none, config)).toEqual([]);
+    const finished = surveyWaves(state({ markedDone: new Set(["START"]) }), after(ENROLLED, 2 * DAY), 28, config);
+    expect(participantVisibleWaves(finished, config).map((w) => [w.wave, w.status])).toEqual([["START", "done"]]);
+  });
+
+  it("leaves a configured open wave and its link untouched", () => {
+    const config = { ...CONFIG, midweekSurveyId: null };
+    const waves = surveyWaves(state(), after(ENROLLED, 2 * DAY), 28, config);
+    const visible = participantVisibleWaves(waves, config);
+    expect(visible[0]).toEqual(waves[0]);
+    expect(visible[0]).toMatchObject({ wave: "START", status: "open" });
+    expect(visible[0].url).toContain("/jfe/form/SV_startSURVEY0001?");
+  });
+
+  it("leaves the pilot (four-wave) list unchanged, whatever the two-week config", () => {
+    for (const config of [null, CONFIG, { ...CONFIG, startSurveyId: null, midweekSurveyId: null, endSurveyId: null }]) {
+      const pilot = surveyWaves(state({ enrolledAt: PILOT_ENROLLED }), after(PILOT_ENROLLED, 15 * DAY), 28, config);
+      expect(pilot.map((w) => w.wave)).toEqual(["T0", "T1", "MID", "T2"]);
+      expect(participantVisibleWaves(pilot, config)).toEqual(pilot);
+    }
   });
 });
 
