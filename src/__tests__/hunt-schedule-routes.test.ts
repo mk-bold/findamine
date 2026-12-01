@@ -61,6 +61,7 @@ import {
   SCHEDULE_LOCKED_MESSAGE,
   STOP_NOT_RELEASED_MESSAGE,
 } from "@/lib/hunts/schedule";
+import { currentSafetyAck } from "@/lib/play/safety";
 
 const HUNT = "hunt-1";
 const SESSION = "sess-1";
@@ -256,7 +257,8 @@ describe("a stop that has not been released", () => {
 });
 
 describe("POST /play/[huntId]/start: joining a scheduled hunt", () => {
-  const join = () => startHunt(req("POST", "/start", {}), playParams);
+  // With the safety briefing's tap, which a new session (and an old one resumed) needs.
+  const join = () => startHunt(req("POST", "/start", { safety_ack: currentSafetyAck() }), playParams);
 
   it("is refused before the hunt starts, and says when it does in the hunt's own time zone", async () => {
     const db = seed({ sessions: [] });

@@ -35,6 +35,7 @@ import { PUT as updateHunt } from "@/app/api/v1/hunts/[id]/route";
 import { POST as addFind } from "@/app/api/v1/hunts/[id]/finds/route";
 import { DELETE as deleteFind, PUT as updateFind } from "@/app/api/v1/hunts/[id]/finds/[findId]/route";
 import { assignOrderIndex } from "@/lib/play/clue-delivery";
+import { currentSafetyAck } from "@/lib/play/safety";
 
 const HUNT = "hunt-1";
 const SESSION = "sess-1";
@@ -157,10 +158,13 @@ describe("play routes enforce the clue order", () => {
 });
 
 describe("start route records clue delivery on the session", () => {
+  /** The safety briefing's tap: a new session needs it (play-safety-start.test.ts). */
+  const ACK = { safety_ack: currentSafetyAck() };
+
   it("stores the mode and the player's deterministic order group, and sends only their own order", async () => {
     const orders = [STOPS, ["f2", "f1", "f0"], ["f1", "f0", "f2"]];
     const db = seed({ clue_delivery: "assigned_order" }, { sessions: [], orders });
-    const res = await startHunt(req("POST", "/start", {}), playParams);
+    const res = await startHunt(req("POST", "/start", ACK), playParams);
     expect(res.status).toBe(201);
     const body = await res.json();
     const expected = assignOrderIndex("u1", HUNT, 3);
@@ -173,13 +177,14 @@ describe("start route records clue delivery on the session", () => {
       clue_delivery: "assigned_order",
       clue_order_index: expected,
       navigation_help: "easy",
+      safety_ack: expect.objectContaining({ context: "new_session" }),
     });
   });
 
   it("player never receives clue_orders from /play/start, even with stray ones in metadata", async () => {
     const orders = [STOPS, ["f2", "f1", "f0"]];
     seed({ clue_delivery: "assigned_order", clue_orders: [["f1", "f2", "f0"], ["f0", "f2", "f1"]] }, { sessions: [], orders });
-    const body = await (await startHunt(req("POST", "/start", {}), playParams)).json();
+    const body = await (await startHunt(req("POST", "/start", ACK), playParams)).json();
     expect(JSON.stringify(body)).not.toContain("clue_orders");
     // Only the player's own order, from the table (the stray metadata copy is ignored).
     expect(body.clue_order).toEqual(orders[body.clue_order_index]);
@@ -187,10 +192,14 @@ describe("start route records clue delivery on the session", () => {
 
   it("records only the mode for other modes", async () => {
     const db = seed({ shuffle_stops: true }, { sessions: [] });
-    const body = await (await startHunt(req("POST", "/start", {}), playParams)).json();
+    const body = await (await startHunt(req("POST", "/start", ACK), playParams)).json();
     expect(body.clue_order_index).toBeNull();
     expect(body.clue_order).toBeNull();
-    expect(db.table("play_sessions")[0].metadata).toEqual({ clue_delivery: "random_order", navigation_help: "easy" });
+    expect(db.table("play_sessions")[0].metadata).toEqual({
+      clue_delivery: "random_order",
+      navigation_help: "easy",
+      safety_ack: expect.objectContaining({ context: "new_session" }),
+    });
   });
 });
 

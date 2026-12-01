@@ -1,12 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { HttpError, errorMessage, safeFetch } from "@/lib/play/play-api";
 import type { CelebrationControls } from "@/lib/play/use-celebration-state";
 import type { Find, HuntMetadata, HuntSummaryData, PlaySchedule, StartOptions } from "@/lib/play/play-types";
 import { readClueDelivery, type ClueDelivery } from "@/lib/play/clue-delivery";
 import { mergeStops, withStartedStop } from "@/lib/play/stop-state";
 import { isNavigationHelp, readNavigationHelp, type NavigationHelp } from "@/lib/play/navigation-help";
+import { TERMS_VERSION } from "@/lib/constants/legal";
+import {
+  BRIEFING_COPY,
+  SAFETY_NOTICE_VERSION,
+  currentSafetyAck,
+  type BriefingFacts,
+  type NeedsSafetyAckReply,
+  type SafetyAckContext,
+  type SafetyAckPayload,
+} from "@/lib/play/safety";
+
+/** The safety briefing the start route asked for (plan section 8). */
+export interface SafetyBriefingRequest {
+  facts: BriefingFacts;
+  /** "new_session" before the first clue; "resume" when the last tap is over 12 hours old. */
+  context: SafetyAckContext;
+}
+
+/** What the start route is sent: the player's choices so far, kept across the briefing. */
+type StartRequest = StartOptions & { safety_ack?: SafetyAckPayload };
 
 export interface FinishOptions {
   findsCompleted: number;
@@ -56,6 +76,18 @@ export interface PlaySession {
   huntSummary: HuntSummaryData | null;
   loadHunt: (startOptions?: StartOptions) => Promise<void>;
   finishHunt: (opts: FinishOptions) => Promise<void>;
+  /**
+   * The server wants the safety briefing tapped before it starts (or resumes)
+   * the session. The page shows HuntSafetyBriefing while this is set.
+   */
+  safetyBriefing: SafetyBriefingRequest | null;
+  /** The briefing's main button: sends the start request again with the acknowledgement. */
+  acceptSafetyBriefing: () => Promise<void>;
+  /** The player's session, once started: its id and when it began (ISO). */
+  sessionId: string | null;
+  sessionStartedAt: string | null;
+  /** The hunt's map center, for the sunset banner when no stop has coordinates. */
+  huntCenter: { lat: number; lng: number } | null;
 }
 
 /** Marks the onboarding "first hunt" milestone. Fire-and-forget; never blocks play. */
@@ -118,6 +150,12 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
   const [codenameError, setCodenameError] = useState<string | null>(null);
   const [huntComplete, setHuntComplete] = useState(false);
   const [huntSummary, setHuntSummary] = useState<HuntSummaryData | null>(null);
+  const [safetyBriefing, setSafetyBriefing] = useState<SafetyBriefingRequest | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionStartedAt, setSessionStartedAt] = useState<string | null>(null);
+  const [huntCenter, setHuntCenter] = useState<{ lat: number; lng: number } | null>(null);
+  // The explorer-name choice survives the briefing: the tap sends it again.
+  const startRequest = useRef<StartRequest>({});
   const { celebrate } = celebration;
 
   // ── Finish the hunt (used by the button and by a reload after the last stop) ──
@@ -147,33 +185,62 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
     [huntId, celebrate]
   );
 
-  const loadHunt = useCallback(
-    async (startOptions?: StartOptions) => {
+  const startOnce = useCallback(
+    async (startOptions: StartOptions | undefined, safetyAck: SafetyAckPayload | null) => {
       setLoading(true);
       setLoadError(null);
       setCodenameError(null);
+      // A new explorer-name choice replaces the old one; the rest is kept.
+      if (startOptions?.codename) startRequest.current = { codename: startOptions.codename };
+      else if (startOptions?.assign_codename) startRequest.current = { assign_codename: true };
+      // The acknowledgement goes only with the request the tap sends, never
+      // with a later retry: each one stands for a briefing the player saw.
+      const request: StartRequest = safetyAck ? { ...startRequest.current, safety_ack: safetyAck } : startRequest.current;
       try {
         const startRes = await fetch(`/api/v1/play/${huntId}/start`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(startOptions || {}),
+          body: JSON.stringify(request),
         });
         if (!startRes.ok) {
           const startBody = await startRes.json().catch(() => ({}));
           // The hunt wants the player to pick an explorer name first.
           if (startBody.needs_codename) {
             setNeedsCodename(true);
+            setSafetyBriefing(null);
             return;
           }
           // The chosen name is taken: stay on the prompt and say so.
-          if (startRes.status === 409 && startOptions?.codename) {
+          if (startRes.status === 409 && startBody.codename_taken) {
             setNeedsCodename(true);
+            setSafetyBriefing(null);
             setCodenameError(startBody.error || "That name is taken. Try another.");
+            return;
+          }
+          // The safety briefing comes before the first clue (plan 8.4).
+          if (startBody.needs_safety_ack) {
+            const reply = startBody as NeedsSafetyAckReply;
+            // The server wants a version this page doesn't have, or refused
+            // the tap just sent: showing the sheet again would loop.
+            if (
+              safetyAck ||
+              reply.notice_version !== SAFETY_NOTICE_VERSION ||
+              reply.terms_version !== TERMS_VERSION ||
+              !reply.briefing
+            ) {
+              throw new HttpError(startRes.status, BRIEFING_COPY.outdated);
+            }
+            setNeedsCodename(false);
+            setSafetyBriefing({ facts: reply.briefing, context: reply.context });
             return;
           }
           throw new HttpError(startRes.status, startBody.error || `HTTP ${startRes.status}`);
         }
+        const started = (await startRes.json().catch(() => ({}))) as { session?: { id?: unknown } };
+        if (typeof started.session?.id === "string") setSessionId(started.session.id);
         setNeedsCodename(false);
+        setSafetyBriefing(null);
+        startRequest.current = {};
 
         // Drives the next-steps funnel surfaced after onboarding.
         markFirstHuntStarted();
@@ -187,12 +254,21 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
           // Hunt metadata for anxiety-sensitive mode and scoring config (non-critical)
           safeFetch(`/api/v1/hunts/${huntId}`)
             .then((r) => r.json())
-            .then((d) => (d.hunt?.metadata || {}) as HuntMetadata)
+            .then((d) => {
+              const lat = Number(d.hunt?.center_latitude);
+              const lng = Number(d.hunt?.center_longitude);
+              if (d.hunt?.center_latitude != null && Number.isFinite(lat) && Number.isFinite(lng)) {
+                setHuntCenter({ lat, lng });
+              }
+              return (d.hunt?.metadata || {}) as HuntMetadata;
+            })
             .catch(() => ({}) as HuntMetadata),
         ]);
 
         const allFinds = stopsReply.stops;
         const progressData = await progressRes.json();
+        if (typeof progressData.session?.id === "string") setSessionId(progressData.session.id);
+        if (typeof progressData.session?.started_at === "string") setSessionStartedAt(progressData.session.started_at);
 
         const doneCompletions = (progressData.completions || []).filter(
           (c: { completed_at: string | null }) => c.completed_at
@@ -247,14 +323,23 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
         }
       } catch (err) {
         // A failed start must land on the error screen with a retry, never on
-        // a stale codename prompt or the "no stops" empty state.
+        // a stale codename prompt, briefing or the "no stops" empty state.
         setNeedsCodename(false);
+        setSafetyBriefing(null);
         setLoadError(errorMessage(err, "Failed to load hunt"));
       } finally {
         setLoading(false);
       }
     },
     [huntId, finishHunt]
+  );
+
+  const loadHunt = useCallback((startOptions?: StartOptions) => startOnce(startOptions, null), [startOnce]);
+
+  // The briefing's main button. The server decides the variant; the page sends the versions it showed.
+  const acceptSafetyBriefing = useCallback(
+    () => startOnce(undefined, currentSafetyAck(safetyBriefing?.facts.variant)),
+    [startOnce, safetyBriefing]
   );
 
   useEffect(() => {
@@ -325,5 +410,10 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
     huntSummary,
     loadHunt,
     finishHunt,
+    safetyBriefing,
+    acceptSafetyBriefing,
+    sessionId,
+    sessionStartedAt,
+    huntCenter,
   };
 }

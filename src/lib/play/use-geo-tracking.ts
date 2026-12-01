@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { locationSupported, watchLocation } from "@/lib/native/geolocation";
+import { locationSupported, watchLocation, type LocationFix } from "@/lib/native/geolocation";
 import { safeFetch } from "@/lib/play/play-api";
 import { heatLevel } from "@/lib/native/haptics";
 import { arriveDelayMs, isMeaningfulFix, type Fix } from "@/lib/play/geo-filter";
@@ -14,6 +14,14 @@ import {
   saveLegStart,
 } from "@/lib/play/leg-start";
 import type { Find, GpsStatus, HotCold, LocationConsent, StopStep } from "@/lib/play/play-types";
+import {
+  DERIVED_SPEED_MAX_GAP_MS,
+  DERIVED_SPEED_MIN_GAP_MS,
+  SPEED_WATCH_IDLE,
+  derivedSpeed,
+  watchSpeed,
+  type TimedFix,
+} from "@/lib/play/safety";
 
 export interface UserPosition {
   lat: number;
@@ -43,6 +51,24 @@ export interface GeoTracking {
   gpsStatus: GpsStatus;
   setGpsStatus: Dispatch<SetStateAction<GpsStatus>>;
   userPos: UserPosition | null;
+  /**
+   * The newest speed reading while navigating, in metres per second
+   * (coords.speed when the device reports one, else measured between fixes
+   * at least 5 seconds apart). Null when unknown. It stays on the device.
+   */
+  speed: number | null;
+  /**
+   * The speed check (plan 8.6) has tripped: above about 25 km/h for more than
+   * 10 seconds while navigating (lib/play/safety.ts watchSpeed). Resets when
+   * a slow reading arrives or the player leaves the navigate step.
+   */
+  vehicle: boolean;
+}
+
+/** coords.speed when the platform passes it through: metres per second, or null. */
+function reportedSpeed(fix: LocationFix): number | null {
+  const value = fix.speed;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 /**
@@ -61,6 +87,8 @@ export function useGeoTracking({
 }: GeoTrackingInput): GeoTracking {
   const [gpsStatus, setGpsStatus] = useState<GpsStatus>("waiting");
   const [userPos, setUserPos] = useState<UserPosition | null>(null);
+  const [speed, setSpeed] = useState<number | null>(null);
+  const [vehicle, setVehicle] = useState(false);
   // Only one arrive request at a time: watchPosition fires faster than the
   // server answers, and parallel in-radius pings could record two arrivals.
   const arriveInFlightRef = useRef(false);
@@ -95,6 +123,24 @@ export function useGeoTracking({
     let legStart = loadLegStart(huntKey, currentFind.id);
     let pending: Fix | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // Speed check (plan 8.6): every raw fix counts, before the jitter filter.
+    let speedWatch = SPEED_WATCH_IDLE;
+    let speedAnchor: TimedFix | null = null;
+
+    const readSpeed = (pos: LocationFix, now: number): number | null => {
+      const reported = reportedSpeed(pos);
+      if (reported !== null) return reported;
+      // No speed from the device: measure it between fixes a few seconds apart.
+      const timed: TimedFix = { lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy, at: now };
+      if (!speedAnchor || now - speedAnchor.at > DERIVED_SPEED_MAX_GAP_MS) {
+        speedAnchor = timed;
+        return null;
+      }
+      if (now - speedAnchor.at < DERIVED_SPEED_MIN_GAP_MS) return null;
+      const measured = derivedSpeed(speedAnchor, timed);
+      speedAnchor = timed;
+      return measured;
+    };
 
     const ping = async (fix: Fix) => {
       // One request at a time: parallel in-radius pings could record two arrivals.
@@ -167,6 +213,12 @@ export function useGeoTracking({
       (pos) => {
         if (!active) return;
         setGpsStatus("active");
+        const now = Date.now();
+        const reading = readSpeed(pos, now);
+        const checked = watchSpeed(speedWatch, reading, now);
+        speedWatch = checked.state;
+        if (reading !== null) setSpeed(Math.round(reading * 10) / 10);
+        setVehicle(checked.vehicle);
         const fix: Fix = { lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy };
         // Sub-3 m jitter changes nothing on screen or on the server.
         if (!isMeaningfulFix(lastAccepted, fix)) return;
@@ -185,8 +237,10 @@ export function useGeoTracking({
       pending = null;
       if (timer) clearTimeout(timer);
       stopWatching();
+      setSpeed(null);
+      setVehicle(false);
     };
   }, [step, currentFind, huntId, locationConsent, sendFixes]);
 
-  return { gpsStatus, setGpsStatus, userPos };
+  return { gpsStatus, setGpsStatus, userPos, speed, vehicle };
 }

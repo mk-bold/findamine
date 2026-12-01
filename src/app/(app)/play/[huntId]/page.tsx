@@ -2,15 +2,19 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { PrivacyNoticeToast } from "@/components/play/privacy-notice-toast";
-import { SafetyNotice, useSafetyAcknowledgement } from "@/components/play/safety-notice";
+import { HuntSafetyBriefing } from "@/components/play/hunt-safety-briefing";
+import { SpeedGuard } from "@/components/play/speed-guard";
+import { SunsetBanner } from "@/components/play/sunset-banner";
 import { CodenameForm, PlayEmpty, PlayLoadError, PlayLoading } from "@/components/play/play-states";
 import { HuntSummary } from "@/components/play/hunt-summary";
 import { PlayScreen } from "@/components/play/play-screen";
 import { useCelebrationState } from "@/lib/play/use-celebration-state";
 import { usePlaySession } from "@/lib/play/use-play-session";
 import { useStopFlow } from "@/lib/play/use-stop-flow";
+import { goBack } from "@/lib/navigation/in-app-history";
+import type { Find } from "@/lib/play/play-types";
 
 // Confetti + framer-motion presence only matter once a stop is solved, so they
 // load as their own chunk the first time a celebration is requested.
@@ -18,18 +22,47 @@ const Celebration = dynamic(() => import("@/components/ui/celebration").then((mo
   ssr: false,
 });
 
+/**
+ * Where the sunset banner computes sunset: the first stop whose coordinates
+ * the device already has, else the hunt's map center. Nothing is fetched for it.
+ */
+function sunsetPoint(finds: Find[], center: { lat: number; lng: number } | null): { lat: number; lng: number } | null {
+  for (const find of finds) {
+    const lat = find.locations?.latitude;
+    const lng = find.locations?.longitude;
+    if (typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng)) {
+      return { lat, lng };
+    }
+  }
+  return center;
+}
+
 export default function PlayPage() {
+  const router = useRouter();
   const { huntId } = useParams();
   const huntIdString = typeof huntId === "string" ? huntId : undefined;
   const celebration = useCelebrationState();
   const session = usePlaySession(huntId, celebration);
   const flow = useStopFlow(huntId, session, celebration);
-  // Play-safely notice before the player's first hunt (App Store 1.4.5).
-  const safetyAck = useSafetyAcknowledgement();
   const [codenameInput, setCodenameInput] = useState("");
   // Stay mounted after the first celebration so it can animate out.
   const [celebrationRequested, setCelebrationRequested] = useState(false);
   if (celebration.show && !celebrationRequested) setCelebrationRequested(true);
+
+  // The safety briefing before the first clue (plan 8.2). The start route
+  // decides when it shows; it stays up, busy, while the tap's request runs.
+  if (session.safetyBriefing) {
+    return (
+      <HuntSafetyBriefing
+        facts={session.safetyBriefing.facts}
+        busy={session.loading}
+        onAgree={() => session.acceptSafetyBriefing()}
+        onNotNow={() =>
+          goBack({ fallbackHref: huntIdString ? `/browse/${huntIdString}` : "/browse", replace: (href) => router.replace(href) })
+        }
+      />
+    );
+  }
 
   if (session.loading) return <PlayLoading />;
 
@@ -87,7 +120,17 @@ export default function PlayPage() {
           {flow.privacyNotice && (
             <PrivacyNoticeToast key={flow.privacyNotice.id} notice={flow.privacyNotice} onClose={flow.closePrivacyNotice} />
           )}
-          {safetyAck.status === "needed" && <SafetyNotice onAcknowledge={safetyAck.acknowledge} />}
+          <SunsetBanner
+            point={sunsetPoint(session.finds, session.huntCenter)}
+            startedAt={session.sessionStartedAt}
+            sessionKey={session.sessionId ?? huntIdString ?? "unknown"}
+          />
+          <SpeedGuard
+            active={flow.step === "navigate"}
+            vehicle={flow.vehicle}
+            huntId={huntIdString}
+            sessionId={session.sessionId}
+          />
         </>
       }
     />
