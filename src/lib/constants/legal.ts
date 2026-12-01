@@ -10,7 +10,7 @@ export const OPERATOR_NAME = "Findamine";
 /** The person legally responsible for the app (the data controller). */
 export const OPERATOR_LEGAL_NAME = "Mark Keith";
 export const SITE_DOMAIN = "findamine.app";
-export const CONTACT_EMAIL = "contact@findamine.app";
+export const CONTACT_EMAIL = "mark.keith@gmail.com";
 /** The US state whose law governs the Terms of Use. */
 export const GOVERNING_STATE = "Utah";
 /** ISO date (YYYY-MM-DD) the policies were last changed. */
