@@ -54,4 +54,4 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export const maxDuration = 30;
+export const maxDuration = 120;

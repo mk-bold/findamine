@@ -124,4 +124,4 @@ async function assertMayReadStop(
   assertPlaceHelpReleased(readNavigationHelp(hunt.metadata as Record<string, unknown> | null), completion);
 }
 
-export const maxDuration = 30;
+export const maxDuration = 120;

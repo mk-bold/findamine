@@ -32,6 +32,19 @@ function findbotModels(): string[] {
   return fallback && fallback !== "none" && fallback !== primary ? [primary, fallback] : [primary];
 }
 
+/**
+ * Time limit for one model attempt, in ms. The SDK retries a failed or timed-out
+ * attempt FINDBOT_MAX_RETRIES time(s), so one call can take up to
+ * timeout × (FINDBOT_MAX_RETRIES + 1). Every AI route's `maxDuration` must be
+ * longer than that. If it is not, Vercel kills the function first and the user
+ * sees "AI generation failed (error 504)" instead of the clean "AI suggestions
+ * aren't available right now" message (2026-12-01: a hunt recommendation hit
+ * the old 30 s limit). findbot-honesty.test.ts checks every route.
+ * "long" is for the big JSON jobs (hunt recommendations, modules).
+ */
+export const FINDBOT_TIMEOUT_MS = { short: 45_000, long: 75_000 } as const;
+export const FINDBOT_MAX_RETRIES = 1;
+
 let _client: OpenAI | null = null;
 function getClient(): OpenAI {
   // Checked here so the SDK never falls back to OPENAI_API_KEY and sends an
@@ -42,8 +55,8 @@ function getClient(): OpenAI {
     _client = new OpenAI({
       apiKey,
       baseURL: "https://openrouter.ai/api/v1",
-      timeout: 60_000,
-      maxRetries: 1,
+      timeout: FINDBOT_TIMEOUT_MS.short,
+      maxRetries: FINDBOT_MAX_RETRIES,
       defaultHeaders: { "HTTP-Referer": "https://findamine.app", "X-Title": "Findamine" },
     });
   }
@@ -53,15 +66,24 @@ function getClient(): OpenAI {
 /**
  * One FindBot model call. Returns the reply text ("" if the model said nothing).
  * Throws on a missing key or a failed request; callers decide the fallback.
- * Token caps are generous because the fallback model reasons before it answers;
- * billing is for tokens used, not the cap.
+ * Reasoning effort is low: these are short writing and JSON tasks, and hidden
+ * reasoning tokens count against max_tokens and run at the model's output speed
+ * (2026-12-01: 885 of 1,071 tokens in one hunt recommendation were reasoning).
+ * Billing is for tokens used, not the cap.
  */
-async function chat(params: { system: string; user: string; maxTokens: number; json?: boolean }): Promise<string> {
+async function chat(params: {
+  system: string;
+  user: string;
+  maxTokens: number;
+  json?: boolean;
+  timeout?: keyof typeof FINDBOT_TIMEOUT_MS;
+}): Promise<string> {
   const models = findbotModels();
   const body = {
     model: models[0],
     models,
     max_tokens: params.maxTokens,
+    reasoning: { effort: "low" },
     ...(params.json ? { response_format: { type: "json_object" as const } } : {}),
     messages: [
       { role: "system" as const, content: params.system },
@@ -73,7 +95,8 @@ async function chat(params: { system: string; user: string; maxTokens: number; j
   };
   try {
     const response = await getClient().chat.completions.create(
-      body as unknown as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming
+      body as unknown as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming,
+      { timeout: FINDBOT_TIMEOUT_MS[params.timeout ?? "short"], maxRetries: FINDBOT_MAX_RETRIES }
     );
     return response.choices?.[0]?.message?.content?.trim() ?? "";
   } catch (error) {
@@ -535,6 +558,7 @@ Format as JSON:
       user: prompt,
       maxTokens: 2500,
       json: true,
+      timeout: "long",
     });
     if (text) {
       const parsed = parseModelJson(text);
@@ -626,6 +650,7 @@ Format as JSON:
       user: prompt,
       maxTokens: 4000,
       json: true,
+      timeout: "long",
     });
     if (text) {
       const parsed = parseModelJson(text);
