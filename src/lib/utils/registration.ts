@@ -123,20 +123,27 @@ export function asksFullName(role: unknown): boolean {
 }
 
 /**
- * Unicode format characters (category Cf): zero-width space/joiners (U+200B-D),
- * word joiner (U+2060), BOM (U+FEFF), soft hyphen, bidi controls and the like.
- * They render as nothing, so a name made only of them would look blank.
+ * Unicode format characters (category Cf) other than the zero-width non-joiner
+ * and joiner (U+200C, U+200D): zero-width space (U+200B), word joiner (U+2060),
+ * BOM (U+FEFF), soft hyphen, bidi controls and the like. They render as
+ * nothing. ZWNJ/ZWJ are kept because names in Persian, Malayalam, Sinhala and
+ * other scripts need them to display correctly.
  */
-const INVISIBLE_FORMAT_CHARS = /\p{Cf}/gu;
+const INVISIBLE_FORMAT_CHARS = /(?![‌‍])\p{Cf}/gu;
+/** A name must contain at least one letter or digit to count as filled in. */
+const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 /**
- * Canonical full name: invisible format characters removed, then trimmed with
- * inner whitespace collapsed. Non-strings become "". Shared by sign-up and the
- * profile route so both treat an invisible-only name as empty.
+ * Canonical full name: invisible format characters removed (ZWNJ/ZWJ kept),
+ * then trimmed with inner whitespace collapsed. A value with no letter or digit
+ * left (only spaces, joiners or other invisible characters) becomes "".
+ * Non-strings become "". Shared by sign-up and the profile route so both treat
+ * an invisible-only name as empty.
  */
 export function normalizeFullName(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value.replace(INVISIBLE_FORMAT_CHARS, "").trim().replace(/\s+/g, " ");
+  const cleaned = value.replace(INVISIBLE_FORMAT_CHARS, "").trim().replace(/\s+/g, " ");
+  return HAS_LETTER_OR_DIGIT.test(cleaned) ? cleaned : "";
 }
 
 export type FullNameResolution =

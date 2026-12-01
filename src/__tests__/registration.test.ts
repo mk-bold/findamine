@@ -132,3 +132,13 @@ describe("full name at sign-up", () => {
     expect(resolveSignupFullName("teen", undefined)).toEqual({ ok: true, value: null });
   });
 });
+
+describe("normalizeFullName keeps joiners that real names need", () => {
+  it("keeps ZWNJ inside a Persian name, but a joiner-only name is empty", async () => {
+    const { normalizeFullName } = await import("@/lib/utils/registration");
+    const persian = "می‌رزا"; // mi‌rza with ZWNJ
+    expect(normalizeFullName(persian)).toBe(persian);
+    expect(normalizeFullName("‍‌ ​")).toBe("");
+    expect(normalizeFullName("Ann​ Lee")).toBe("Ann Lee");
+  });
+});

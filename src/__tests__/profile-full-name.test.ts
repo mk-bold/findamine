@@ -83,7 +83,7 @@ describe("PUT /api/v1/auth/profile full name", () => {
   });
 
   it("strips zero-width characters from a name it stores", async () => {
-    const res = await PUT(put({ real_name: "​Ana‍ Lima﻿" }));
+    const res = await PUT(put({ real_name: "​Ana⁠ Lima﻿" }));
     expect(res.status).toBe(200);
     expect((h.updates[0].metadata as Record<string, unknown>).real_name).toBe("Ana Lima");
   });
