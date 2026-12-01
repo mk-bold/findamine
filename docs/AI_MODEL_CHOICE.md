@@ -59,3 +59,15 @@ jobs.
 
 Rerun the bake-off before changing `FINDBOT_MODEL`, when a model in the table is retired, or once a
 year. Keep the same checks so the results stay comparable.
+
+## Reasoning effort and time limits
+
+On 2026-12-01 "Build with AI" on findamine.app failed with a 504. The OpenRouter log showed why. GPT-6 Luna wrote 1,071 output tokens, and 885 of them were hidden reasoning, so only about 186 tokens of the hunt JSON came out before the route's 30 second limit ran out. Vercel stopped the function and returned a 504. The key and the credit were fine.
+
+Three settings now keep that from happening again:
+
+- FindBot asks every model for low reasoning effort (`reasoning: { effort: "low" }`). FindBot's jobs are short JSON and hint replies, so long hidden reasoning only costs time and tokens.
+- Each call has its own time limit: 45 seconds for short jobs (hints, clues, feedback, content, pairings) and 75 seconds for the two long ones (`recommendHunt` and `generateModule`). The OpenAI SDK retries once. The values live in `FINDBOT_TIMEOUT_MS` and `FINDBOT_MAX_RETRIES` in `src/lib/services/findbot.ts`.
+- Every AI route sets `export const maxDuration` higher than its worst case (time limit times two attempts): 180 seconds for `recommend-hunt` and `generate-module`, 120 seconds for the rest. When the model is slow, FindBot gives up first and the creator sees the clean "AI unavailable" message instead of a 504.
+
+`src/__tests__/findbot-honesty.test.ts` checks all three. It fails if a route's `maxDuration` is not longer than its time limit times the number of attempts, so raise `maxDuration` whenever you raise a timeout or the retry count.

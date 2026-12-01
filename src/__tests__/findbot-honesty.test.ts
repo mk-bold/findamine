@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * The creator-facing generators must never hand back canned filler as if the
@@ -32,6 +34,8 @@ import {
   parseModelJson,
   DEFAULT_FINDBOT_MODEL,
   DEFAULT_FINDBOT_FALLBACK_MODEL,
+  FINDBOT_TIMEOUT_MS,
+  FINDBOT_MAX_RETRIES,
 } from "@/lib/services/findbot";
 
 const reply = (json: unknown) => ({ choices: [{ message: { content: JSON.stringify(json) } }] });
@@ -170,5 +174,55 @@ describe("OpenRouter routing", () => {
     expect(parseModelJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(parseModelJson('Here you go: {"a":2} Enjoy!')).toEqual({ a: 2 });
     expect(() => parseModelJson("no json here")).toThrow();
+  });
+
+  // 2026-12-01: GPT-6 Luna spent 885 of 1,071 output tokens on hidden
+  // reasoning, so Build with AI ran past the route's 30 s limit and Vercel
+  // returned a 504. Low effort keeps the reply fast.
+  it("asks for low reasoning effort", async () => {
+    h.create.mockResolvedValue({ choices: [{ message: { content: "Hint" } }] });
+    await generateHint({ taskTitle: "T", taskContent: { question: "C" }, clueText: null, locationName: null, hintLevel: 1, ageBand: "adult" });
+    expect(h.create.mock.calls[0][0].reasoning).toEqual({ effort: "low" });
+  });
+
+  it("gives long generators the long timeout and short ones the short timeout", async () => {
+    h.create.mockResolvedValue(reply({
+      title: "Stream Detectives", description: "d", theme_narrative: "n",
+      stops: [{ task_id: "t1", primer_id: "p1", sort_order: 0, suggested_clue: "c", clue_hints: [] }],
+    }));
+    await recommendHunt({ availableTasks: [task("t1")], availablePrimers: [primer("p1")], huntSpec });
+    expect(h.create.mock.calls[0][1]).toEqual({ timeout: FINDBOT_TIMEOUT_MS.long, maxRetries: FINDBOT_MAX_RETRIES });
+
+    h.create.mockReset();
+    h.create.mockRejectedValue(new Error("stop after the call"));
+    await generateModule({
+      subject: "science_nature", gradeBand: "3-5", challengeType: "short_text",
+      difficultyTier: "medium", locationType: "any", topic: "Erosion",
+    }).catch(() => undefined);
+    expect(h.create.mock.calls[0][1]).toEqual({ timeout: FINDBOT_TIMEOUT_MS.long, maxRetries: FINDBOT_MAX_RETRIES });
+
+    h.create.mockReset();
+    h.create.mockResolvedValue({ choices: [{ message: { content: "Hint" } }] });
+    await generateHint({ taskTitle: "T", taskContent: { question: "C" }, clueText: null, locationName: null, hintLevel: 1, ageBand: "adult" });
+    expect(h.create.mock.calls[0][1]).toEqual({ timeout: FINDBOT_TIMEOUT_MS.short, maxRetries: FINDBOT_MAX_RETRIES });
+  });
+
+  it("every AI route allows more time than FindBot's timeout and retries can use", () => {
+    const routes: Record<string, keyof typeof FINDBOT_TIMEOUT_MS> = {
+      "recommend-hunt": "long",
+      "generate-module": "long",
+      content: "short",
+      feedback: "short",
+      "generate-clue": "short",
+      hints: "short",
+      "suggest-pairings": "short",
+    };
+    for (const [route, budget] of Object.entries(routes)) {
+      const src = readFileSync(join(process.cwd(), "src/app/api/v1/ai", route, "route.ts"), "utf8");
+      const match = src.match(/export const maxDuration = (\d+)/);
+      expect(match, `${route} must export maxDuration`).not.toBeNull();
+      const worstCaseMs = FINDBOT_TIMEOUT_MS[budget] * (FINDBOT_MAX_RETRIES + 1);
+      expect(Number(match![1]) * 1000, `${route} maxDuration vs ${worstCaseMs} ms`).toBeGreaterThan(worstCaseMs);
+    }
   });
 });
