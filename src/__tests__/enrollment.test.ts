@@ -18,10 +18,11 @@ describe("computeInitialVisibility", () => {
     expect(Object.values(v).every((x) => x === "nobody")).toBe(true);
   });
 
-  it("public → every field 'everyone'", () => {
+  it("public → every field 'everyone' except the full name, which starts hidden", () => {
     const v = computeInitialVisibility("adult", "public");
     expect(Object.keys(v).length).toBe(PROFILE_FIELDS.length);
-    expect(Object.values(v).every((x) => x === "everyone")).toBe(true);
+    expect(v["real_name"]).toBe("nobody");
+    expect(Object.entries(v).filter(([k]) => k !== "real_name").every(([, x]) => x === "everyone")).toBe(true);
   });
 
   it("neutral → empty map (no pre-selection)", () => {
@@ -36,9 +37,16 @@ describe("computeInitialVisibility", () => {
   it("age band changes the fallback defaults", () => {
     const kids = computeInitialVisibility("primary");
     const adults = computeInitialVisibility("adult");
-    // real_name default differs between kids (nobody) and adults (class)
-    expect(kids["real_name"]).toBe("nobody");
-    expect(adults["real_name"]).toBe("class");
+    expect(kids["display_name"]).toBe("team");
+    expect(adults["display_name"]).toBe("everyone");
+  });
+
+  it("the full name starts hidden in every condition and age band", () => {
+    for (const condition of ["private", "public", undefined] as const) {
+      for (const band of ["primary", "teen", "adult"]) {
+        expect(computeInitialVisibility(band, condition)["real_name"]).toBe("nobody");
+      }
+    }
   });
 });
 
@@ -150,5 +158,21 @@ describe("dimensionMetadataKeys → conditionsFromMetadata round trip", () => {
       privacy_default: "private",
       privacy_friction: "high",
     });
+  });
+});
+
+describe("full name visibility when unset", () => {
+  it("is hidden from every other viewer while unset (neutral arm, empty maps)", async () => {
+    const { canViewField, resolveFieldLevel } = await import("@/lib/utils/privacy");
+    expect(resolveFieldLevel({}, null, undefined, "real_name")).toBe("nobody");
+    expect(resolveFieldLevel(undefined, null, undefined, "real_name")).toBe("nobody");
+    for (const rel of ["team", "class", "public"] as const) {
+      expect(canViewField({}, rel, "real_name")).toBe(false);
+    }
+    expect(canViewField({}, "self", "real_name")).toBe(true);
+    // Other unset fields keep their old behavior.
+    expect(resolveFieldLevel({}, null, undefined, "display_name")).toBe("everyone");
+    // An explicit choice still wins.
+    expect(canViewField({ real_name: "everyone" }, "public", "real_name")).toBe(true);
   });
 });

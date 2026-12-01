@@ -61,9 +61,11 @@ describe("computePrivacyIndex", () => {
     expect(computePrivacyIndex(vis)).toBe(1);
   });
 
-  it("empty/unset = 0 (treated as everyone)", () => {
-    expect(computePrivacyIndex({})).toBe(0);
-    expect(computePrivacyIndex(undefined)).toBe(0);
+  it("unset fields count as enforced: everyone, except the full name (nobody)", () => {
+    expect(computePrivacyIndex({})).toBeCloseTo(1 / PROFILE_FIELD_KEYS.length);
+    expect(computePrivacyIndex(undefined)).toBeCloseTo(1 / PROFILE_FIELD_KEYS.length);
+    const allPublic = Object.fromEntries(PROFILE_FIELD_KEYS.map((k) => [k, "everyone"]));
+    expect(computePrivacyIndex(allPublic)).toBe(0);
   });
 
   it("tightening raises the index (monotonic)", () => {
