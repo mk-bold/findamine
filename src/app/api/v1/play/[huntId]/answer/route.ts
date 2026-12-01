@@ -3,7 +3,8 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { getGrowthMindsetMessage } from "@/lib/services/scoring";
 import { isFinalAttempt, maxAttemptsFor } from "@/lib/hunts/attempt-limits";
-import { scoreAnswer, totalSolveMs, type TimedCompletion } from "../../_lib/answer-scoring";
+import { scoreAnswer } from "../../_lib/answer-scoring";
+import { updateSessionTotals } from "../../_lib/session-totals";
 import { awardReferralPoints } from "@/lib/services/referral";
 import { recordPrivacyNotice, type PrivacyNotice } from "@/lib/services/privacy-notice";
 import { logger } from "@/lib/utils/logger";
@@ -199,25 +200,9 @@ export async function POST(
       };
 
       // Update the session's total score and total solve time (the leaderboard
-      // tiebreak) from all its completions.
-      const updateTotal = async () => {
-        const { data: allCompletions } = await supabase
-          .from("find_completions")
-          .select("score, started_at, arrived_at, created_at, completed_at")
-          .eq("play_session_id", session.id);
-        const rows = (allCompletions || []) as (TimedCompletion & { score: number | null })[];
-        const totalScore = rows.reduce((sum, c) => sum + (c.score || 0), 0);
-        const { error: totalError } = await supabase
-          .from("play_sessions")
-          .update({ total_score: totalScore, total_solve_ms: totalSolveMs(rows) })
-          .eq("id", session.id);
-        if (totalError) {
-          // total_solve_ms comes with migration 085. Without it, still save
-          // the score: a missing tiebreak must never cost a player their total.
-          logger.warn("play.answer.total_solve_ms_failed", { huntId, error: totalError.message });
-          await supabase.from("play_sessions").update({ total_score: totalScore }).eq("id", session.id);
-        }
-      };
+      // tiebreak) from all its completions. A stop skipped as unsafe adds no
+      // time (_lib/session-totals.ts).
+      const updateTotal = () => updateSessionTotals(supabase, session.id, huntId);
 
       const [, , , notice, badges] = await Promise.all([
         storeFeedback,

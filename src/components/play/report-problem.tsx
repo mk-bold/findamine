@@ -4,6 +4,10 @@ import { useId, useState } from "react";
 import { X } from "lucide-react";
 import { HttpError, safeFetch } from "@/lib/play/play-api";
 import { cn } from "@/lib/utils/cn";
+import { STOP_SAFETY_CATEGORIES, STOP_SAFETY_LABELS, isStopSafetyCategory } from "@/lib/safety/stop-reports";
+
+/** About the place, not the content (plan 8.6). Listed first: they matter most. */
+const SAFETY_CATEGORIES = STOP_SAFETY_CATEGORIES.map((key) => ({ key, label: STOP_SAFETY_LABELS[key] }));
 
 const CATEGORIES = [
   { key: "mean_hurtful", label: "Mean / hurtful" },
@@ -35,15 +39,20 @@ interface ReportProblemProps {
   targetId: string;
   /** "dark" on the juniper results screen. */
   tone?: Tone;
+  /**
+   * The target is a hunt stop, so the place reasons (unsafe, private, closed)
+   * are offered too. Default true: every caller but the HUD menu passes a stop.
+   */
+  isStop?: boolean;
 }
 
 /**
  * "Report a problem": accessible inline disclosure (no prompt/alert). Key it
  * on the stop so it starts closed at every stop.
  */
-export function ReportProblem({ targetId, tone = "light" }: ReportProblemProps) {
+export function ReportProblem({ targetId, tone = "light", isStop = true }: ReportProblemProps) {
   const [open, setOpen] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<"report" | "safety" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const t = TONES[tone];
@@ -60,7 +69,7 @@ export function ReportProblem({ targetId, tone = "light" }: ReportProblemProps) 
         body: JSON.stringify({ category, target_type: "find", target_id: targetId }),
       });
       setOpen(false);
-      setDone(true);
+      setDone(isStopSafetyCategory(category) ? "safety" : "report");
     } catch (err) {
       // Show the server's own reason (rate limit, invalid report, save failure).
       setError(
@@ -71,6 +80,13 @@ export function ReportProblem({ targetId, tone = "light" }: ReportProblemProps) 
     }
   }
 
+  if (done === "safety") {
+    return (
+      <p role="status" className={cn("text-center text-base", t.muted)}>
+        Thanks for telling us. Our team will check this stop. If anyone is in danger, call 911.
+      </p>
+    );
+  }
   if (done) {
     return <p role="status" className={cn("text-center text-base", t.muted)}>Thanks for reporting. A teacher will review this.</p>;
   }
@@ -97,7 +113,7 @@ export function ReportProblem({ targetId, tone = "light" }: ReportProblemProps) 
     <div className={cn("rounded-2xl p-3 text-left", t.panel)}>
       <p className="mb-2 text-base font-bold" id={labelId}>What&apos;s the issue?</p>
       <div className="flex flex-wrap gap-2" role="group" aria-labelledby={labelId}>
-        {CATEGORIES.map((c) => (
+        {[...(isStop ? SAFETY_CATEGORIES : []), ...CATEGORIES].map((c) => (
           <button
             key={c.key}
             type="button"

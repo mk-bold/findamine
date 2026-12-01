@@ -6,6 +6,7 @@ import {
 } from "@/lib/services/notification-href";
 import { CHECKIN_TARGET_PATH, PRIVACY_CHECKIN_TYPE } from "@/lib/services/privacy-checkin";
 import { REENGAGEMENT_HUNT_ENTITY, REENGAGEMENT_TYPE } from "@/lib/services/reengagement";
+import { SAFETY_REVIEW_NOTIFICATION_TYPE, STOP_HOLD_NOTIFICATION_TYPE } from "@/lib/safety/notification-types";
 
 describe("notificationHref", () => {
   it("opens the play map for a re-engagement nudge with a hunt in progress", () => {
@@ -23,6 +24,19 @@ describe("notificationHref", () => {
     expect(notificationHref({ type: SURVEY_REMINDER_TYPE })).toBe("/surveys");
     expect(notificationHref({ type: STUDY_SURVEY_TYPE })).toBe("/settings/study");
     expect(notificationHref({ type: PRIVACY_CHECKIN_TYPE })).toBe(CHECKIN_TARGET_PATH);
+  });
+
+  it("sends admins to the safety queue and a creator to the held stop's hunt", () => {
+    expect(
+      notificationHref({ type: SAFETY_REVIEW_NOTIFICATION_TYPE, entity_type: "find", entity_id: "f1" })
+    ).toBe("/admin/moderation/safety");
+    expect(
+      notificationHref({ type: SAFETY_REVIEW_NOTIFICATION_TYPE, entity_type: "removal_request", entity_id: "r1" })
+    ).toBe("/admin/moderation/safety");
+    expect(notificationHref({ type: STOP_HOLD_NOTIFICATION_TYPE, entity_type: "hunt", entity_id: "h1" })).toBe(
+      "/dashboard/hunts/h1"
+    );
+    expect(notificationHref({ type: STOP_HOLD_NOTIFICATION_TYPE })).toBe("/dashboard/hunts");
   });
 
   it("returns null for types that are not links", () => {

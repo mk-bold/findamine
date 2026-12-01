@@ -27,6 +27,7 @@ import { preT3Index, T3_TIMEPOINT, type IndexPoint } from "@/lib/utils/pre-t3-in
 import { IN_APP_SURVEYS_ENABLED } from "@/lib/research/study-config";
 import { loadQualtricsColumns } from "@/lib/services/pilot-export";
 import { loadTourColumns } from "@/lib/services/tour-export";
+import { isSkippedUnsafe } from "@/lib/safety/stop-holds";
 
 export type ExportFormat = "csv" | "tsv" | "json";
 
@@ -266,19 +267,20 @@ export async function generateResearchExport(config: ExportConfig): Promise<stri
   const findsCompleted = new Map<string, number>();
   const sessionIds = sessions.map((s) => s.id);
   if (sessionIds.length > 0) {
-    const finds = await fetchAllByIds<{ play_session_id: string; completed_at: string | null }>(
+    const finds = await fetchAllByIds<{ play_session_id: string; completed_at: string | null; metadata?: unknown }>(
       sessionIds,
       (ids, from, to) =>
         supabase
           .from("find_completions")
-          .select("play_session_id, completed_at")
+          .select("play_session_id, completed_at, metadata")
           .in("play_session_id", ids)
           .order("play_session_id", { ascending: true })
           .order("id", { ascending: true })
           .range(from, to)
     );
     for (const f of finds) {
-      if (!f.completed_at) continue;
+      // A stop skipped as unsafe (plan 8.6) is saved as done, but was not found.
+      if (!f.completed_at || isSkippedUnsafe(f.metadata)) continue;
       const uid = sessionToUser.get(f.play_session_id);
       if (uid) inc(findsCompleted, uid);
     }

@@ -93,7 +93,14 @@ export default function ModerationPage() {
       <Link href="/admin" className="text-sm text-brand hover:underline mb-4 inline-block">
         &larr; Admin
       </Link>
-      <h1 className="text-lg font-semibold text-gray-900 mb-4">Moderation Queue</h1>
+      <h1 className="text-lg font-semibold text-gray-900 mb-1">Moderation Queue</h1>
+      <p className="text-sm text-gray-600 mb-4">
+        Unsafe stop reports, hidden stops and removal requests are in the{" "}
+        <Link href="/admin/moderation/safety" className="text-brand hover:underline">
+          stop safety queue
+        </Link>
+        .
+      </p>
 
       {error && (
         <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

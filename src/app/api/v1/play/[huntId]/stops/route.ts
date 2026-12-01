@@ -6,6 +6,7 @@ import { stopStartedAt } from "../../_lib/stop-start";
 import { lockedStopView, startedStopView, STOP_SOURCE_COLUMNS, type StopSource } from "../../_lib/stop-view";
 import type { HuntPhase, HuntWindow } from "@/lib/hunts/schedule";
 import type { PlaySchedule } from "@/lib/play/play-types";
+import { isSkippedUnsafe } from "@/lib/safety/stop-holds";
 
 const ROUTE = "/api/v1/play/[huntId]/stops";
 
@@ -49,6 +50,10 @@ const NO_STORE = { "Cache-Control": "private, no-store" };
  * a started stop comes without its place name and coordinates until the
  * player has completed it, and without its challenge until they have arrived
  * (see _lib/stop-view.ts).
+ *
+ * A stop on a safety hold (D13) is left out unless the player finished it
+ * before the hold, and a stop the player skipped as unsafe reveals nothing
+ * more than it had before the skip.
  */
 export async function GET(
   request: NextRequest,
@@ -77,14 +82,21 @@ export async function GET(
       STOP_SOURCE_COLUMNS
     );
 
+    // Stops on a safety hold that this session has not finished are not in
+    // `ordered` at all (_lib/stop-access.ts).
     const stops = ordered.map((find) => {
       const row = progress.get(find.id);
+      // Skipped as unsafe: it counts as done (zero points), but skipping
+      // releases nothing new. Skipped before it was started, it stays a
+      // placeholder; skipped part way, it shows what it showed before.
+      const skipped = isSkippedUnsafe(row?.metadata);
+      if (skipped && row?.metadata?.skipped_before_start === true) return lockedStopView(find, true);
       const startedAt = stopStartedAt(row);
       return startedAt
         ? startedStopView(find, startedAt, {
             navigationHelp,
             arrived: !!row?.arrived_at,
-            completed: !!row?.completed_at,
+            completed: !!row?.completed_at && !skipped,
             hintsUsed: row?.hints_used,
           })
         : lockedStopView(find, isOpen(find.id), unreleasedAt(releaseMs(find.id), nowMs));

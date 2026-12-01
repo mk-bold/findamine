@@ -9,6 +9,7 @@ import {
 } from "@/lib/hunts/scoring-version";
 import { stopStartedAt } from "./stop-start";
 import type { CompletionRow } from "./completions";
+import { isSkippedUnsafe } from "@/lib/safety/stop-holds";
 
 /**
  * Scores one answer under the hunt's scoring version (issue #11).
@@ -140,17 +141,23 @@ export function scoreAnswer(input: AnswerToScore): ScoredAnswer {
   return readScoringVersion(input.huntMetadata) === 2 ? scoreV2(input) : scoreV1(input);
 }
 
-export type TimedCompletion = Pick<CompletionRow, "started_at" | "arrived_at" | "created_at" | "completed_at">;
+export type TimedCompletion = Pick<CompletionRow, "started_at" | "arrived_at" | "created_at" | "completed_at"> & {
+  metadata?: Record<string, unknown> | null;
+};
 
 /**
  * Total solve time across a session's finished stops, in ms: each stop from
  * its start to its completion. The leaderboard tiebreak (lower is better).
  * Null when no stop is finished.
+ *
+ * A stop skipped as unsafe (POST ../skip-unsafe) is left out: skipping costs
+ * that stop's points and nothing more, so the time spent on it never counts.
  */
 export function totalSolveMs(completions: ReadonlyArray<TimedCompletion>): number | null {
   let total = 0;
   let finished = 0;
   for (const c of completions) {
+    if (isSkippedUnsafe(c.metadata)) continue;
     const start = stopStartedAt(c);
     if (!c.completed_at || !start) continue;
     const elapsed = Date.parse(c.completed_at) - Date.parse(start);

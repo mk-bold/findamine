@@ -22,6 +22,8 @@ import {
   type HuntWindow,
   type HuntWindowSource,
 } from "@/lib/hunts/schedule";
+import { StopHoldError, isSkippedUnsafe, listHeldFindIds } from "@/lib/safety/stop-holds";
+import { STOP_HELD_MESSAGE, STOP_SKIPPED_MESSAGE } from "@/lib/play/stop-closed";
 
 /**
  * Server-side clue delivery (lib/play/clue-delivery.ts) for the play routes
@@ -29,6 +31,16 @@ import {
  * hunt and, unless the hunt hands out all clues at once, the player's current
  * stop in their order (or one they already finished). The UI follows the same
  * order; this stops a crafted request from skipping ahead.
+ *
+ * Safety holds (D13, lib/safety/stop-holds.ts): a stop on hold is treated as
+ * if it had been removed from the hunt for every player who has not finished
+ * it. It is left out of `ordered` (so it is not served, does not count toward
+ * finishing, and the next stop in an ordered hunt opens), and any work on it
+ * is refused with STOP_HELD_MESSAGE, including a player who was part way
+ * through it when the hold landed. A player who finished it before the hold
+ * keeps it, in place, with its points. A stop the player skipped as unsafe
+ * (POST ../skip-unsafe) counts as finished with zero points and is closed to
+ * further work (STOP_SKIPPED_MESSAGE).
  */
 
 interface SessionRef {
@@ -62,6 +74,8 @@ export interface StopProgress {
   completed_at: string | null;
   /** Challenge-hint level revealed so far. */
   hints_used?: number | null;
+  /** `skipped_unsafe: true` when the player skipped the stop as unsafe. */
+  metadata?: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -69,8 +83,13 @@ export interface SessionStops<F extends StopRow> {
   mode: ClueDelivery;
   /** How much navigation help the hunt gives (lib/play/navigation-help). */
   navigationHelp: NavigationHelp;
-  /** The hunt's live stops in the order this session plays them. */
+  /**
+   * The hunt's live stops in the order this session plays them, without the
+   * stops on a safety hold that this session has not completed.
+   */
   ordered: F[];
+  /** Stops on a safety hold now (D13), whether or not this session finished them. */
+  heldIds: Set<string>;
   progress: Map<string, StopProgress>;
   completedIds: Set<string>;
   /**
@@ -90,9 +109,11 @@ export interface SessionStops<F extends StopRow> {
 }
 
 export const OUT_OF_ORDER_MESSAGE = "That stop isn't open yet. Finish your current stop first.";
+// Shared with the play screen, which reloads the hunt on either (lib/play/stop-closed.ts).
+export { STOP_HELD_MESSAGE, STOP_SKIPPED_MESSAGE };
 
 const BASE_FIND_COLUMNS = "id, sort_order, release_at";
-const PROGRESS_COLUMNS = "find_id, started_at, arrived_at, completed_at, hints_used, created_at";
+const PROGRESS_COLUMNS = "find_id, started_at, arrived_at, completed_at, hints_used, metadata, created_at";
 
 async function loadSessionMetadata(supabase: SupabaseClient, session: SessionRef, route: string) {
   if (session.metadata !== undefined) return session.metadata;
@@ -125,11 +146,14 @@ export async function loadSessionStops<F extends StopRow = StopRow>(
 ): Promise<SessionStops<F>> {
   const { huntId, userId, session, route } = input;
 
-  const [huntRes, findsRes, completionsRes, sessionMetadata] = await Promise.all([
+  const [huntRes, findsRes, completionsRes, sessionMetadata, heldIds] = await Promise.all([
     supabase.from("hunts").select("metadata, starts_at, ends_at").eq("id", huntId).maybeSingle(),
     supabase.from("finds").select(findColumns).eq("hunt_id", huntId).is("deleted_at", null),
     supabase.from("find_completions").select(PROGRESS_COLUMNS).eq("play_session_id", session.id),
     loadSessionMetadata(supabase, session, route),
+    listHeldFindIds(supabase, huntId).catch((err: unknown) => {
+      throw internalError(route, err instanceof StopHoldError ? err.dbError : { message: String(err) });
+    }),
   ]);
   for (const res of [huntRes, findsRes, completionsRes]) {
     if (res.error) throw internalError(route, res.error);
@@ -141,10 +165,14 @@ export async function loadSessionStops<F extends StopRow = StopRow>(
   const orderIndex = mode === "assigned_order" ? orderIndexFor(sessionMetadata, { userId, huntId, orderCount }) : null;
 
   const finds = (findsRes.data ?? []) as unknown as F[];
-  const ordered = sessionStopOrder(finds, { huntMetadata, sessionId: session.id, orderIndex });
-  const orderedIds = ordered.map((f) => f.id);
   const progress = progressByStop((completionsRes.data ?? []) as unknown as StopProgress[]);
   const completedIds = new Set([...progress.values()].filter((c) => c.completed_at).map((c) => c.find_id));
+  // A held stop drops out unless this session finished it. Filtered after the
+  // order is made, so a shuffled order keeps every other stop where it was.
+  const ordered = sessionStopOrder(finds, { huntMetadata, sessionId: session.id, orderIndex }).filter(
+    (f) => !heldIds.has(f.id) || completedIds.has(f.id)
+  );
+  const orderedIds = ordered.map((f) => f.id);
 
   // Scheduled hunts (issue #14): one clock, the server's, for the whole request.
   const nowMs = Date.now();
@@ -162,6 +190,7 @@ export async function loadSessionStops<F extends StopRow = StopRow>(
     mode,
     navigationHelp: readNavigationHelp(huntMetadata),
     ordered,
+    heldIds,
     progress,
     completedIds,
     isOpen: (findId) =>
@@ -189,9 +218,15 @@ export interface OpenStop {
  * stop that has not been released: nothing about such a stop is given out,
  * and no progress is recorded on it. A stop the player already finished stays
  * readable (their own results) whatever the schedule says.
+ *
+ * 409 STOP_HELD_MESSAGE for a stop on a safety hold the player has not
+ * finished, and 409 STOP_SKIPPED_MESSAGE for one they skipped as unsafe.
  */
 export async function assertStopOpen(supabase: SupabaseClient, input: StopAccessInput): Promise<OpenStop> {
-  const { mode, navigationHelp, ordered, completedIds, phase, nowMs, releaseMs } = await loadSessionStops(supabase, input);
+  const { mode, navigationHelp, ordered, heldIds, progress, completedIds, phase, nowMs, releaseMs } =
+    await loadSessionStops(supabase, input);
+  if (heldIds.has(input.findId) && !completedIds.has(input.findId)) throw new ApiError(409, STOP_HELD_MESSAGE);
+  if (isSkippedUnsafe(progress.get(input.findId)?.metadata)) throw new ApiError(409, STOP_SKIPPED_MESSAGE);
   const access = checkStopAccess({ mode, orderedIds: ordered.map((f) => f.id), completedIds, findId: input.findId });
   if (!access.ok) {
     if (access.reason === "not_in_hunt") throw new ApiError(404, "Find not found");

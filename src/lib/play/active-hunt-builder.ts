@@ -100,11 +100,16 @@ export function buildActiveHunt(
   completions: ReadonlyArray<CompletionRow>,
   lastActiveAt: string | null,
   /** The session's assigned order group (assigned_order hunts only). */
-  orderIndex: number | null = null
+  orderIndex: number | null = null,
+  /** Stops on a safety hold (D13): left out unless this session finished them, as in play. */
+  heldIds: ReadonlySet<string> = new Set()
 ): ActiveHunt {
-  const ordered = sessionStopOrder(finds, { huntMetadata: hunt.metadata, sessionId, orderIndex });
   const done = new Set(
     completions.filter((c) => c.play_session_id === sessionId && c.completed_at).map((c) => c.find_id)
+  );
+  // Filtered after the order is made, so a shuffled order keeps every other stop where it was.
+  const ordered = sessionStopOrder(finds, { huntMetadata: hunt.metadata, sessionId, orderIndex }).filter(
+    (f) => !heldIds.has(f.id) || done.has(f.id)
   );
   const totalStops = ordered.length;
   const completedStops = ordered.filter((f) => done.has(f.id)).length;

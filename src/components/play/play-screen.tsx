@@ -109,6 +109,9 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
             onPrevious,
             reportTargetId: currentFind?.id || String(huntId),
             resetKey: `${currentFind?.id ?? currentIndex}:${step}`,
+            huntId: huntId ? String(huntId) : undefined,
+            // A skipped stop is saved as done on the server: reload progress so the next one opens.
+            onSkipped: () => void session.loadHunt(),
           }}
         />
         {/* The meter and its screen-reader announcements exist only where the level allows them. */}
