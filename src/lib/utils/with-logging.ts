@@ -21,11 +21,11 @@ export function withLogging(name: string, handler: RouteHandler): RouteHandler {
   return async (request, context) => {
     const requestId = crypto.randomUUID();
     const start = performance.now();
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    // No IP is logged: logs are kept by the host, and an address is personal data.
     const path = new URL(request.url).pathname;
     const method = request.method;
 
-    logger.info("request.start", { requestId, path, method, ip });
+    logger.info("request.start", { requestId, path, method });
 
     try {
       const response = await handler(request, context);

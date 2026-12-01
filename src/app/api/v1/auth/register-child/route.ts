@@ -6,8 +6,13 @@ import {
   errorResponse,
   ApiError,
 } from "@/lib/utils/api-auth";
+import { assertCleanText } from "@/lib/moderation/guard";
 import crypto from "crypto";
 import { sendConsentVerificationEmail } from "@/lib/services/email";
+import {
+  TEACHER_SCHOOL_ATTESTATION,
+  hasSchoolAuthorization,
+} from "@/lib/utils/school-authorization";
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,6 +25,9 @@ export async function POST(request: NextRequest) {
     if (!display_name) {
       throw new ApiError(400, "Display name is required for child accounts");
     }
+    // Child accounts get the strict filter (teens created here are filtered at
+    // the same level: a parent/teacher is choosing the name for a minor).
+    assertCleanText(String(display_name), { role: "child", label: "That display name" });
 
     // Determine role from date of birth
     let role = "child";
@@ -29,6 +37,15 @@ export async function POST(request: NextRequest) {
           (365.25 * 24 * 60 * 60 * 1000)
       );
       if (age >= 13) role = "teen";
+    }
+
+    // A teacher creating an under-13 account must attest that the school has
+    // authorized it. Checked before anything is created.
+    if (!hasSchoolAuthorization(user.role, role, body)) {
+      throw new ApiError(
+        400,
+        `To create an account for a child under 13, confirm: "${TEACHER_SCHOOL_ATTESTATION}."`
+      );
     }
 
     const supabase = await createSupabaseServiceClient();
@@ -96,6 +113,9 @@ export async function POST(request: NextRequest) {
           child_name: display_name,
           child_role: role,
           parent_role: user.role,
+          ...(user.role === "teacher"
+            ? { school_authorized: true, attestation: TEACHER_SCHOOL_ATTESTATION }
+            : {}),
         },
       });
 

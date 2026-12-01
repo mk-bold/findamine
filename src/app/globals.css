@@ -1,19 +1,13 @@
 @import "tailwindcss";
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/500.css";
-@import "@fontsource/inter/600.css";
-@import "@fontsource/inter/700.css";
-@import "@fontsource/nunito/400.css";
-@import "@fontsource/nunito/600.css";
-@import "@fontsource/nunito/700.css";
-@import "@fontsource/dm-sans/400.css";
-@import "@fontsource/dm-sans/500.css";
-@import "@fontsource/fredoka/400.css";
-@import "@fontsource/fredoka/500.css";
-@import "@fontsource/fredoka/600.css";
-@import "@fontsource/fredoka/700.css";
-@import "@fontsource/caveat/400.css";
-@import "@fontsource/caveat/700.css";
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-700.css";
+@import "@fontsource/fredoka/latin-400.css";
+@import "@fontsource/fredoka/latin-500.css";
+@import "@fontsource/fredoka/latin-600.css";
+@import "@fontsource/fredoka/latin-700.css";
+@import "@fontsource/caveat/latin-400.css";
 
 /* ─── Tailwind v4 Theme: Age-Band Colors ────────────────────
    These map CSS custom properties (set by AgeBandProvider) to
@@ -37,6 +31,41 @@
   --color-warning: var(--color-warning, #F97316);
   --color-error: var(--color-error, #EF4444);
 
+  /* Trail-marker fixed roles (same on every band) */
+  --color-link: #1A6FA6;
+  --color-link-dark: #145782;
+  --shadow-card: 0 1px 2px rgb(28 36 48 / 0.06), 0 2px 6px rgb(28 36 48 / 0.04);
+
+  /* ─── Overhaul tokens (2026-10 design overhaul, .ui-refresh/OVERHAUL_PLAN.md) ───
+     Semantic roles, fixed across bands. Components use these through Tailwind
+     (bg-ink, text-on-ink-muted, shadow-float, rounded-card, ...). */
+  --color-ink: #1C2430;            /* dark surfaces: resume card, mini-bar, clue card */
+  --color-ink-raised: #26303E;     /* topo band inside a dark card */
+  --color-on-ink-muted: #C9CFD8;   /* secondary text on ink (7.9:1) */
+  --color-on-ink-accent: #F59E6B;  /* small labels on ink ("IN PROGRESS", "CLUE") */
+  --color-divider: #EFEAE0;        /* row separators inside cards */
+  --color-grabber: #D3CCBE;        /* sheet grabber, empty radio ring */
+  --color-juniper: #2F6B55;
+  --color-juniper-tint: #DCEBE4;
+  --color-juniper-deep: #1F4D3D;   /* stop-complete celebration ground */
+  --color-juniper-bright: #6FCF97; /* progress on dark surfaces */
+  --color-sky-tint: #DCE9F3;
+  --color-map-ground: #EDF0E6;
+
+  /* Hot/cold meter: 5 steps, cold → hot. Steps differ in lightness as well as
+     hue, so the scale still reads for colour-blind players. */
+  --color-proximity-1: #1A6FA6;
+  --color-proximity-2: #8DB9D8;
+  --color-proximity-3: #F2C9A8;
+  --color-proximity-4: #E07A3F;
+  --color-proximity-5: #9A3412;
+
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+  --shadow-float: 0 8px 28px rgb(28 36 48 / 0.14);
+  --shadow-raised: 0 4px 14px rgb(28 36 48 / 0.16);
+  --shadow-cta: 0 8px 20px rgb(194 65 12 / 0.35);
+
   /* Adventure-themed fonts */
   --font-display: 'Fredoka', 'Nunito', sans-serif;
   --font-handwritten: 'Caveat', cursive;
@@ -55,7 +84,267 @@
   color: var(--color-primary-dark, #0284C7);
 }
 
+/* html carries the page colour too, so iOS overscroll and the area past a
+   short page show cream instead of white. AgeBandProvider sets
+   --color-background on <html> once the app mounts; before that (and on the
+   landing, login and legal pages) the fallback is the landing cream.
+   scrollbar-gutter keeps the header from shifting sideways when a short page
+   (no scrollbar) and a long one swap on desktop. */
+html {
+  background-color: var(--color-background, #FEFCF6);
+  scrollbar-gutter: stable;
+}
+
 body {
-  background-color: var(--color-background, #FFFFFF);
+  background-color: var(--color-background, #FEFCF6);
   color: var(--color-text, #111827);
+}
+
+/* ─── Safe areas (iPhone notch, Dynamic Island, home indicator) ───
+   The viewport uses viewport-fit=cover (app/layout.tsx), so the page runs
+   under the status bar in the iOS app and in a home-screen web app. The
+   env() values are 0 in a normal browser tab and on other devices, so the
+   web layout is unchanged there. The app navbar (.fm-app-header) pads its
+   own top so it stays sticky under the status bar; pages without it (login,
+   landing, legal) get the top padding on body instead. */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+body:not(:has(.fm-app-header)) {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Inside the iOS wrapper (class set by components/native/native-bootstrap):
+   no rubber-band flash of white past the page edges and no long-press
+   callouts on UI chrome, so it behaves like a native app. Text selection in
+   inputs and content is untouched. */
+html.fm-native {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.fm-native a,
+html.fm-native button,
+html.fm-native img {
+  -webkit-touch-callout: none;
+}
+
+/* ─── Trail-marker motifs ───────────────────────────────────────
+   Topographic contour lines, drawn from the hunt maps. Used once per
+   screen at most (page header band), never behind body text. */
+
+.fm-topo {
+  background-color: var(--color-primary-light, #FDE7DA);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120' viewBox='0 0 240 120'%3E%3Cg fill='none' stroke='%239A3412' stroke-opacity='0.16' stroke-width='1.2'%3E%3Cpath d='M-10 96c30-18 52-6 80-20s40-40 78-34 52 30 102 18'/%3E%3Cpath d='M-10 76c34-16 54-2 84-16s36-36 72-30 56 24 104 12'/%3E%3Cpath d='M-10 56c36-14 58 0 88-14s32-30 66-26 58 20 106 8'/%3E%3Cpath d='M-10 36c38-12 60 2 92-12s28-24 60-22 60 16 108 4'/%3E%3Cpath d='M-10 16c40-10 64 4 96-10s24-18 54-18 62 12 110 0'/%3E%3Cpath d='M-10 116c28-20 50-10 76-24s44-44 84-38 48 34 100 22'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 240px 120px;
+}
+
+/* ─── Play-loop reward motion ───────────────────────────────────
+   Burning-zone pulse for the hot/cold meter — the "right on top of it"
+   climax. Compositor-friendly (transform/opacity only) per perf rules. */
+
+@keyframes findamine-burning-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: 0.85; }
+}
+
+.fm-burning-pulse {
+  animation: findamine-burning-pulse 0.7s var(--ease-out, ease-in-out) infinite;
+}
+
+/* ─── Loading + entrance motion ────────────────────────────────
+   Both live under no-preference so reduced-motion users get static
+   skeletons and content that is simply there (no hidden delay).
+
+   .fm-shimmer: a light band sweeps across a skeleton. Put it on the
+   skeleton wrapper (or a single block); the sweep is a translated
+   pseudo-element, so it never repaints the blocks underneath.
+
+   .fm-stagger: put on a list/grid container; its children rise in on
+   first paint, 30ms apart, capped at 8 steps so long lists never wait.
+   CSS-only, so server-rendered lists animate without waiting on
+   hydration, and items already on screen don't replay when the list
+   re-renders (only newly mounted children animate). */
+
+.fm-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+@keyframes findamine-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes findamine-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fm-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+    animation: findamine-shimmer 1.4s ease-in-out infinite;
+  }
+
+  .fm-stagger > * {
+    animation: findamine-enter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--fm-i, 7) * 30ms);
+  }
+}
+
+.fm-stagger > :nth-child(1) { --fm-i: 0; }
+.fm-stagger > :nth-child(2) { --fm-i: 1; }
+.fm-stagger > :nth-child(3) { --fm-i: 2; }
+.fm-stagger > :nth-child(4) { --fm-i: 3; }
+.fm-stagger > :nth-child(5) { --fm-i: 4; }
+.fm-stagger > :nth-child(6) { --fm-i: 5; }
+.fm-stagger > :nth-child(7) { --fm-i: 6; }
+
+/* ─── Launch / welcome screen (app/page.tsx) ────────────────────
+   Exactly one screen tall: body already pads the safe areas, so subtract
+   them instead of letting the page scroll by the notch height. The scene
+   art fades in like an app splash handing off (static with reduced motion). */
+.fm-launch {
+  min-height: 100vh;
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+@keyframes findamine-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fm-launch-art {
+    animation: findamine-fade-in 500ms ease-out both;
+  }
+}
+
+/* ─── Reduced motion ────────────────────────────────────────────
+   Honor the OS setting globally. Confetti is already gated in JS via
+   useReducedMotion; this neutralizes CSS-driven motion as a backstop. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ─── Overhaul layout helpers ───────────────────────────────────
+   Floating tab bar geometry. Pages under the tab bar add .fm-tab-safe so
+   their last item scrolls clear of it; .fm-tab-safe-mini adds room for the
+   active-hunt mini-bar too. */
+:root {
+  --fm-tabbar-h: 68px;
+  --fm-tabbar-gap: 24px;
+  --fm-minibar-h: 64px;
+  /* Sticky top bar: 64px row + 1px bottom border + iPhone status bar.
+     Explore's map fills the rest. */
+  --fm-header-h: calc(65px + env(safe-area-inset-top));
+}
+
+.fm-tab-safe {
+  padding-bottom: calc(var(--fm-tabbar-h) + var(--fm-tabbar-gap) + 24px + env(safe-area-inset-bottom));
+}
+
+.fm-tab-safe-mini {
+  padding-bottom: calc(var(--fm-tabbar-h) + var(--fm-minibar-h) + var(--fm-tabbar-gap) + 36px + env(safe-area-inset-bottom));
+}
+
+/* A full-bleed view (Explore map, [data-fm-full-bleed]) sizes itself to the
+   viewport and lets the tab bar float over it, so the shell wrapper
+   (.fm-chrome-pad, components/layout/app-chrome) drops its bottom padding.
+   Higher specificity than the rules above and the lg+ override below. */
+.fm-chrome-pad:has([data-fm-full-bleed]) {
+  padding-bottom: 0;
+}
+
+/* The full-bleed view runs under the home indicator itself (its own content
+   pads for it), so body's safe-area padding would only add a scroll. */
+body:has([data-fm-full-bleed]) {
+  padding-bottom: 0;
+}
+
+/* Frosted control layer (tab bar, sticky CTA bar). Controls only, never
+   behind body text. Falls back to a near-opaque fill without blur support. */
+.fm-glass {
+  background-color: rgb(255 255 255 / 0.86);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fm-glass { background-color: rgb(255 255 255 / 0.97); }
+}
+
+.fm-no-scrollbar { scrollbar-width: none; }
+.fm-no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Generated cover art for hunts without an uploaded photo: contour rings in
+   one of three tones. Picked per hunt by toneForHunt() (components/ui/topo-cover). */
+.fm-cover-blaze {
+  background-color: #FDE7DA;
+  background-image:
+    repeating-radial-gradient(ellipse at 28% 92%, transparent 0 13px, rgb(194 65 12 / 0.22) 13px 14.5px),
+    repeating-radial-gradient(ellipse at 96% 8%, transparent 0 17px, rgb(194 65 12 / 0.13) 17px 18.5px);
+}
+
+.fm-cover-juniper {
+  background-color: #DCEBE4;
+  background-image:
+    repeating-radial-gradient(ellipse at 25% 85%, transparent 0 13px, rgb(47 107 85 / 0.25) 13px 14.5px),
+    repeating-radial-gradient(ellipse at 90% 10%, transparent 0 17px, rgb(47 107 85 / 0.16) 17px 18.5px);
+}
+
+.fm-cover-sky {
+  background-color: #DCE9F3;
+  background-image:
+    repeating-radial-gradient(ellipse at 72% 95%, transparent 0 13px, rgb(26 111 166 / 0.24) 13px 14.5px),
+    repeating-radial-gradient(ellipse at 6% 4%, transparent 0 17px, rgb(26 111 166 / 0.15) 17px 18.5px);
+}
+
+.fm-cover-ink {
+  background-color: #26303E;
+  background-image:
+    repeating-radial-gradient(ellipse at 18% 120%, transparent 0 13px, rgb(253 231 218 / 0.16) 13px 14.5px),
+    repeating-radial-gradient(ellipse at 92% -20%, transparent 0 17px, rgb(253 231 218 / 0.10) 17px 18.5px);
+}
+
+/* Bottom sheet entrance. Transform/opacity only; off under reduced motion. */
+@keyframes fm-sheet-in {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.fm-sheet-in { animation: fm-sheet-in 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-sheet-in { animation: none; }
+}
+
+/* The floating tab bar is replaced by a top nav on lg+ screens. The mini-bar
+   still floats there (24px above the bottom, components/layout/mini-bar), so
+   .fm-tab-safe-mini keeps room for it plus 24px of breathing space. */
+@media (min-width: 1024px) {
+  .fm-tab-safe {
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+
+  .fm-tab-safe-mini {
+    padding-bottom: calc(var(--fm-minibar-h) + 24px + 24px + env(safe-area-inset-bottom));
+  }
 }

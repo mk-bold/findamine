@@ -1,200 +1,311 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { MapPin } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, MapPin, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { postJson } from "@/app/login/auth-client";
+import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/app/login/auth-shell";
+import EmailCodeForm from "@/app/login/email-code-form";
+import { safeNextPath } from "@/lib/utils/safe-next-path";
+import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
+
+type Outcome = { resent: boolean; referralApplied: boolean | null };
 
 export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
+  );
+}
+
+function RegisterForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [role, setRole] = useState("parent");
-  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [role, setRole] = useState("adult");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [loading, setLoading] = useState(false);
+  const searchParams = useSearchParams();
   const router = useRouter();
+  const referralCode = searchParams.get("ref")?.trim().toUpperCase() || "";
+  // Deep link to return to after confirming; the server validates it.
+  const next = searchParams.get("next") || "";
+  const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
+  // Everyone who signs up confirms their age range: teens 13+, everyone else
+  // (adults, parents, teachers) 18+. No date of birth is asked for (App Store
+  // guideline 5.1.1(v)).
+  // Full name is asked of adult roles only; teens are never asked for one.
+  const needsFullName = asksFullName(role);
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
 
-    const res = await fetch("/api/v1/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email,
+    // postJson never throws: a dropped connection or a non-JSON error page
+    // comes back as a message instead of leaving the button stuck.
+    const result = await postJson(
+      "/api/v1/auth/register",
+      {
+        email: email.trim().toLowerCase(),
         password,
         display_name: displayName,
+        full_name: needsFullName ? fullName : undefined,
         role,
-        date_of_birth: role === "teen" ? dateOfBirth : undefined,
-      }),
-    });
+        age_confirmed: ageConfirmed,
+        referral_code: referralCode || undefined,
+        next: next || undefined,
+      },
+      "Registration failed. Please check your details and try again."
+    );
+    setLoading(false);
 
-    const data = await res.json();
-
-    if (!res.ok) {
-      setError(data.error || "Registration failed");
-      setLoading(false);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
 
-    setSuccess(true);
-    setLoading(false);
+    const applied = result.data.referral_applied;
+    setOutcome({
+      resent: result.data.resent === true,
+      referralApplied: typeof applied === "boolean" ? applied : null,
+    });
   }
 
-  if (success) {
+  if (outcome) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-white px-4">
-        <div className="w-full max-w-sm space-y-4 text-center">
-          <h1 className="text-xl font-bold text-gray-900">Check your email</h1>
-          <p className="text-gray-600">
-            We sent a verification link to <strong>{email}</strong>. Click the
-            link to activate your account.
+      <AuthShell
+        title="Check your email"
+        subtitle="One more step to start exploring"
+        links={
+          <p>
+            <Link href={loginHref} className={AUTH_LINK_CLASS}>
+              Back to sign in
+            </Link>
           </p>
-          <Link
-            href="/login"
-            className="inline-block text-sm text-sky-600 hover:underline"
-          >
-            Back to sign in
-          </Link>
+        }
+      >
+        <div className="space-y-4 text-center text-sm">
+          {outcome.resent ? (
+            <p className="text-gray-600">
+              You already started signing up with <strong>{email.trim().toLowerCase()}</strong>, so
+              we&apos;ve re-sent your confirmation email. The password you chose the first time
+              still applies; if you don&apos;t remember it, you can reset it after confirming.
+            </p>
+          ) : (
+            <p className="text-gray-600">
+              We sent a confirmation email to <strong>{email.trim().toLowerCase()}</strong>. Enter the
+              code from it below, or tap the link in it.
+            </p>
+          )}
+          <EmailCodeForm
+            email={email}
+            purpose="email"
+            onVerified={() => {
+              router.push(safeNextPath(next, "/dashboard"));
+              router.refresh();
+            }}
+            failureHint={
+              <>
+                Already confirmed with the link?{" "}
+                <Link href={loginHref} className="font-medium underline hover:no-underline">
+                  Sign in
+                </Link>
+                .
+              </>
+            }
+          />
+          <p className="text-gray-500">
+            It can take a minute to arrive. Check your spam or junk folder too.
+          </p>
+          {referralCode && outcome.referralApplied === false && (
+            <p className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-amber-800">
+              Your account was created, but invite code <strong>{referralCode}</strong> wasn&apos;t
+              recognized, so it wasn&apos;t applied. Ask your friend to check their code.
+            </p>
+          )}
+          {referralCode && outcome.referralApplied === true && (
+            <p className="rounded-xl bg-sky-50 border border-sky-100 p-3 text-sky-800">
+              Invite code <strong>{referralCode}</strong> was applied.
+            </p>
+          )}
         </div>
-      </main>
+      </AuthShell>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#FEFCF6] px-4 py-8">
-      <div className="w-full max-w-sm">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-block mb-4">
-            <Image src="/logo-findamine.png" alt="findamine" width={160} height={40} className="h-auto mx-auto" style={{ objectFit: "contain" }} />
-          </Link>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-gray-900">
-            Join the Adventure
-          </h1>
-          <p className="font-[family-name:var(--font-handwritten)] text-lg text-gray-500 mt-1">
-            Create your explorer account <MapPin className="w-4 h-4 inline text-amber-500" />
-          </p>
-        </div>
-
-        {/* Form card */}
-        <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6">
-          <form onSubmit={handleRegister} className="space-y-4">
-            {error && (
-              <div className="rounded-xl bg-red-50 border border-red-100 p-3 text-sm text-red-700">
-                {error}
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="displayName" className="block text-sm font-medium text-gray-700 mb-1">
-                Explorer name
-              </label>
-              <input
-                id="displayName"
-                type="text"
-                required
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="block w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
-                placeholder="Your display name"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="block w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
-                placeholder="you@example.com"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="block w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
-                placeholder="At least 6 characters"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-1">
-                I am a...
-              </label>
-              <select
-                id="role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="block w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
-              >
-                <option value="parent">Parent</option>
-                <option value="teacher">Teacher</option>
-                <option value="teen">Teen (13+)</option>
-              </select>
-            </div>
-
-            {role === "teen" && (
-              <div>
-                <label htmlFor="dob" className="block text-sm font-medium text-gray-700 mb-1">
-                  Date of birth
-                </label>
-                <input
-                  id="dob"
-                  type="date"
-                  required
-                  value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
-                  max={new Date().toISOString().split("T")[0]}
-                  className="block w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
-                />
-                <p className="mt-1.5 text-xs text-gray-500">
-                  You must be 13 or older to create your own account.
-                </p>
-              </div>
-            )}
-
-            <div className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-xs text-amber-800">
-              <strong>Under 13?</strong> A parent or teacher needs to create your account.
-              Ask them to sign up and add you from their dashboard.
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || (role === "teen" && !dateOfBirth)}
-              className="w-full rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-dark hover:shadow-md disabled:opacity-50 transition-all"
-            >
-              {loading ? "Creating account..." : "Start Exploring"}
-            </button>
-          </form>
-        </div>
-
-        <p className="text-center text-sm text-gray-500 mt-5">
+    <AuthShell
+      title="Join the adventure"
+      subtitle={
+        <>
+          Create your explorer account <MapPin aria-hidden="true" className="w-4 h-4 inline text-amber-500" />
+        </>
+      }
+      links={
+        <p>
           Already have an account?{" "}
-          <Link href="/login" className="text-brand hover:underline font-medium">
+          <Link href={loginHref} className={AUTH_LINK_CLASS}>
             Sign in
           </Link>
         </p>
-      </div>
-    </main>
+      }
+    >
+      <form onSubmit={handleRegister} className="space-y-4">
+        {error && (
+          <div role="alert" className="rounded-xl bg-red-50 border border-red-100 p-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {referralCode && (
+          <div className="rounded-xl bg-sky-50 border border-sky-100 p-3 text-sm text-sky-800 flex items-center gap-2">
+            <Users className="w-4 h-4 shrink-0" />
+            <span>
+              Invited by a friend — we&apos;ll check code <strong>{referralCode}</strong> when
+              you join and tell you if it was applied.
+            </span>
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="displayName" className="block text-sm font-medium text-gray-700 mb-1">
+            Player name
+          </label>
+          <input
+            id="displayName"
+            type="text"
+            required
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            autoComplete="nickname"
+            aria-describedby="displayNameHelp"
+            className={AUTH_INPUT_CLASS}
+          />
+          <p id="displayNameHelp" className="mt-1 text-xs text-gray-500">
+            Shown to other players in Findamine.
+          </p>
+        </div>
+
+        {needsFullName && (
+          <div>
+            <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-1">
+              Full name
+            </label>
+            <input
+              id="fullName"
+              type="text"
+              required
+              autoComplete="name"
+              maxLength={FULL_NAME_MAX}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              aria-describedby="fullNameHelp"
+              className={AUTH_INPUT_CLASS}
+            />
+            <p id="fullNameHelp" className="mt-1 text-xs text-gray-500">
+              Your first and last name.
+            </p>
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={AUTH_INPUT_CLASS}
+            placeholder="you@example.com"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={AUTH_INPUT_CLASS}
+            placeholder="At least 8 characters"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-1">
+            I am a...
+          </label>
+          {/* appearance-none so the select matches the inputs' height and
+              text inset on every browser; the chevron replaces the native one. */}
+          <div className="relative">
+            <select
+              id="role"
+              value={role}
+              onChange={(e) => {
+                setRole(e.target.value);
+                setAgeConfirmed(false);
+              }}
+              className={`${AUTH_INPUT_CLASS} appearance-none pr-10`}
+            >
+              <option value="adult">College student / adult player (18+)</option>
+              <option value="teen">Teen player (13-17)</option>
+              <option value="teacher">Teacher / instructor</option>
+              <option value="parent">Parent</option>
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500"
+            />
+          </div>
+        </div>
+
+        <label htmlFor="ageConfirm" className="flex items-start gap-2.5 text-sm text-gray-700">
+          <input
+            id="ageConfirm"
+            type="checkbox"
+            required
+            checked={ageConfirmed}
+            onChange={(e) => setAgeConfirmed(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand focus:ring-brand/30"
+          />
+          <span>
+            {role === "teen" ? "I confirm I am 13 or older." : "I confirm I am 18 or older."}
+          </span>
+        </label>
+
+        {role === "teen" && (
+          <div className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-xs text-amber-800">
+            <strong>Under 13?</strong> You can&apos;t create an account here yourself.
+            Please ask a parent or teacher for help.
+          </div>
+        )}
+
+        <Button type="submit" block disabled={loading || !ageConfirmed}>
+          {loading ? "Creating account..." : "Start exploring"}
+        </Button>
+
+        <p className="text-center text-xs text-gray-500">
+          By creating an account you agree to the{" "}
+          <Link href="/terms" className="text-brand hover:underline font-medium">Terms of Use</Link>
+          {" "}and{" "}
+          <Link href="/privacy" className="text-brand hover:underline font-medium">Privacy Policy</Link>.
+        </p>
+      </form>
+    </AuthShell>
   );
 }

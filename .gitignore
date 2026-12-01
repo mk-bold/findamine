@@ -38,3 +38,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local DB dumps
+backups/
+
+# App Store Connect API keys
+AuthKey_*.p8
+*.p8
+
+# Agent worktrees
+.claude/worktrees/
+
+# load-test throwaway credentials/session cookies
+scripts/load-test/.state.json

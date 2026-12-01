@@ -9,6 +9,54 @@ import {
 } from "@/lib/utils/api-auth";
 import { generalLimiter } from "@/lib/utils/rate-limit";
 import { botGuard } from "@/lib/utils/bot-guard";
+import { internalError } from "@/lib/utils/internal-error";
+import { withoutInternalReviewFields } from "@/lib/hunts/review";
+import { logger } from "@/lib/utils/logger";
+import { withoutClueOrders } from "@/lib/play/clue-delivery";
+import { withStudyFlagFor } from "@/lib/hunts/delivery-lock";
+import { withNewHuntScoring } from "@/lib/hunts/scoring-version";
+import { assertKnownNavigationHelp } from "./navigation-help-guard";
+
+/** Catalogue rows without review bookkeeping (who reviewed/affirmed, notes) or assigned clue orders. */
+function publicRows(rows: unknown): unknown {
+  return Array.isArray(rows)
+    ? rows.map((row) => (row && typeof row === "object" ? publicRow(row as Record<string, unknown>) : row))
+    : rows;
+}
+
+function publicRow(row: Record<string, unknown>): Record<string, unknown> {
+  const clean = withoutInternalReviewFields(row);
+  return "metadata" in clean
+    ? { ...clean, metadata: withoutClueOrders((clean.metadata as Record<string, unknown> | null) ?? null) }
+    : clean;
+}
+
+/**
+ * search_hunts() returns a fixed column list without cover_image_url
+ * (migration 079 added the column), so read the covers for its rows and merge
+ * them in. A failed lookup only costs the photos: cards fall back to art.
+ */
+async function withCoverImages(
+  supabase: Awaited<ReturnType<typeof createSupabaseServiceClient>>,
+  rows: unknown
+): Promise<unknown> {
+  if (!Array.isArray(rows) || rows.length === 0) return rows;
+  const ids = rows
+    .map((row) => (row && typeof row === "object" ? (row as { id?: unknown }).id : null))
+    .filter((id): id is string => typeof id === "string");
+  const { data, error } = await supabase.from("hunts").select("id, cover_image_url").in("id", ids);
+  if (error) logger.warn("hunts.nearby.covers_failed", { error: error.message });
+  const covers = new Map(
+    ((data || []) as { id: string; cover_image_url: string | null }[]).map((h) => [h.id, h.cover_image_url])
+  );
+  return rows.map((row) =>
+    row && typeof row === "object"
+      ? { ...row, cover_image_url: covers.get((row as { id?: string }).id ?? "") ?? null }
+      : row
+  );
+}
+
+const DIFFICULTY_PROGRESSIONS = ["ascending", "descending", "mixed", "plateau"];
 
 export async function GET(request: NextRequest) {
   const blocked = await botGuard(request);
@@ -39,7 +87,7 @@ export async function GET(request: NextRequest) {
         .is("deleted_at", null)
         .order("updated_at", { ascending: false });
 
-      if (error) throw new ApiError(500, error.message);
+      if (error) throw internalError("/api/v1/hunts", error);
       return Response.json({ hunts: data });
     }
 
@@ -54,8 +102,8 @@ export async function GET(request: NextRequest) {
         max_results: 50,
       });
 
-      if (error) throw new ApiError(500, error.message);
-      return Response.json({ hunts: data });
+      if (error) throw internalError("/api/v1/hunts nearby", error);
+      return Response.json({ hunts: publicRows(await withCoverImages(supabase, data)) });
     }
 
     // Basic list of public hunts
@@ -81,9 +129,9 @@ export async function GET(request: NextRequest) {
     }
 
     const { data, error } = await query;
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("/api/v1/hunts list", error);
 
-    return Response.json({ hunts: data });
+    return Response.json({ hunts: publicRows(data) });
   } catch (error) {
     return errorResponse(error);
   }
@@ -95,17 +143,22 @@ export async function POST(request: NextRequest) {
     requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
 
     const body = await request.json();
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!title) throw new ApiError(400, "Hunt title is required");
+    // Difficulty (metadata.navigation_help) must be a known level when given.
+    assertKnownNavigationHelp(body.metadata);
+
     const supabase = await createSupabaseServiceClient();
 
     const { data: hunt, error } = await supabase
       .from("hunts")
       .insert({
-        title: body.title,
+        title,
         description: body.description || null,
         target_audience: body.target_audience || "all",
         play_mode: body.play_mode || "solo",
-        center_latitude: body.center_latitude || null,
-        center_longitude: body.center_longitude || null,
+        center_latitude: body.center_latitude ?? null,
+        center_longitude: body.center_longitude ?? null,
         search_radius_km: body.search_radius_km || null,
         estimated_duration_min: body.estimated_duration_min || null,
         grade_range_min: body.grade_range_min || null,
@@ -116,13 +169,22 @@ export async function POST(request: NextRequest) {
         max_team_size: body.max_team_size || 6,
         identity_mode: body.identity_mode || "codename_assigned",
         is_template: body.is_template || false,
-        metadata: body.metadata || {},
+        // Assigned clue orders are saved on the hunt page (they need stops), never in metadata.
+        // Only admins and researchers may create a study hunt.
+        // New hunts are scored with version 2 unless they name a version (issue #11).
+        metadata: withNewHuntScoring(withStudyFlagFor(user.role, withoutClueOrders(body.metadata || {}))),
+        theme: body.theme || null,
+        theme_narrative: body.theme_narrative || null,
+        // Column has a CHECK constraint; anything else falls back to the DB default.
+        ...(DIFFICULTY_PROGRESSIONS.includes(body.difficulty_progression)
+          ? { difficulty_progression: body.difficulty_progression }
+          : {}),
         created_by: user.id,
       })
       .select()
       .single();
 
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("/api/v1/hunts", error);
 
     return Response.json({ hunt }, { status: 201 });
   } catch (error) {

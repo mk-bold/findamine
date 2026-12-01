@@ -1,61 +1,65 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import DashboardClient from "./dashboard-client";
-import HeroBanner from "@/components/layout/hero-banner";
-import { selectHeroBanner } from "@/lib/services/hero-banner";
+import { getAuthId, getViewerRow } from "@/lib/auth/viewer";
+import { HUNT_CREATOR_ROLES } from "@/components/layout/nav-links";
+import { ResumeCard } from "@/components/home/resume-card";
+import { WeeklyCard } from "@/components/home/weekly-card";
+import { StudySurveyCard } from "@/components/home/study-survey-card";
+import { NearYou, NearYouSkeleton } from "@/components/home/near-you";
+import { FriendsActivity } from "@/components/home/friends-activity";
+import { YourHunts } from "@/components/home/your-hunts";
+import { loadCreatorHunts, loadNearHunts } from "@/components/home/home-queries";
+import { bandForUser } from "@/lib/utils/age-band";
+import type { AgeBand } from "@/lib/themes/tokens";
 
-export default async function DashboardPage() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user: authUser },
-  } = await supabase.auth.getUser();
+/**
+ * Home: "what should I do next?" (OVERHAUL_PLAN.md §4.2, Main.dc.html).
+ * The greeting is rendered by components/layout/top-bar.tsx, just below the
+ * sticky logo + bell bar. Every section here uses the same box (mx-4, with
+ * SectionHeader px-1) so headings and cards share one left and right edge.
+ *
+ * Order: resume card → weekly ring → Near you → Friends → (creators) Your hunts.
+ * The old shortcut rows are gone: Badges, Teams and Social are in Profile;
+ * My Hunts is a tab for creators.
+ */
+export default async function HomePage() {
+  // Shared with the (app) layout for this request: no extra auth or profile queries.
+  const authId = await getAuthId();
+  if (!authId) redirect("/login");
 
-  if (!authUser) {
-    redirect("/login");
-  }
+  const profile = await getViewerRow();
+  if (!profile) redirect("/login");
 
-  const serviceClient = await createSupabaseServiceClient();
-  const { data: profile } = await serviceClient
-    .from("users")
-    .select("id, email, display_name, role, avatar_url, created_at")
-    .eq("auth_id", authUser.id)
-    .is("deleted_at", null)
-    .single();
-
-  if (!profile) {
-    redirect("/login");
-  }
-
-  // Get age band for hero selection
-  let ageBand: string | null = null;
-  if (profile) {
-    const { data: userProfile } = await serviceClient
-      .from("user_profiles")
-      .select("effective_band")
-      .eq("user_id", profile.id)
-      .maybeSingle();
-    ageBand = userProfile?.effective_band || null;
-  }
-
-  const hero = selectHeroBanner({ userRole: profile.role, ageBand });
+  const band = bandForUser(profile.effective_band, profile.role);
+  const isCreator = HUNT_CREATOR_ROLES.includes(profile.role);
 
   return (
-    <>
-      <div
-        className="relative w-full h-16 sm:h-20 flex items-center justify-center overflow-hidden"
-        style={{
-          backgroundImage: `url(${hero.src})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      >
-        <div className="absolute inset-0 bg-black/40" />
-        <h1 className="relative text-white text-lg sm:text-xl font-semibold tracking-wide drop-shadow-md">
-          Dashboard
-        </h1>
-      </div>
-      <DashboardClient user={profile} />
-    </>
+    <main className="mx-auto max-w-3xl pb-4">
+      <ResumeCard />
+      <StudySurveyCard />
+      <WeeklyCard />
+      <Suspense fallback={<NearYouSkeleton />}>
+        <NearYouSection band={band} role={profile.role} />
+      </Suspense>
+      <FriendsActivity canKudos={profile.role !== "child"} />
+      {isCreator && (
+        <Suspense fallback={null}>
+          <YourHuntsSection userId={profile.id} />
+        </Suspense>
+      )}
+    </main>
   );
+}
+
+async function NearYouSection({ band, role }: { band: AgeBand; role: string }) {
+  const db = await createSupabaseServiceClient();
+  const hunts = await loadNearHunts(db, band, role);
+  return <NearYou hunts={hunts} />;
+}
+
+async function YourHuntsSection({ userId }: { userId: string }) {
+  const db = await createSupabaseServiceClient();
+  const { hunts, total } = await loadCreatorHunts(db, userId);
+  return <YourHunts hunts={hunts} total={total} />;
 }

@@ -1,16 +1,70 @@
 import Link from "next/link";
+import { BackButton } from "@/components/ui/back-button";
+
+/**
+ * This page opens from an emailed link, usually with nothing behind it, so
+ * Back falls back to the launch screen (which sends a signed-in visitor on
+ * into the app).
+ */
+function BackRow() {
+  return (
+    <div className="text-left">
+      <BackButton fallbackHref="/" />
+    </div>
+  );
+}
+
+const ERROR_COPY: Record<string, { title: string; body: string }> = {
+  invalid: {
+    title: "This link didn't work",
+    body: "This consent link is invalid or has expired. Please open the most recent email we sent you and use the button in it. If it still doesn't work, please contact the teacher or organizer who set up the account.",
+  },
+  expired: {
+    title: "This link has expired",
+    body: "Consent links work for 7 days. Nothing has been turned on for this account. Please ask the teacher or parent who set up the account to set it up again, and we will send a new link.",
+  },
+  rate_limited: {
+    title: "Please try again shortly",
+    body: "This link has been opened too many times in a short while. Wait a few minutes, then open it again.",
+  },
+  failed: {
+    title: "Something went wrong",
+    body: "We couldn't record your consent just now. Nothing has changed. Please open the link from your email again in a few minutes.",
+  },
+};
 
 export default async function ConsentVerifiedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ success?: string; already?: string }>;
+  searchParams: Promise<{ success?: string; already?: string; error?: string }>;
 }) {
   const params = await searchParams;
   const alreadyVerified = params.already === "true";
+  const problem = params.error ? ERROR_COPY[params.error] ?? ERROR_COPY.invalid : null;
+
+  if (problem) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-white px-4">
+        <div className="w-full max-w-sm space-y-6 text-center">
+          <BackRow />
+          <div className="text-5xl" aria-hidden="true">⚠️</div>
+          <h1 className="text-xl font-bold text-gray-900">{problem.title}</h1>
+          <p className="text-gray-600">{problem.body}</p>
+          <Link
+            href="/login"
+            className="inline-block rounded-md bg-sky-600 px-6 py-2 text-sm font-medium text-white hover:bg-sky-700"
+          >
+            Sign in
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-white px-4">
       <div className="w-full max-w-sm space-y-6 text-center">
+        <BackRow />
         <div className="text-5xl">{alreadyVerified ? "👍" : "✅"}</div>
         <h1 className="text-xl font-bold text-gray-900">
           {alreadyVerified ? "Already Verified" : "Consent Verified!"}

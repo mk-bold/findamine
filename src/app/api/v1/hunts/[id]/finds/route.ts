@@ -6,6 +6,12 @@ import {
   errorResponse,
   ApiError,
 } from "@/lib/utils/api-auth";
+import { parseFindFields } from "../../find-fields";
+import { findsForViewer } from "../../redact-finds";
+import { assertCleanFindText, canAccessHunt, requeuedMessage, settleRequeue } from "@/lib/hunts/review";
+import { internalError } from "@/lib/utils/internal-error";
+import { assertStopSetEditable } from "../../delivery-guard";
+import { assertFindContentAllowed } from "../../find-content-guard";
 
 export async function GET(
   request: NextRequest,
@@ -21,11 +27,11 @@ export async function GET(
     // Check if hunt is draft — only owner/admin can see draft hunt finds
     const { data: hunt } = await supabase
       .from("hunts")
-      .select("status, created_by")
+      .select("status, created_by, review_status")
       .eq("id", id)
       .single();
 
-    if (hunt?.status === "draft" && hunt.created_by !== user.id && !["admin", "researcher"].includes(user.role)) {
+    if (!hunt || !(await canAccessHunt(supabase, hunt, user))) {
       throw new ApiError(404, "Hunt not found");
     }
 
@@ -36,9 +42,11 @@ export async function GET(
       .is("deleted_at", null)
       .order("sort_order", { ascending: true });
 
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("/api/v1/hunts/[id]/finds", error);
 
-    return Response.json({ finds: finds || [] });
+    // Only the hunt's editors get the stops' content. Players get ids and
+    // order; the play API releases each stop's details once it is started.
+    return Response.json({ finds: findsForViewer(finds || [], user, hunt?.created_by ?? null) });
   } catch (error) {
     return errorResponse(error);
   }
@@ -54,31 +62,66 @@ export async function POST(
     requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
 
     const body = await request.json();
+    const fields = parseFindFields(body);
+    assertCleanFindText(fields);
     const supabase = await createSupabaseServiceClient();
 
-    // Get next sort order
-    const { count } = await supabase
+    // Verify hunt ownership
+    const { data: hunt } = await supabase
+      .from("hunts")
+      .select("created_by, status, review_status, metadata, starts_at, ends_at")
+      .eq("id", id)
+      .is("deleted_at", null)
+      .single();
+
+    if (!hunt) throw new ApiError(404, "Hunt not found");
+    if (hunt.created_by !== user.id && !["admin", "researcher"].includes(user.role)) {
+      throw new ApiError(403, "You can only add finds to your own hunts");
+    }
+    // A locked study hunt (or one with assigned orders) has frozen stops.
+    await assertStopSetEditable(supabase, { hunt: { id, status: hunt.status, metadata: hunt.metadata, starts_at: hunt.starts_at, ends_at: hunt.ends_at }, route: "/api/v1/hunts/[id]/finds" });
+
+    // A stop may only point at a place, challenge and primer its builder may read.
+    await assertFindContentAllowed(supabase, { user, huntId: id, fields, route: "/api/v1/hunts/[id]/finds" });
+
+    // Next sort order goes after the current last stop. (Counting live stops
+    // instead would collide with an existing sort_order after any delete.)
+    const { data: last } = await supabase
       .from("finds")
-      .select("*", { count: "exact", head: true })
+      .select("sort_order")
       .eq("hunt_id", id)
-      .is("deleted_at", null);
+      .is("deleted_at", null)
+      .order("sort_order", { ascending: false })
+      .limit(1);
+    const nextOrder = last && last.length > 0 ? (last[0].sort_order as number) + 1 : 0;
 
     const { data: find, error } = await supabase
       .from("finds")
       .insert({
+        location_id: null,
+        task_id: null,
+        primer_id: null,
+        sort_order: nextOrder,
+        clue_text: null,
+        hot_cold_enabled: true,
+        metadata: {},
+        ...fields,
         hunt_id: id,
-        location_id: body.location_id || null,
-        task_id: body.task_id || null,
-        primer_id: body.primer_id || null,
-        sort_order: body.sort_order ?? (count || 0),
-        clue_text: body.clue_text || null,
-        hot_cold_enabled: body.hot_cold_enabled ?? true,
-        metadata: body.metadata || {},
       })
       .select("*, locations(*), tasks(*), primers(*)")
       .single();
 
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("/api/v1/hunts/[id]/finds", error);
+
+    // A new stop on a listed hunt is unreviewed content: back to the queue
+    // (the finds trigger does the same in the database).
+    const wasListed = hunt.review_status === "approved" && hunt.status !== "draft";
+    if (await settleRequeue(supabase, id, wasListed, true)) {
+      return Response.json(
+        { find, review_status: "pending", message: requeuedMessage(user.id, hunt.created_by) },
+        { status: 201 }
+      );
+    }
 
     return Response.json({ find }, { status: 201 });
   } catch (error) {

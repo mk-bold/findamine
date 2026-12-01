@@ -1,15 +1,44 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import Link from "next/link";
+import { AnimatePresence, m } from "framer-motion";
+import { popover, SPRING_SNAPPY } from "@/lib/motion";
+import { Bell } from "lucide-react";
+import { PRIVACY_CHECKIN_TYPE, type CheckinResponseAction } from "@/lib/services/privacy-checkin";
+import { notificationHref } from "@/lib/services/notification-href";
 
 interface Notification {
   id: string;
   type: string;
   title: string;
   body: string | null;
-  is_read: boolean;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  /** Column name on public.notifications (the API returns rows as stored). */
+  read: boolean;
   created_at: string;
+}
+
+/**
+ * Report a privacy check-in response (storyline S4). Fire-and-forget with
+ * keepalive so an open that navigates away is still recorded. Never throws.
+ */
+function logCheckinResponse(
+  notificationId: string,
+  action: CheckinResponseAction,
+  reason?: "mark_all"
+): void {
+  try {
+    void fetch("/api/v1/research/checkin-events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notification_id: notificationId, action, ...(reason ? { reason } : {}) }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // telemetry must never break the bell
+  }
 }
 
 export default function NotificationBell() {
@@ -18,16 +47,32 @@ export default function NotificationBell() {
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const unreadCount = notifications.filter((n) => !n.read).length;
+  // Bumped only when unread rises after the first load, so the initial fetch
+  // and marking things read don't wiggle the badge. count is null until loaded.
+  const [loaded, setLoaded] = useState(false);
+  const [badge, setBadge] = useState<{ count: number | null; bumps: number }>({ count: null, bumps: 0 });
+  if (loaded && unreadCount !== badge.count) {
+    const rose = badge.count !== null && unreadCount > badge.count;
+    setBadge({ count: unreadCount, bumps: rose ? badge.bumps + 1 : badge.bumps });
+  }
 
+  // State is only set after the request resolves, so calling this from an
+  // effect never triggers a synchronous re-render; the skeleton is switched on
+  // by the dropdown toggle instead.
   async function fetchNotifications() {
-    setLoading(true);
-    const res = await fetch("/api/v1/notifications?limit=20");
-    if (res.ok) {
-      const data = await res.json();
-      setNotifications(data.notifications || []);
+    try {
+      const res = await fetch("/api/v1/notifications?limit=20");
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(data.notifications || []);
+        setLoaded(true);
+      }
+    } catch {
+      // keep the current list on a transient failure
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   // Load on mount
@@ -35,13 +80,33 @@ export default function NotificationBell() {
     fetchNotifications();
   }, []);
 
-  // Poll for new notifications every 30s (scales better than WebSocket per-user)
+  // Poll for new notifications every 30s, but only while the tab is visible;
+  // coming back to the tab refetches immediately and restarts the timer.
   useEffect(() => {
-    const interval = setInterval(() => {
-      fetchNotifications();
-    }, 30000);
-
-    return () => clearInterval(interval);
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const stop = () => {
+      if (interval !== null) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+    const start = () => {
+      if (interval === null) interval = setInterval(fetchNotifications, 30000);
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        fetchNotifications();
+        start();
+      }
+    };
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   // Close dropdown on outside click or Escape
@@ -64,55 +129,110 @@ export default function NotificationBell() {
     }
   }, [open]);
 
+  /** Show a notification as read only once the server has accepted it. */
   async function handleMarkRead(id: string) {
-    await fetch("/api/v1/notifications", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
+    try {
+      const res = await fetch("/api/v1/notifications", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+        keepalive: true,
+      });
+      if (!res.ok) return;
+    } catch {
+      return; // still unread; the next poll shows the true state
+    }
     setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
   }
 
   async function handleMarkAllRead() {
-    await fetch("/api/v1/notifications", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mark_all_read: true }),
-    });
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    // Clearing unread check-ins in bulk is a dismissal, recorded as such.
+    for (const n of notifications) {
+      if (!n.read && n.type === PRIVACY_CHECKIN_TYPE) logCheckinResponse(n.id, "dismissed", "mark_all");
+    }
+    try {
+      const res = await fetch("/api/v1/notifications", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mark_all_read: true }),
+      });
+      if (!res.ok) return;
+    } catch {
+      return;
+    }
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  }
+
+  /** A notification without a link: tapping only marks it read. */
+  async function handleSelect(n: Notification) {
+    if (!n.read) await handleMarkRead(n.id);
+  }
+
+  /**
+   * A linked notification (see notificationHref): the <Link> navigates, this
+   * records the open. Mark-read uses keepalive, so it isn't awaited.
+   */
+  function handleOpenLink(n: Notification) {
+    // A privacy check-in open is study telemetry (storyline S4).
+    if (n.type === PRIVACY_CHECKIN_TYPE) logCheckinResponse(n.id, "opened");
+    if (!n.read) void handleMarkRead(n.id);
+    setOpen(false);
+  }
+
+  async function handleDismiss(n: Notification) {
+    logCheckinResponse(n.id, "dismissed");
+    await handleMarkRead(n.id);
   }
 
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => { setOpen(!open); if (!open) fetchNotifications(); }}
-        className="relative p-1.5 rounded-md text-gray-600 hover:bg-gray-100"
+        onClick={() => {
+          setOpen(!open);
+          if (!open) {
+            setLoading(true);
+            void fetchNotifications();
+          }
+        }}
+        className="relative flex h-12 w-12 items-center justify-center rounded-full border border-themed-border bg-surface text-themed-text transition-colors duration-150 hover:bg-themed-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="true"
       >
         {/* Bell icon */}
-        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
-        </svg>
+        <Bell className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-500 text-[8px] font-bold text-white">
+          <m.span
+            key={badge.bumps}
+            initial={badge.bumps > 0 ? { scale: 0.6 } : false}
+            animate={{ scale: 1 }}
+            transition={SPRING_SNAPPY}
+            className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-brand px-1 text-xs font-bold leading-none text-white tabular-nums"
+          >
             {unreadCount > 9 ? "9+" : unreadCount}
-          </span>
+          </m.span>
         )}
       </button>
 
       {/* Dropdown */}
+      <AnimatePresence>
       {open && (
-        <div className="absolute right-0 mt-2 w-80 rounded-lg border border-gray-200 bg-white shadow-lg z-50">
+        <m.div
+          key="notifications"
+          variants={popover}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
+          className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] origin-top-right rounded-xl border border-themed-border bg-white shadow-lg z-50"
+        >
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
             <h4 className="text-sm font-semibold text-gray-900">Notifications</h4>
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAllRead}
-                className="text-xs text-sky-600 hover:underline"
+                className="text-xs text-link hover:underline"
               >
                 Mark all read
               </button>
@@ -122,25 +242,22 @@ export default function NotificationBell() {
           <div className="max-h-80 overflow-y-auto">
             {loading ? (
               <div className="p-4 space-y-2">
-                {[...Array(3)].map((_, i) => <div key={i} className="h-10 bg-gray-50 rounded animate-pulse" />)}
+                {[...Array(3)].map((_, i) => <div key={i} className="h-10 bg-gray-100 rounded fm-shimmer" />)}
               </div>
             ) : notifications.length === 0 ? (
               <p className="p-6 text-center text-sm text-gray-500">No notifications</p>
             ) : (
-              notifications.map((n) => (
-                <button
-                  key={n.id}
-                  onClick={() => !n.is_read && handleMarkRead(n.id)}
-                  className={`w-full text-left px-4 py-3 border-b border-gray-50 hover:bg-gray-50 transition-colors ${
-                    !n.is_read ? "bg-sky-50/50" : ""
-                  }`}
-                >
+              notifications.map((n) => {
+                const isCheckin = n.type === PRIVACY_CHECKIN_TYPE;
+                const href = notificationHref(n);
+                const itemClass = "block min-w-0 flex-1 text-left px-4 py-3 hover:bg-gray-50 transition-colors";
+                const content = (
                   <div className="flex items-start gap-2">
-                    {!n.is_read && (
+                    {!n.read && (
                       <span className="mt-1.5 w-2 h-2 rounded-full bg-sky-500 shrink-0" />
                     )}
                     <div className="min-w-0">
-                      <p className={`text-sm ${!n.is_read ? "font-medium text-gray-900" : "text-gray-700"}`}>
+                      <p className={`text-sm ${!n.read ? "font-medium text-gray-900" : "text-gray-700"}`}>
                         {n.title}
                       </p>
                       {n.body && (
@@ -151,12 +268,38 @@ export default function NotificationBell() {
                       </p>
                     </div>
                   </div>
-                </button>
-              ))
+                );
+                return (
+                  <div
+                    key={n.id}
+                    className={`flex items-start border-b border-gray-50 ${!n.read ? "bg-sky-50/50" : ""}`}
+                  >
+                    {href ? (
+                      <Link href={href} onClick={() => handleOpenLink(n)} className={itemClass}>
+                        {content}
+                      </Link>
+                    ) : (
+                      <button onClick={() => void handleSelect(n)} className={itemClass}>
+                        {content}
+                      </button>
+                    )}
+                    {isCheckin && !n.read && (
+                      <button
+                        onClick={() => void handleDismiss(n)}
+                        aria-label={`Dismiss: ${n.title}`}
+                        className="shrink-0 mr-2 mt-2.5 rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
-        </div>
+        </m.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

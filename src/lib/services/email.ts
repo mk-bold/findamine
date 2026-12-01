@@ -21,10 +21,72 @@ function getResend(): Resend {
 const FROM_ADDRESS = process.env.EMAIL_FROM || "findamine <noreply@findamine.app>";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://findamine.app";
 
-interface SendResult {
+/**
+ * Retries after a per-second rate limit. Kept small so sign-up (which sends
+ * inside the request) waits at most about 3 s in total.
+ */
+export const RATE_LIMIT_RETRIES = 2;
+
+/** True for Resend's short-lived per-second limit, not for daily/monthly quota errors. */
+export function isPerSecondRateLimit(error: { name?: string; message?: string }): boolean {
+  if (/quota/i.test(`${error.name ?? ""} ${error.message ?? ""}`)) return false;
+  return error.name === "rate_limit_exceeded";
+}
+
+/**
+ * Full-jitter exponential backoff: a random wait in [250 ms, 1 s] then
+ * [250 ms, 2 s], so a room of simultaneous senders spreads out instead of
+ * retrying in lockstep.
+ */
+export function rateLimitBackoffMs(attempt: number, random: () => number = Math.random): number {
+  const cap = 1000 * 2 ** attempt;
+  return Math.round(250 + random() * (cap - 250));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export interface SendResult {
   success: boolean;
   id?: string;
   error?: string;
+}
+
+/**
+ * Send one transactional email. Never throws: a missing key or a provider
+ * error comes back as { success: false } so callers decide how to recover.
+ */
+export async function sendEmail(opts: { to: string; subject: string; html: string }): Promise<SendResult> {
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const { data, error } = await getResend().emails.send({
+        from: FROM_ADDRESS,
+        to: opts.to,
+        subject: opts.subject,
+        html: opts.html,
+      });
+
+      if (!error) return { success: true, id: data?.id };
+
+      // A classroom signing up at once trips Resend's per-second limit; that
+      // clears within a second or two, so wait and try again. Daily or
+      // monthly quota errors do not clear, so they fail straight away.
+      if (isPerSecondRateLimit(error) && attempt < RATE_LIMIT_RETRIES) {
+        await sleep(rateLimitBackoffMs(attempt));
+        continue;
+      }
+
+      console.error("Email send error:", error);
+      return { success: false, error: error.message };
+    }
+  } catch (err) {
+    console.error("Email service error:", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to send email",
+    };
+  }
 }
 
 /**
@@ -39,9 +101,7 @@ export async function sendConsentVerificationEmail(opts: {
 }): Promise<SendResult> {
   const verifyUrl = `${SITE_URL}/api/v1/consent/coppa/verify?token=${opts.verificationToken}&child_id=${opts.childId}`;
 
-  try {
-    const { data, error } = await getResend().emails.send({
-      from: FROM_ADDRESS,
+  return sendEmail({
       to: opts.parentEmail,
       subject: `Verify your child's findamine account`,
       html: `
@@ -88,19 +148,5 @@ export async function sendConsentVerificationEmail(opts: {
           </p>
         </div>
       `,
-    });
-
-    if (error) {
-      console.error("Email send error:", error);
-      return { success: false, error: error.message };
-    }
-
-    return { success: true, id: data?.id };
-  } catch (err) {
-    console.error("Email service error:", err);
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : "Failed to send email",
-    };
-  }
+  });
 }

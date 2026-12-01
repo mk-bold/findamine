@@ -1,13 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import ReactConfetti from "react-confetti";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useAgeBand } from "@/lib/themes/age-band-provider";
+import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
+import type { CelebrationIntensity } from "@/lib/play/celebration";
 
 interface CelebrationProps {
   show: boolean;
   message?: string;
+  /** Optional second line — e.g. the points just earned ("+120 points"). */
+  subMessage?: string;
+  /** Scales the confetti burst. Defaults to "medium". */
+  intensity?: CelebrationIntensity;
   onComplete?: () => void;
   duration?: number;
 }
@@ -19,50 +25,81 @@ const confettiColors = {
   adult: ["#1E40AF", "#059669"],
 };
 
-export function Celebration({ show, message, onComplete, duration = 3000 }: CelebrationProps) {
+const INTENSITY_SCALE: Record<CelebrationIntensity, number> = {
+  high: 1.5,
+  medium: 1,
+  low: 0.5,
+};
+
+function subscribeToResize(onChange: () => void): () => void {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+const getViewportWidth = () => window.innerWidth;
+const getViewportHeight = () => window.innerHeight;
+const noViewportOnServer = () => 0;
+
+export function Celebration({
+  show,
+  message,
+  subMessage,
+  intensity = "medium",
+  onComplete,
+  duration = 3000,
+}: CelebrationProps) {
   const { band } = useAgeBand();
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const reducedMotion = useReducedMotion();
+  // Viewport size for the confetti canvas (0 on the server and while hydrating).
+  const width = useSyncExternalStore(subscribeToResize, getViewportWidth, noViewportOnServer);
+  const height = useSyncExternalStore(subscribeToResize, getViewportHeight, noViewportOnServer);
   const [showConfetti, setShowConfetti] = useState(false);
 
-  useEffect(() => {
-    if (show) {
-      setDimensions({ width: window.innerWidth, height: window.innerHeight });
-      setShowConfetti(true);
-      const timer = setTimeout(() => {
-        setShowConfetti(false);
-        onComplete?.();
-      }, duration);
-      return () => clearTimeout(timer);
-    }
-  }, [show, duration, onComplete]);
+  // Start the burst when `show` turns on (state adjusted during render, not in
+  // an effect); the timer below ends it.
+  const [prevShow, setPrevShow] = useState(false);
+  if (show !== prevShow) {
+    setPrevShow(show);
+    if (show) setShowConfetti(true);
+  }
 
-  // Adults get minimal celebration
-  if (band === "adult") {
+  useEffect(() => {
+    if (!show) return;
+    const timer = setTimeout(() => {
+      setShowConfetti(false);
+      onComplete?.();
+    }, duration);
+    return () => clearTimeout(timer);
+  }, [show, duration, onComplete, reducedMotion]);
+
+  // Adults (and reduced-motion users) get a quiet toast instead of a full burst.
+  if (band === "adult" || reducedMotion) {
     return (
       <AnimatePresence>
         {show && message && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
+          <m.div
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="fixed top-4 right-4 z-50 rounded-md bg-[var(--color-success)] px-4 py-2 text-white text-sm shadow-lg"
+            className="fixed top-4 right-4 z-[60] rounded-lg bg-[var(--color-success)] px-4 py-2.5 text-white shadow-lg"
           >
-            {message}
-          </motion.div>
+            <p className="text-sm font-semibold">{message}</p>
+            {subMessage && <p className="text-xs opacity-90">{subMessage}</p>}
+          </m.div>
         )}
       </AnimatePresence>
     );
   }
 
-  const confettiCount = band === "primary" ? 300 : band === "intermediate" ? 150 : 50;
+  const bandBase = band === "primary" ? 300 : band === "intermediate" ? 150 : 50;
+  const confettiCount = Math.round(bandBase * INTENSITY_SCALE[intensity]);
   const gravity = band === "primary" ? 0.15 : 0.25;
 
   return (
     <>
-      {showConfetti && (
+      {showConfetti && width > 0 && (
         <ReactConfetti
-          width={dimensions.width}
-          height={dimensions.height}
+          width={width}
+          height={height}
           numberOfPieces={confettiCount}
           gravity={gravity}
           colors={confettiColors[band]}
@@ -72,7 +109,7 @@ export function Celebration({ show, message, onComplete, duration = 3000 }: Cele
       )}
       <AnimatePresence>
         {show && message && (
-          <motion.div
+          <m.div
             initial={band === "primary"
               ? { scale: 0, rotate: -15 }
               : { opacity: 0, y: 30 }
@@ -94,16 +131,21 @@ export function Celebration({ show, message, onComplete, duration = 3000 }: Cele
                 : "rounded-xl p-4 border border-[var(--color-primary)]"
             }`}>
               {band === "primary" && (
-                <div className="text-5xl mb-3">🎉</div>
+                <div className="text-5xl mb-3">{intensity === "high" ? "🌟" : "🎉"}</div>
               )}
-              <p className={`font-bold text-[var(--color-text)] ${
+              <p className={`font-[family-name:var(--font-display)] font-bold text-[var(--color-text)] ${
                 band === "primary" ? "text-2xl" :
                 band === "intermediate" ? "text-xl" : "text-lg"
               }`}>
                 {message}
               </p>
+              {subMessage && (
+                <p className="font-[family-name:var(--font-handwritten)] text-2xl text-[var(--color-primary-dark,#0284C7)] mt-1">
+                  {subMessage}
+                </p>
+              )}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </>

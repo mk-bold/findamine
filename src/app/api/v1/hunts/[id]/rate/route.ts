@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { assertCleanText } from "@/lib/moderation/guard";
+import { internalError } from "@/lib/utils/internal-error";
 
 /**
  * Rate and review a hunt (1-5 stars + optional review text).
@@ -16,20 +18,30 @@ export async function POST(
 
     const body = await request.json();
     const rating = Math.max(1, Math.min(5, parseInt(body.rating) || 3));
-    const reviewText = body.review_text?.slice(0, 2000) || null;
+    // Children rate with stars only. Review text is shown to other players,
+    // and a child's free text is never published (COPPA; privacy policy §6).
+    const reviewText =
+      user.role !== "child" && typeof body.review_text === "string"
+        ? body.review_text.slice(0, 2000) || null
+        : null;
+    assertCleanText(reviewText, { role: user.role, label: "Your review" });
 
     const supabase = await createSupabaseServiceClient();
 
-    // Verify user has played this hunt
-    const { data: playSession } = await supabase
+    // Verify user has played this hunt. A replayer has several sessions, so
+    // ask for at most one row rather than .maybeSingle(), which errors on many.
+    const { data: playSessions, error: sessionError } = await supabase
       .from("play_sessions")
       .select("id")
       .eq("hunt_id", id)
       .eq("user_id", user.id)
       .in("status", ["completed", "active"])
-      .maybeSingle();
+      .limit(1);
 
-    if (!playSession && !["admin", "researcher"].includes(user.role)) {
+    if (sessionError) throw internalError("/api/v1/hunts/[id]/rate", sessionError);
+
+    const hasPlayed = (playSessions || []).length > 0;
+    if (!hasPlayed && !["admin", "researcher"].includes(user.role)) {
       throw new ApiError(403, "You must play this hunt before rating it");
     }
 
@@ -45,7 +57,7 @@ export async function POST(
       .select()
       .single();
 
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("/api/v1/hunts/[id]/rate", error);
 
     return Response.json({ rating: data });
   } catch (error) {
@@ -60,6 +72,9 @@ export async function GET(
   try {
     const { id } = await params;
     const supabase = await createSupabaseServiceClient();
+    // Review text is user-generated: only signed-in users get it. Anonymous
+    // visitors see star ratings and the average only.
+    const viewer = await getAuthUser(request);
 
     const { data: ratings } = await supabase
       .from("hunt_ratings")
@@ -76,7 +91,9 @@ export async function GET(
     return Response.json({
       avg_rating: avgRating,
       total_ratings: allRatings.length,
-      ratings: ratings || [],
+      ratings: viewer
+        ? ratings || []
+        : (ratings || []).map(({ rating, created_at }) => ({ rating, created_at })),
     });
   } catch (error) {
     return errorResponse(error);

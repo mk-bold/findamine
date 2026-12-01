@@ -13,20 +13,33 @@ export async function GET(request: NextRequest) {
     const supabase = await createSupabaseServiceClient();
 
     if (pending === "true") {
+      // A participant's "to-do" list: not-yet-submitted deliveries. Include
+      // `opened` (started but not finished) alongside `pending` so a survey the
+      // user began doesn't silently vanish from their list.
       const { data } = await supabase
         .from("survey_deliveries")
-        .select("*, surveys(*)")
+        .select("*, surveys(id, title, description, status)")
         .eq("user_id", user.id)
-        .eq("status", "pending")
+        .in("status", ["pending", "opened"])
         .order("created_at");
-      return Response.json({ deliveries: data || [] });
+      // A delivery past its deadline is no longer answerable, even before the
+      // cron has flipped its status to `expired`.
+      const now = Date.now();
+      const open = (data || []).filter(
+        (d) => !d.expires_at || new Date(d.expires_at).getTime() > now
+      );
+      return Response.json({ deliveries: open });
     }
 
-    // Admin/researcher: list all surveys
-    if (["admin", "researcher", "teacher"].includes(user.role)) {
+    // Admin/researcher: list all surveys with question counts + schedule info so
+    // the authoring UI can show what's ready to activate at a glance. Same roles
+    // as create/edit, so nobody sees a list they can't act on.
+    if (["admin", "researcher"].includes(user.role)) {
       const { data } = await supabase
         .from("surveys")
-        .select("*")
+        .select(
+          "*, survey_questions(count), survey_schedules(trigger_type, trigger_config, active)"
+        )
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
       return Response.json({ surveys: data || [] });
@@ -44,12 +57,15 @@ export async function POST(request: NextRequest) {
     requireRole(user, "admin", "researcher");
 
     const body = await request.json();
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (!title) throw new ApiError(400, "Title is required");
+
     const supabase = await createSupabaseServiceClient();
 
     const { data, error } = await supabase
       .from("surveys")
       .insert({
-        title: body.title,
+        title,
         description: body.description || null,
         questions: body.questions || [],
         target_roles: body.target_roles || [],

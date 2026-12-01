@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { BackButton } from "@/components/ui/back-button";
 
 interface Standard {
   id: string;
@@ -17,24 +18,47 @@ interface Framework {
   scope: string;
 }
 
+/** Admin has no tab bar and nothing links here from the Admin home, so the page carries its own way out. */
+const BACK = <BackButton fallbackHref="/admin" className="mb-3" />;
+
 export default function AdminStandardsPage() {
   const [frameworks, setFrameworks] = useState<Framework[]>([]);
   const [standards, setStandards] = useState<Standard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const getJson = async (url: string) => {
+      const r = await fetch(url);
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error || `Request failed (${r.status})`);
+      return body;
+    };
     Promise.all([
-      fetch("/api/v1/curriculum?type=frameworks").then((r) => r.json()),
-      fetch("/api/v1/curriculum?type=standards&limit=300").then((r) => r.json()),
-    ]).then(([fwData, stdData]) => {
-      setFrameworks(fwData.frameworks || []);
-      setStandards(stdData.standards || []);
-      setLoading(false);
-    });
+      getJson("/api/v1/curriculum?type=frameworks"),
+      getJson("/api/v1/curriculum?type=standards&limit=300"),
+    ])
+      .then(([fwData, stdData]) => {
+        setFrameworks(fwData.frameworks || []);
+        setStandards(stdData.standards || []);
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
-    return <main className="mx-auto max-w-4xl px-4 py-4"><p className="text-sm text-gray-500">Loading...</p></main>;
+    return <main className="mx-auto max-w-4xl px-4 py-4">{BACK}<p className="text-sm text-gray-500">Loading...</p></main>;
+  }
+
+  if (error) {
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-4">
+        {BACK}
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          Could not load standards: {error}
+        </div>
+      </main>
+    );
   }
 
   // Group standards by framework
@@ -51,6 +75,7 @@ export default function AdminStandardsPage() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-4">
+      {BACK}
       <h1 className="text-base font-semibold text-gray-900 mb-1">Standards Coverage Dashboard</h1>
       <p className="text-xs text-gray-500 mb-4">
         {standards.length} standards across {frameworks.length} frameworks
@@ -85,7 +110,7 @@ export default function AdminStandardsPage() {
             <div key={fw.code} className="flex items-center gap-3 text-xs">
               <span className="w-20 text-gray-700 font-medium truncate">{fw.abbreviation}</span>
               <div className="flex-1 bg-gray-100 rounded-full h-3">
-                <div className={`h-3 rounded-full ${color} transition-all`} style={{ width: `${Math.max(pct, 3)}%` }} />
+                <div className={`h-3 rounded-full ${color} transition-[width]`} style={{ width: `${Math.max(pct, 3)}%` }} />
               </div>
               <span className={`w-8 text-right font-medium ${count === 0 ? "text-red-600" : "text-gray-700"}`}>
                 {count}

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { BackButton } from "@/components/ui/back-button";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 
 export default async function AdminPage() {
@@ -18,6 +19,8 @@ export default async function AdminPage() {
     redirect("/dashboard");
   }
 
+  const isAdmin = profile.role === "admin";
+
   const [users, hunts, sessions, reports] = await Promise.all([
     serviceClient.from("users").select("*", { count: "exact", head: true }).is("deleted_at", null),
     serviceClient.from("hunts").select("*", { count: "exact", head: true }).is("deleted_at", null),
@@ -34,6 +37,8 @@ export default async function AdminPage() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-4">
+      {/* Admin pages have no tab bar (shellChromeFor); Admin is opened from Profile. */}
+      <BackButton fallbackHref="/dashboard/profile" className="mb-3" />
       <h1 className="text-lg font-semibold text-gray-900 mb-4">Admin Dashboard</h1>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
@@ -46,12 +51,28 @@ export default async function AdminPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <AdminLink href="/admin/security" title="Security &amp; Threats" desc="Threat detection, IP blocking, and traffic analysis" />
-        <AdminLink href="/admin/users" title="User Management" desc="View and manage user accounts and roles" />
-        <AdminLink href="/admin/moderation" title="Moderation Queue" desc="Review flagged content and reports" />
+        {isAdmin && (
+          <AdminLink href="/admin/security" title="Security &amp; Threats" desc="Threat detection, IP blocking, and traffic analysis" />
+        )}
+        <AdminLink
+          href="/admin/users"
+          title="User Management"
+          desc={isAdmin ? "View and manage user accounts and roles" : "View user accounts and roles"}
+        />
+        {isAdmin && (
+          <AdminLink href="/admin/moderation" title="Moderation Queue" desc="Review flagged content and reports" />
+        )}
+        <AdminLink href="/admin/moderation/hunts" title="Hunt Review" desc="Approve hunts before they are listed in Discover" />
         <AdminLink href="/admin/research" title="Research Studies" desc="Manage treatment studies and dimensions" />
         <AdminLink href="/admin/surveys" title="Surveys" desc="Create and manage surveys" />
       </div>
+
+      {!isAdmin && (
+        <p className="mt-4 text-xs text-gray-500">
+          Security and the moderation queue are admin-only and are hidden for your researcher role. Ask an
+          admin to review any pending reports.
+        </p>
+      )}
     </main>
   );
 }

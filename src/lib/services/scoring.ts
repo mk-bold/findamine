@@ -1,10 +1,16 @@
 /**
- * Findamine Scoring Engine
+ * Findamine Scoring Engine, version 1
+ *
+ * Scores hunts on scoring version 1 (lib/hunts/scoring-version.ts): every hunt
+ * made before version 2 (lib/services/scoring-v2.ts). Its results must not
+ * change: stored version 1 scores are research data.
  *
  * Implements the spec from FEATURES/Hunts and Challenges:
  * score = correctness×W1 + masteryBonus×W2 + completion×W3 + speed×W4 - hintPenalty
  * Minimum 5 points for any attempt (never zero).
  */
+
+import { maxAttemptsForMode, type ScoringMode } from "@/lib/hunts/attempt-limits";
 
 export interface ScoringConfig {
   correctnessWeight: number;
@@ -39,7 +45,7 @@ export interface ScoringInput {
   expectedTimeSeconds?: number;
   isFirstAttempt: boolean;
   challengeType: string;
-  scoringMode?: "standard" | "binary" | "lenient" | "mastery";
+  scoringMode?: ScoringMode;
 }
 
 export interface ScoringResult {
@@ -65,34 +71,32 @@ export function calculateScore(
 ): ScoringResult {
   // Apply scoring mode overrides
   const effectiveConfig = { ...config };
-  let maxAttempts = 5;
+  // Attempts per mode come from the shared table (lib/hunts/attempt-limits):
+  // binary 1 (no retries), lenient 10, mastery 99 (unlimited), standard 5.
+  const maxAttempts = maxAttemptsForMode(input.scoringMode);
+  // Read into a local: the caller's input is never changed.
+  let partialCredit = input.partialCredit;
 
   switch (input.scoringMode) {
     case "binary":
-      // No partial credit, no retries
-      input.partialCredit = undefined;
-      maxAttempts = 1;
+      // No partial credit
+      partialCredit = undefined;
       break;
     case "lenient":
       // Extra growth credit, free hints
       effectiveConfig.clueHintPenalty = 0;
       effectiveConfig.challengeHintPenalty = 0;
       effectiveConfig.minScore = 10;
-      maxAttempts = 10;
       break;
-    case "mastery":
-      // Unlimited retries, must score high to "pass"
-      maxAttempts = 99;
-      break;
-    // "standard" or undefined: use defaults
+    // "mastery", "standard" or undefined: default weights
   }
 
   // Correctness (0-100)
   let correctness = 0;
   if (input.isCorrect) {
     correctness = 100;
-  } else if (input.partialCredit !== undefined) {
-    correctness = Math.round(input.partialCredit * 100);
+  } else if (partialCredit !== undefined) {
+    correctness = Math.round(partialCredit * 100);
   }
 
   // Attempt decay: reduce by 15% per retry
@@ -139,7 +143,7 @@ export function calculateScore(
   // Determine feedback type
   let feedbackType: "correct" | "incorrect" | "partial" = "incorrect";
   if (input.isCorrect) feedbackType = "correct";
-  else if (input.partialCredit && input.partialCredit > 0) feedbackType = "partial";
+  else if (partialCredit && partialCredit > 0) feedbackType = "partial";
 
   return {
     totalScore,
@@ -160,13 +164,17 @@ export function calculateScore(
 }
 
 /**
- * Growth mindset feedback messages by result type and age band
+ * Growth mindset feedback messages by result type and age band. A wrong
+ * answer invites another try only while the hunt's limit (maxAttempts, from
+ * lib/hunts/attempt-limits) leaves one.
  */
 export function getGrowthMindsetMessage(
   type: "correct" | "incorrect" | "partial",
   ageBand: string = "intermediate",
-  attemptNumber: number = 1
+  attemptNumber: number = 1,
+  maxAttempts: number = maxAttemptsForMode("standard")
 ): { main: string; explanation: string; nextSteps: string } {
+  const triesLeft = attemptNumber < maxAttempts;
   const messages = {
     correct: {
       primary: {
@@ -185,31 +193,31 @@ export function getGrowthMindsetMessage(
         nextSteps: "On to the next challenge.",
       },
       adult: {
-        main: "Correct.",
-        explanation: "Your analytical approach was effective here.",
-        nextSteps: "Proceeding to the next location.",
+        main: "Nailed it.",
+        explanation: "Good read on the clue. Your reasoning held up.",
+        nextSteps: "On to the next stop.",
       },
     },
     incorrect: {
       primary: {
         main: "Not quite, but that's okay! Learning takes practice.",
         explanation: "Every try helps your brain grow stronger.",
-        nextSteps: attemptNumber < 5 ? "Want to try again? You can do it!" : "Let's move on and come back to this idea later.",
+        nextSteps: triesLeft ? "Want to try again? You can do it!" : "Let's move on and come back to this idea later.",
       },
       intermediate: {
         main: "Not the answer we were looking for, but your effort matters.",
         explanation: "Mistakes are part of learning. Think about what you noticed at this location.",
-        nextSteps: attemptNumber < 5 ? "Try a different approach. What else do you notice?" : "Let's continue. You'll get more chances to practice.",
+        nextSteps: triesLeft ? "Try a different approach. What else do you notice?" : "Let's continue. You'll get more chances to practice.",
       },
       teen: {
         main: "That's not it. Let's reconsider.",
         explanation: "Think about what information from the clue or location might help narrow it down.",
-        nextSteps: attemptNumber < 5 ? "Give it another shot with a different angle." : "Moving on. This kind of challenge builds resilience.",
+        nextSteps: triesLeft ? "Give it another shot with a different angle." : "Moving on. This kind of challenge builds resilience.",
       },
       adult: {
-        main: "Incorrect.",
-        explanation: "Consider revisiting the context provided in the primer and clue.",
-        nextSteps: attemptNumber < 5 ? "Try again." : "Continuing to next stop.",
+        main: "Not quite.",
+        explanation: "Take another look at the primer and what's around you. The detail you need is usually there.",
+        nextSteps: triesLeft ? "Give it another go." : "Let's move on. You can come back to this one.",
       },
     },
     partial: {
@@ -229,9 +237,9 @@ export function getGrowthMindsetMessage(
         nextSteps: "Refine your response with the additional context.",
       },
       adult: {
-        main: "Partial credit awarded.",
-        explanation: "Your response addresses part of the question. Consider the full scope.",
-        nextSteps: "Revise with additional detail.",
+        main: "Partly there. Partial credit.",
+        explanation: "You've got part of it. Something's still missing.",
+        nextSteps: "Add the missing piece and resubmit.",
       },
     },
   };

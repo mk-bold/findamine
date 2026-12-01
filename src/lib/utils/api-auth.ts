@@ -1,8 +1,43 @@
 import { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { authenticatedUserId } from "@/lib/auth/claims";
+import { loadUserRowWithBand } from "@/lib/auth/viewer";
 import type { AuthUser } from "@/lib/types/database";
 import type { UserRole } from "@/lib/types/enums";
+
+/** Account statuses that may not use the API at all. */
+const BLOCKED_STATUSES = new Set(["suspended", "banned", "inactive"]);
+
+/**
+ * The authenticated caller: AuthUser plus their stored age band, so routes
+ * need no second user_profiles query for it.
+ */
+export type ApiAuthUser = AuthUser & {
+  /** user_profiles.effective_band, or null when the user has no profile row. */
+  effective_band: string | null;
+};
+
+/**
+ * The caller's profile, or null when the account is deleted, suspended, banned
+ * or inactive. Routes use the service client, which bypasses RLS, so this is
+ * where a sanctioned account actually loses access. pending_consent accounts
+ * still resolve: src/proxy.ts keeps them on the consent pages.
+ */
+async function loadActiveProfile(
+  serviceClient: Awaited<ReturnType<typeof createSupabaseServiceClient>>,
+  authId: string
+): Promise<ApiAuthUser | null> {
+  const profile = await loadUserRowWithBand(serviceClient, authId);
+  if (!profile || BLOCKED_STATUSES.has(profile.status)) return null;
+  return {
+    id: profile.id,
+    auth_id: profile.auth_id,
+    role: profile.role,
+    display_name: profile.display_name,
+    effective_band: profile.effective_band,
+  } as ApiAuthUser;
+}
 
 /**
  * Extract the authenticated user from the request.
@@ -10,25 +45,16 @@ import type { UserRole } from "@/lib/types/enums";
  */
 export async function getAuthUser(
   request: NextRequest
-): Promise<AuthUser | null> {
+): Promise<ApiAuthUser | null> {
   // Try Bearer token first (mobile app)
   const authHeader = request.headers.get("authorization");
   if (authHeader?.startsWith("Bearer ")) {
     const token = authHeader.slice(7);
     const serviceClient = await createSupabaseServiceClient();
-    const {
-      data: { user: authUser },
-    } = await serviceClient.auth.getUser(token);
-    if (!authUser) return null;
+    const authId = await authenticatedUserId(serviceClient.auth, token);
+    if (!authId) return null;
 
-    const { data: profile } = await serviceClient
-      .from("users")
-      .select("id, auth_id, role, display_name")
-      .eq("auth_id", authUser.id)
-      .is("deleted_at", null)
-      .single();
-
-    return profile as AuthUser | null;
+    return loadActiveProfile(serviceClient, authId);
   }
 
   // Fall back to cookie-based auth (web)
@@ -47,20 +73,11 @@ export async function getAuthUser(
     }
   );
 
-  const {
-    data: { user: authUser },
-  } = await supabase.auth.getUser();
-  if (!authUser) return null;
+  const authId = await authenticatedUserId(supabase.auth);
+  if (!authId) return null;
 
   const serviceClient = await createSupabaseServiceClient();
-  const { data: profile } = await serviceClient
-    .from("users")
-    .select("id, auth_id, role, display_name")
-    .eq("auth_id", authUser.id)
-    .is("deleted_at", null)
-    .single();
-
-  return profile as AuthUser | null;
+  return loadActiveProfile(serviceClient, authId);
 }
 
 /**

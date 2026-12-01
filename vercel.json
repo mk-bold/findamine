@@ -1,4 +1,20 @@
 {
+  "regions": ["sfo1"],
+  "crons": [
+    { "path": "/api/cron/class-norms", "schedule": "30 7 * * *" },
+    { "path": "/api/cron/privacy-snapshots", "schedule": "0 8 * * *" },
+    { "path": "/api/cron/privacy-checkins", "schedule": "0 17 * * *" },
+    { "path": "/api/cron/survey-deliveries", "schedule": "0 9 * * *" },
+    { "path": "/api/cron/reengagement", "schedule": "0 23 * * *" },
+    { "path": "/api/cron/hunt-releases", "schedule": "5 16 * * *" }
+  ],
+  "schedules": {
+    "hunt-releases": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/hunt-releases",
+      "requestMethod": "GET"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
@@ -17,7 +33,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(self)"
+          "value": "camera=(), microphone=(self), geolocation=(self)"
         },
         {
           "key": "Strict-Transport-Security",
@@ -25,7 +41,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.googleapis.com https://*.gstatic.com https://maps.google.com https://vercel.live; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.google.com https://*.gstatic.com https://vercel.live wss://vercel.live; worker-src 'self' blob:; frame-src https://*.google.com https://vercel.live; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.googleapis.com https://*.gstatic.com https://maps.google.com https://vercel.live; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.google.com https://*.gstatic.com https://vercel.live wss://vercel.live; worker-src 'self' blob:; frame-src 'self' https://*.google.com https://vercel.live https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
         }
       ]
     }
