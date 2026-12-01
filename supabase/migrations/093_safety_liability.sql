@@ -1,7 +1,7 @@
 -- Safety and liability records (2026-12-01).
 --
--- Plan: docs/SAFETY_LIABILITY_PLAN.md, decisions D1 to D21 (approved by Mark
--- 2026-12-01). Sections 1 to 7 are additive: new tables and new columns, no
+-- Plan: the Findamine safety and liability plan (kept outside this public
+-- repo), decisions D1 to D21 (approved by Mark 2026-12-01). Sections 1 to 7 are additive: new tables and new columns, no
 -- existing row is rewritten. Section 8 replaces two leaderboard functions.
 --
 --   1. legal_acceptances        who agreed to which document version, when and
