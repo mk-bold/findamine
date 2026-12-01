@@ -3,9 +3,12 @@
  *
  * - teen:  13 to 17, confirmed by checkbox. If an (optional) date of birth
  *          is sent: under 13 is refused; 18+ becomes an adult player.
- * - adult: 18+, confirmed by checkbox. An optional DOB under 18 is refused.
- * - parent / teacher / hunt_creator: no age gate.
+ * - adult, parent, teacher, hunt_creator: 18+, confirmed by checkbox. An
+ *          optional DOB under 18 is refused.
  * - anything else falls back to parent (unchanged legacy behavior).
+ *
+ * Every role also ticks the Terms of Use and Privacy Policy box (decision D2,
+ * resolveSignupAgreement below).
  */
 
 export const SELF_REGISTER_ROLES = ["teen", "adult", "parent", "teacher", "hunt_creator"] as const;
@@ -77,6 +80,52 @@ export function resolveSelfRegisterRole(
   }
   return { ok: true, role: age >= 18 ? "adult" : "teen" };
 }
+
+/**
+ * Roles whose sign-up records that the person confirmed they are 18 or older
+ * (decision D2: parent, teacher and creator sign-ups). The server refuses these
+ * sign-ups without adult_confirmed === true. Adult players confirm the same
+ * thing through the age checkbox, which resolveSelfRegisterRole checks.
+ */
+export const ADULT_CONFIRM_ROLES: readonly SelfRegisterRole[] = ["parent", "teacher", "hunt_creator"];
+
+export function requiresAdultConfirmation(role: unknown): boolean {
+  return (ADULT_CONFIRM_ROLES as readonly unknown[]).includes(role);
+}
+
+export const ACCEPT_TERMS_REQUIRED_MESSAGE =
+  "Please tick the box to agree to the Terms of Use and the Privacy Policy.";
+export const ADULT_CONFIRM_REQUIRED_MESSAGE = "Please confirm you are 18 or older.";
+
+export type SignupAgreementResolution =
+  | { ok: true; ageConfirmedAdult: boolean }
+  | { ok: false; message: string };
+
+/**
+ * The sign-up clickwrap (decision D2). Only an explicit `true` counts: a
+ * missing field, "true" or 1 is refused, so an old or scripted client cannot
+ * create an account without the box being ticked.
+ */
+export function resolveSignupAgreement(
+  role: SelfRegisterRole,
+  input: { acceptTerms: unknown; adultConfirmed: unknown }
+): SignupAgreementResolution {
+  if (input.acceptTerms !== true) return { ok: false, message: ACCEPT_TERMS_REQUIRED_MESSAGE };
+  if (requiresAdultConfirmation(role) && input.adultConfirmed !== true) {
+    return { ok: false, message: ADULT_CONFIRM_REQUIRED_MESSAGE };
+  }
+  return { ok: true, ageConfirmedAdult: role !== "teen" && input.adultConfirmed === true };
+}
+
+/**
+ * What a parent or teacher agrees to when creating a child or teen account
+ * (decision D16, proposed terms section 3). register-child refuses without
+ * supervision_agreement === true and records it as child_supervision at
+ * CHILD_SUPERVISION_VERSION. A future child-account screen shows this text
+ * beside an unticked checkbox. Change the version when the text changes.
+ */
+export const CHILD_SUPERVISION_STATEMENT =
+  "I agree to the Terms of Use for myself, and I will supervise this child's play or make sure another responsible adult does.";
 
 /** Canonical form for every email we store, look up or rate limit by. */
 export function normalizeEmail(value: unknown): string {

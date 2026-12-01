@@ -13,6 +13,10 @@ import {
   TEACHER_SCHOOL_ATTESTATION,
   hasSchoolAuthorization,
 } from "@/lib/utils/school-authorization";
+import { CHILD_SUPERVISION_STATEMENT } from "@/lib/utils/registration";
+import { recordLegalAcceptances } from "@/lib/legal/records";
+import { CHILD_SUPERVISION_VERSION } from "@/lib/constants/legal";
+import { logger } from "@/lib/utils/logger";
 
 export async function POST(request: NextRequest) {
   try {
@@ -46,6 +50,13 @@ export async function POST(request: NextRequest) {
         400,
         `To create an account for a child under 13, confirm: "${TEACHER_SCHOOL_ATTESTATION}."`
       );
+    }
+
+    // The adult's supervision agreement (decision D16), for child and teen
+    // accounts alike. Only an explicit true counts. Checked before anything
+    // is created.
+    if (body.supervision_agreement !== true) {
+      throw new ApiError(400, `To create this account, confirm: "${CHILD_SUPERVISION_STATEMENT}"`);
     }
 
     const supabase = await createSupabaseServiceClient();
@@ -85,6 +96,32 @@ export async function POST(request: NextRequest) {
     if (userError) {
       await supabase.auth.admin.deleteUser(authData.user.id);
       throw new ApiError(500, "Failed to create child profile");
+    }
+
+    // Record the adult's supervision agreement, tied to the new account. A
+    // child account must never exist without it, so if it cannot be stored,
+    // undo the account (nothing else has been written for it yet) and say so.
+    try {
+      await recordLegalAcceptances(supabase, [
+        {
+          userId: user.id,
+          document: "child_supervision",
+          version: CHILD_SUPERVISION_VERSION,
+          method: "register_child",
+          subjectUserId: child.id,
+          metadata: { adult_role: user.role, child_role: role },
+        },
+      ]);
+    } catch (err) {
+      logger.error("legal.acceptance_record_failed", {
+        flow: "register_child",
+        userId: user.id,
+        rolledBack: true,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      await supabase.from("users").delete().eq("id", child.id);
+      await supabase.auth.admin.deleteUser(authData.user.id);
+      throw new ApiError(500, "We couldn't save your agreement, so the account was not created. Please try again.");
     }
 
     // Create parent_child_links row

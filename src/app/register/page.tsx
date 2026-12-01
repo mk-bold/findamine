@@ -10,6 +10,7 @@ import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/app/login/auth-s
 import EmailCodeForm from "@/app/login/email-code-form";
 import { safeNextPath } from "@/lib/utils/safe-next-path";
 import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
+import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 
 type Outcome = { resent: boolean; referralApplied: boolean | null };
 
@@ -28,6 +29,8 @@ function RegisterForm() {
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState("adult");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
+  // The clickwrap (decision D2): unticked until the person ticks it.
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [loading, setLoading] = useState(false);
@@ -42,6 +45,9 @@ function RegisterForm() {
   // guideline 5.1.1(v)).
   // Full name is asked of adult roles only; teens are never asked for one.
   const needsFullName = asksFullName(role);
+  // Adults, parents and teachers confirm 18 or older with the age box; the
+  // server records it (and requires it for parent, teacher and creator roles).
+  const adultRole = role !== "teen";
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
@@ -59,6 +65,8 @@ function RegisterForm() {
         full_name: needsFullName ? fullName : undefined,
         role,
         age_confirmed: ageConfirmed,
+        adult_confirmed: adultRole && ageConfirmed,
+        accept_terms: termsAccepted,
         referral_code: referralCode || undefined,
         next: next || undefined,
       },
@@ -295,16 +303,34 @@ function RegisterForm() {
           </div>
         )}
 
-        <Button type="submit" block disabled={loading || !ageConfirmed}>
+        <div>
+          <label htmlFor="acceptTerms" className="flex items-start gap-2.5 text-sm text-gray-700">
+            <input
+              id="acceptTerms"
+              type="checkbox"
+              required
+              checked={termsAccepted}
+              onChange={(e) => setTermsAccepted(e.target.checked)}
+              aria-describedby={role === "teen" ? "acceptTermsHelp" : undefined}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand focus:ring-brand/30"
+            />
+            <span>
+              I agree to the{" "}
+              <Link href={TERMS_PATH} className="text-brand hover:underline font-medium">Terms of Use</Link>
+              {" "}and the{" "}
+              <Link href={PRIVACY_PATH} className="text-brand hover:underline font-medium">Privacy Policy</Link>.
+            </span>
+          </label>
+          {role === "teen" && (
+            <p id="acceptTermsHelp" className="mt-1 pl-6.5 text-xs text-gray-500">
+              If you are under 18, read these terms with a parent or guardian.
+            </p>
+          )}
+        </div>
+
+        <Button type="submit" block disabled={loading || !ageConfirmed || !termsAccepted}>
           {loading ? "Creating account..." : "Start exploring"}
         </Button>
-
-        <p className="text-center text-xs text-gray-500">
-          By creating an account you agree to the{" "}
-          <Link href="/terms" className="text-brand hover:underline font-medium">Terms of Use</Link>
-          {" "}and{" "}
-          <Link href="/privacy" className="text-brand hover:underline font-medium">Privacy Policy</Link>.
-        </p>
       </form>
     </AuthShell>
   );

@@ -135,6 +135,9 @@ const ADULT = {
   full_name: "Ana Lima",
   role: "adult",
   age_confirmed: true,
+  // The sign-up clickwrap (D2): both boxes ticked.
+  adult_confirmed: true,
+  accept_terms: true,
 };
 
 describe("POST /api/v1/auth/register", () => {

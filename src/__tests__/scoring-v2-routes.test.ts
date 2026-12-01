@@ -1,6 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/support/supabase-double";
+import { CREATOR_AGREEMENT_VERSION } from "@/lib/constants/legal";
+
+/** The creator agreement on record, which POST /hunts requires of creators (plan 7.1). */
+const creatorAgreement = (userId: string): Row => ({
+  user_id: userId,
+  document: "creator_agreement",
+  version: CREATOR_AGREEMENT_VERSION,
+  method: "creator_first_hunt",
+  accepted_at: new Date().toISOString(),
+});
 
 /**
  * Route-level tests for scoring version 2 (issue #11): the answer route scores
@@ -248,14 +258,14 @@ describe("hunt scoring version", () => {
   const put = (metadata: Row) => updateHunt(req("PUT", "/hunts", { metadata }), huntParams);
 
   it("gives a hunt created now version 2", async () => {
-    const db = installDouble({ hunts: [] });
+    const db = installDouble({ hunts: [], legal_acceptances: [creatorAgreement("creator")] });
     const res = await createHunt(req("POST", "/hunts", { title: "New hunt", metadata: { preset: "practice" } }));
     expect(res.status).toBe(201);
     expect(db.table("hunts")[0].metadata).toEqual({ preset: "practice", scoring_version: 2 });
   });
 
   it("lets the creator choose version 1 for a new hunt", async () => {
-    const db = installDouble({ hunts: [] });
+    const db = installDouble({ hunts: [], legal_acceptances: [creatorAgreement("creator")] });
     await createHunt(req("POST", "/hunts", { title: "New hunt", metadata: { scoring_version: 1 } }));
     expect((db.table("hunts")[0].metadata as Row).scoring_version).toBe(1);
   });
@@ -293,7 +303,8 @@ describe("GET /api/v1/leaderboard?hunt_id: tiebreak", () => {
   const session = (user: string, total_score: number, total_solve_ms: number | null, completed_at: string): Row => ({
     id: `s-${user}`, hunt_id: HUNT, user_id: user, status: "completed", total_score, total_solve_ms, completed_at, codename: user,
   });
-  // b and c share a score: c solved faster. d and e share score and solve time: d finished first.
+  // b and c share a score: c solved faster. d and e share score and solve
+  // time, so they tie: finish time never breaks a tie (D9).
   const sessions = [
     session("a", 3600, 900_000, ago(50 * MIN)),
     session("b", 3412, 700_000, ago(40 * MIN)),
@@ -313,12 +324,12 @@ describe("GET /api/v1/leaderboard?hunt_id: tiebreak", () => {
     );
   const board = async () => (await leaderboard(req("GET", `/api/v1/leaderboard?hunt_id=${HUNT}`))).json();
 
-  it("orders by score, then lower total solve time, then earlier finish, and ranks version 2 rows apart", async () => {
+  it("orders by score, then lower total solve time, ranks version 2 rows apart, and keeps a full tie tied", async () => {
     h.user = { id: "owner", role: "hunt_creator" };
     seedBoard({ scoring_version: 2 });
     const { entries } = await board();
     expect(entries.map((e: Row) => e.user_id)).toEqual(["a", "c", "b", "d", "e", "f"]);
-    expect(entries.map((e: Row) => e.rank)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(entries.map((e: Row) => e.rank)).toEqual([1, 2, 3, 4, 4, 6]);
     // The tiebreak inputs stay on the server.
     expect(entries[0]).not.toHaveProperty("total_solve_ms");
     expect(entries[0]).not.toHaveProperty("completed_at");
