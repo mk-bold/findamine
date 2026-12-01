@@ -122,6 +122,23 @@ export function asksFullName(role: unknown): boolean {
   return role !== "teen" && role !== "child";
 }
 
+/**
+ * Unicode format characters (category Cf): zero-width space/joiners (U+200B-D),
+ * word joiner (U+2060), BOM (U+FEFF), soft hyphen, bidi controls and the like.
+ * They render as nothing, so a name made only of them would look blank.
+ */
+const INVISIBLE_FORMAT_CHARS = /\p{Cf}/gu;
+
+/**
+ * Canonical full name: invisible format characters removed, then trimmed with
+ * inner whitespace collapsed. Non-strings become "". Shared by sign-up and the
+ * profile route so both treat an invisible-only name as empty.
+ */
+export function normalizeFullName(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value.replace(INVISIBLE_FORMAT_CHARS, "").trim().replace(/\s+/g, " ");
+}
+
 export type FullNameResolution =
   | { ok: true; value: string | null }
   | { ok: false; message: string };
@@ -129,7 +146,7 @@ export type FullNameResolution =
 export function resolveSignupFullName(role: SelfRegisterRole, value: unknown): FullNameResolution {
   // Never stored for a minor, whatever a client sends.
   if (!asksFullName(role)) return { ok: true, value: null };
-  const trimmed = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  const trimmed = normalizeFullName(value);
   if (!trimmed) return { ok: false, message: "Please enter your full name" };
   if (trimmed.length > FULL_NAME_MAX) {
     return { ok: false, message: `Full name must be ${FULL_NAME_MAX} characters or fewer` };

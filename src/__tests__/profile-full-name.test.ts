@@ -75,6 +75,27 @@ describe("PUT /api/v1/auth/profile full name", () => {
     expect((h.updates[0].metadata as Record<string, unknown>).real_name).toBeNull();
   });
 
+  it("treats a name made only of zero-width characters as clearing it", async () => {
+    h.existingMeta = { real_name: "Ana Lima" };
+    const res = await PUT(put({ real_name: "​‌‍⁠﻿" }));
+    expect(res.status).toBe(200);
+    expect((h.updates[0].metadata as Record<string, unknown>).real_name).toBeNull();
+  });
+
+  it("strips zero-width characters from a name it stores", async () => {
+    const res = await PUT(put({ real_name: "​Ana‍ Lima﻿" }));
+    expect(res.status).toBe(200);
+    expect((h.updates[0].metadata as Record<string, unknown>).real_name).toBe("Ana Lima");
+  });
+
+  it("lets a teen send a zero-width-only name, since it only clears", async () => {
+    h.user = { id: "u1", role: "teen" };
+    h.existingMeta = { real_name: "Tia Moss" };
+    const res = await PUT(put({ real_name: "​⁠" }));
+    expect(res.status).toBe(200);
+    expect((h.updates[0].metadata as Record<string, unknown>).real_name).toBeNull();
+  });
+
   it("refuses a name over 120 characters", async () => {
     const res = await PUT(put({ real_name: "x".repeat(121) }));
     expect(res.status).toBe(400);

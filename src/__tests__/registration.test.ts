@@ -8,6 +8,7 @@ import {
   wasCreatedDuringRequest,
   asksFullName,
   resolveSignupFullName,
+  normalizeFullName,
   FULL_NAME_MAX,
 } from "@/lib/utils/registration";
 
@@ -105,6 +106,20 @@ describe("full name at sign-up", () => {
     for (const missing of [undefined, null, "", "   ", 42]) {
       expect(resolveSignupFullName("adult", missing)).toEqual({ ok: false, message: "Please enter your full name" });
     }
+  });
+
+  it("treats a name made only of invisible format characters as empty", () => {
+    for (const invisible of ["​‌‍⁠﻿", " ​ ­‮ ", "⁡⁢⁣⁤"]) {
+      expect(normalizeFullName(invisible)).toBe("");
+      expect(resolveSignupFullName("adult", invisible)).toEqual({ ok: false, message: "Please enter your full name" });
+    }
+  });
+
+  it("strips invisible characters from a real name before trimming and collapsing", () => {
+    expect(normalizeFullName("﻿ Ana​ ​ Lima⁠ ")).toBe("Ana Lima");
+    expect(resolveSignupFullName("adult", "​Ana Lima")).toEqual({ ok: true, value: "Ana Lima" });
+    expect(normalizeFullName(undefined)).toBe("");
+    expect(normalizeFullName(42)).toBe("");
   });
 
   it("caps the length", () => {

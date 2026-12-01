@@ -191,7 +191,7 @@ describe("POST /api/v1/auth/register", () => {
 
   it.each(["adult", "teacher", "parent"])("requires a full name for a %s account before creating anything", async (role) => {
     install();
-    for (const full_name of [undefined, "", "   "]) {
+    for (const full_name of [undefined, "", "   ", "​‌‍⁠﻿", " ​ "]) {
       const res = await register(post("/api/v1/auth/register", { ...ADULT, role, full_name }));
       expect(res.status).toBe(400);
       expect((await res.json()).error).toBe("Please enter your full name");
