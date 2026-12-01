@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { aiLimiter } from "@/lib/utils/rate-limit";
-import { suggestPairings } from "@/lib/services/findbot";
+import { suggestPairings, findbotModel } from "@/lib/services/findbot";
 import { VALID_SUBJECTS, VALID_LOCATION_TYPES, validateEnum, clampInt } from "@/lib/utils/ai-validation";
 
 export async function POST(request: NextRequest) {
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
       targetCount: count,
     });
 
-    return Response.json({ ...result, generated_by: "gpt-4o-mini" });
+    return Response.json({ ...result, generated_by: findbotModel() });
   } catch (error) {
     return errorResponse(error);
   }

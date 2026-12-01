@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { aiLimiter } from "@/lib/utils/rate-limit";
-import { generateClueWithHints } from "@/lib/services/findbot";
+import { generateClueWithHints, findbotModel } from "@/lib/services/findbot";
 import {
   VALID_DIFFICULTY_TIERS, VALID_LOCATION_TYPES,
   validateEnum, sanitizeForPrompt, validatePayloadSize, clampInt,
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       gradeRange: grade_min != null ? gradeRangeFrom(clampInt(grade_min, 0, 16, 3), grade_max) : undefined,
     });
 
-    return Response.json({ ...result, generated_by: "gpt-4o-mini" });
+    return Response.json({ ...result, generated_by: findbotModel() });
   } catch (error) {
     return errorResponse(error);
   }

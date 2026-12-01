@@ -48,6 +48,8 @@ export async function GET(request: NextRequest) {
 
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    // Social features are off for child accounts (COPPA).
+    if (user.role === "child") return Response.json({ posts: [] });
 
     const supabase = await createSupabaseServiceClient();
     if (!(await canReadWall(supabase, teamId, user))) {

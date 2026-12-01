@@ -19,6 +19,10 @@ const ERROR_COPY: Record<string, { title: string; body: string }> = {
     title: "This link didn't work",
     body: "This consent link is invalid or has expired. Please open the most recent email we sent you and use the button in it. If it still doesn't work, please contact the teacher or organizer who set up the account.",
   },
+  expired: {
+    title: "This link has expired",
+    body: "Consent links work for 7 days. Nothing has been turned on for this account. Please ask the teacher or parent who set up the account to set it up again, and we will send a new link.",
+  },
   rate_limited: {
     title: "Please try again shortly",
     body: "This link has been opened too many times in a short while. Wait a few minutes, then open it again.",

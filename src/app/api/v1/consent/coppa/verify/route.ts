@@ -3,8 +3,9 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/utils/api-auth";
 import { consentVerifyLimiter } from "@/lib/utils/rate-limit";
 import { logger } from "@/lib/utils/logger";
+import { isConsentLinkExpired } from "@/lib/utils/consent-link";
 
-type ConsentOutcome = "success" | "already" | "invalid" | "rate_limited" | "failed";
+type ConsentOutcome = "success" | "already" | "invalid" | "expired" | "rate_limited" | "failed";
 
 /**
  * This link is opened by a parent in a browser, so every outcome (including
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
     // Find consent record scoped to THIS child with matching token
     const { data: consent } = await supabase
       .from("consent_records")
-      .select("id, user_id, granted, verified_at")
+      .select("id, user_id, granted, verified_at, created_at")
       .eq("consent_type", "parental")
       .eq("child_id", childId)
       .eq("verification_token", token)
@@ -51,6 +52,12 @@ export async function GET(request: NextRequest) {
     // Prevent re-verification
     if (consent.verified_at) {
       return resultRedirect("already");
+    }
+
+    // The token is written once, when the account is created, so created_at
+    // is when the link was sent.
+    if (isConsentLinkExpired(consent.created_at)) {
+      return resultRedirect("expired");
     }
 
     // Mark consent as granted and verified

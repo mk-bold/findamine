@@ -355,10 +355,11 @@ describe("POST /teams/[id]/chat filter", () => {
     expect(db.table("team_messages")).toHaveLength(2);
   });
 
-  it("uses the strict filter for children", async () => {
+  it("refuses team chat to children and filters teens", async () => {
     seed({ team_members: [{ id: "tm9", team_id: TEAM, user_id: ME, status: "active", role: "member" }] });
     h.user = { id: ME, role: "child" };
-    expect((await sendChat(req("POST", `/api/v1/teams/${TEAM}/chat`, { message: "ur stupid" }), team)).status).toBe(422);
+    // Children have no free-text team chat (COPPA social-feature gate).
+    expect((await sendChat(req("POST", `/api/v1/teams/${TEAM}/chat`, { message: "hello team" }), team)).status).toBe(403);
     h.user = { id: ME, role: "teen" };
     expect((await sendChat(req("POST", `/api/v1/teams/${TEAM}/chat`, { message: "ur stupid" }), team)).status).toBe(201);
   });

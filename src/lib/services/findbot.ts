@@ -2,15 +2,105 @@
  * FindBot — Named AI Assistant
  *
  * Age-band-aware AI assistant for hints, feedback, and content creation.
- * Uses Anthropic Claude for nuanced prose, OpenAI for moderation.
+ * Every model call goes through OpenRouter's OpenAI-compatible API, routed only
+ * to providers that keep no copy of prompts and do not train on them
+ * (zero data retention). The model comes from FINDBOT_MODEL; the default was
+ * chosen by a bake-off on 2026-11-14 (cheapest model that passed every check
+ * that matters, see docs/AI_MODEL_CHOICE.md).
  * Always labeled transparently ("FindBot" name + AI model disclosure).
  */
 
-import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import type { AgeBand } from "@/lib/themes/tokens";
 import { logger } from "@/lib/utils/logger";
+import { sanitizeForPrompt } from "@/lib/utils/ai-validation";
+import { ApiError } from "@/lib/utils/api-auth";
+import { describePlayers, gradeBandFor } from "@/lib/utils/grade-bands";
 
-const client = new Anthropic();
+/** Default model (bake-off 2026-11-14). Override with FINDBOT_MODEL. */
+export const DEFAULT_FINDBOT_MODEL = "openai/gpt-6-luna";
+/** OpenRouter tries this if the first model errors. FINDBOT_FALLBACK_MODEL=none turns it off. */
+export const DEFAULT_FINDBOT_FALLBACK_MODEL = "anthropic/claude-haiku-5.5";
+
+export function findbotModel(): string {
+  return process.env.FINDBOT_MODEL?.trim() || DEFAULT_FINDBOT_MODEL;
+}
+
+function findbotModels(): string[] {
+  const primary = findbotModel();
+  const fallback = process.env.FINDBOT_FALLBACK_MODEL?.trim() || DEFAULT_FINDBOT_FALLBACK_MODEL;
+  return fallback && fallback !== "none" && fallback !== primary ? [primary, fallback] : [primary];
+}
+
+let _client: OpenAI | null = null;
+function getClient(): OpenAI {
+  // Checked here so the SDK never falls back to OPENAI_API_KEY and sends an
+  // OpenAI key to OpenRouter.
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error("OPENROUTER_API_KEY is not configured");
+  if (!_client) {
+    _client = new OpenAI({
+      apiKey,
+      baseURL: "https://openrouter.ai/api/v1",
+      timeout: 60_000,
+      maxRetries: 1,
+      defaultHeaders: { "HTTP-Referer": "https://findamine.app", "X-Title": "Findamine" },
+    });
+  }
+  return _client;
+}
+
+/**
+ * One FindBot model call. Returns the reply text ("" if the model said nothing).
+ * Throws on a missing key or a failed request; callers decide the fallback.
+ * Token caps are generous because the fallback model reasons before it answers;
+ * billing is for tokens used, not the cap.
+ */
+async function chat(params: { system: string; user: string; maxTokens: number; json?: boolean }): Promise<string> {
+  const models = findbotModels();
+  const body = {
+    model: models[0],
+    models,
+    max_tokens: params.maxTokens,
+    ...(params.json ? { response_format: { type: "json_object" as const } } : {}),
+    messages: [
+      { role: "system" as const, content: params.system },
+      { role: "user" as const, content: params.user },
+    ],
+    // OpenRouter routing: only providers with zero data retention that do not
+    // collect prompts for training.
+    provider: { data_collection: "deny", zdr: true },
+  };
+  try {
+    const response = await getClient().chat.completions.create(
+      body as unknown as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming
+    );
+    return response.choices?.[0]?.message?.content?.trim() ?? "";
+  } catch (error) {
+    logger.warn("findbot.model_call_failed", {
+      model: models[0],
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+}
+
+/**
+ * Parse a model's JSON reply. Some models wrap JSON in ``` fences or add a
+ * sentence around it even when asked not to, so strip fences and fall back to
+ * the outermost {...} block.
+ */
+export function parseModelJson(text: string): ReturnType<typeof JSON.parse> {
+  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start >= 0 && end > start) return JSON.parse(trimmed.slice(start, end + 1));
+    throw new SyntaxError("Model reply was not JSON");
+  }
+}
 
 const SYSTEM_PROMPTS: Record<AgeBand, string> = {
   primary: `You are FindBot, a friendly and encouraging AI helper for young children (ages 7-9) playing Findamine, a GPS treasure hunting learning game.
@@ -94,15 +184,8 @@ Generate a Level ${hintLevel} hint. ${levelInstructions[hintLevel]}
 Remember: NEVER give the actual answer. Always use growth mindset language.`;
 
   try {
-    const message = await client.messages.create({
-      model: "claude-sonnet-4-20250514",
-      max_tokens: 200,
-      system: SYSTEM_PROMPTS[ageBand],
-      messages: [{ role: "user", content: prompt }],
-    });
-
-    const textBlock = message.content.find((b) => b.type === "text");
-    return textBlock?.text || getFallbackHint(hintLevel);
+    const text = await chat({ system: SYSTEM_PROMPTS[ageBand], user: prompt, maxTokens: 600 });
+    return text || getFallbackHint(hintLevel);
   } catch {
     return getFallbackHint(hintLevel);
   }
@@ -138,16 +221,9 @@ Generate growth mindset feedback with exactly 3 parts:
 Format as JSON: {"main": "...", "explanation": "...", "nextSteps": "..."}`;
 
   try {
-    const message = await client.messages.create({
-      model: "claude-sonnet-4-20250514",
-      max_tokens: 300,
-      system: SYSTEM_PROMPTS[ageBand],
-      messages: [{ role: "user", content: prompt }],
-    });
-
-    const textBlock = message.content.find((b) => b.type === "text");
-    if (textBlock?.text) {
-      const parsed = JSON.parse(textBlock.text);
+    const text = await chat({ system: SYSTEM_PROMPTS[ageBand], user: prompt, maxTokens: 800, json: true });
+    if (text) {
+      const parsed = parseModelJson(text);
       return {
         main: parsed.main || "Good effort!",
         explanation: parsed.explanation || "Keep thinking about this.",
@@ -201,32 +277,13 @@ Keep it to 2-3 sentences. Make it engaging and informative.`,
   };
 
   try {
-    const message = await client.messages.create({
-      model: "claude-sonnet-4-20250514",
-      max_tokens: 400,
-      system: SYSTEM_PROMPTS[ageBand],
-      messages: [{ role: "user", content: prompts[contentType] }],
-    });
-
-    const textBlock = message.content.find((b) => b.type === "text");
-    return textBlock?.text || "";
+    return await chat({ system: SYSTEM_PROMPTS[ageBand], user: prompts[contentType], maxTokens: 800 });
   } catch {
     return "";
   }
 }
 
-// ── AI Orchestration (GPT-4o-mini for cost efficiency) ─────────
-
-import OpenAI from "openai";
-import { sanitizeForPrompt } from "@/lib/utils/ai-validation";
-import { ApiError } from "@/lib/utils/api-auth";
-import { describePlayers, gradeBandFor } from "@/lib/utils/grade-bands";
-
-let _openai: OpenAI | null = null;
-function getOpenAI(): OpenAI {
-  if (!_openai) _openai = new OpenAI();
-  return _openai;
-}
+// ── Creator-facing generators ─────────────────────────────────
 
 /**
  * Error for creator-facing generators when the model can't produce real output.
@@ -235,12 +292,12 @@ function getOpenAI(): OpenAI {
  * reaches the creator as a plain message through the routes' errorResponse().
  */
 function aiUnavailable(what: string): ApiError {
-  const configured = !!process.env.OPENAI_API_KEY;
+  const configured = !!process.env.OPENROUTER_API_KEY;
   // The cause is for whoever runs the server; a teacher only needs to know
   // that nothing was generated and that they can carry on without it.
   logger.warn("findbot.ai_unavailable", {
     task: what,
-    reason: configured ? "AI request failed or returned unusable output" : "OPENAI_API_KEY is not configured",
+    reason: configured ? "AI request failed or returned unusable output" : "OPENROUTER_API_KEY is not configured",
   });
   return new ApiError(
     503,
@@ -264,29 +321,41 @@ export async function generateReadingCheck(params: {
 }): Promise<{ question: string; options: string[]; correct_answer: string }[]> {
   const { primerContent, numQuestions = 3, gradeRange } = params;
 
-  const prompt = `Generate ${numQuestions} multiple-choice comprehension questions to check if a player understood this educational primer content. Each question should have 4 options with exactly 1 correct answer.
+  const prompt = `Generate ${numQuestions} multiple-choice comprehension questions to check if a player understood this educational primer content. Each question has exactly 4 options and exactly 1 correct answer. "correct_answer" must repeat the full text of the correct option exactly as it appears in "options", not a letter.
 
 Primer content: ${JSON.stringify(primerContent).slice(0, 1500)}
 Players: ${describePlayers(gradeRange, "students in grades 3-8")}
 
-Format as JSON array:
-[{"question": "...", "options": ["A", "B", "C", "D"], "correct_answer": "A"}]`;
+Return a JSON object in this shape:
+{"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "correct_answer": "..."}]}`;
 
   try {
-    const response = await getOpenAI().chat.completions.create({
-      model: "gpt-4o-mini",
-      max_tokens: 800,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "You create reading comprehension questions for educational content. Output valid JSON only." },
-        { role: "user", content: prompt },
-      ],
+    const text = await chat({
+      system: "You create reading comprehension questions for educational content. Output valid JSON only.",
+      user: prompt,
+      maxTokens: 1500,
+      json: true,
     });
-
-    const text = response.choices[0]?.message?.content;
     if (text) {
-      const parsed = JSON.parse(text);
-      return Array.isArray(parsed) ? parsed : parsed.questions || [];
+      const parsed = parseModelJson(text);
+      const raw: unknown[] = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.questions) ? parsed.questions : [];
+      // Keep only well-formed questions whose answer is one of the options.
+      // A question with a wrong key is worse than no question, so drop it.
+      return raw
+        .filter((q): q is { question: string; options: string[]; correct_answer: string } => {
+          if (!q || typeof q !== "object") return false;
+          const item = q as Record<string, unknown>;
+          return (
+            typeof item.question === "string" &&
+            item.question.trim().length > 0 &&
+            Array.isArray(item.options) &&
+            item.options.length >= 2 &&
+            item.options.every((o) => typeof o === "string" && o.trim().length > 0) &&
+            typeof item.correct_answer === "string" &&
+            (item.options as string[]).includes(item.correct_answer)
+          );
+        })
+        .slice(0, numQuestions);
     }
   } catch {
     // Fall through
@@ -333,19 +402,14 @@ Generate:
 Format as JSON: {"clue_text": "...", "clue_hints": ["hint1", "hint2", "hint3"]}`;
 
   try {
-    const response = await getOpenAI().chat.completions.create({
-      model: "gpt-4o-mini",
-      max_tokens: 400,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "You create engaging clues for educational GPS scavenger hunts, written in a voice that fits the players described. Output valid JSON only." },
-        { role: "user", content: prompt },
-      ],
+    const text = await chat({
+      system: "You create engaging clues for educational GPS scavenger hunts, written in a voice that fits the players described. Output valid JSON only.",
+      user: prompt,
+      maxTokens: 1000,
+      json: true,
     });
-
-    const text = response.choices[0]?.message?.content;
     if (text) {
-      const parsed = JSON.parse(text);
+      const parsed = parseModelJson(text);
       const clueText = nonEmptyString(parsed.clue_text);
       if (clueText) {
         return {
@@ -390,19 +454,14 @@ Match primers to tasks where:
 Format as JSON: {"pairings": [{"task_id": "...", "primer_id": "...", "reasoning": "..."}]}`;
 
   try {
-    const response = await getOpenAI().chat.completions.create({
-      model: "gpt-4o-mini",
-      max_tokens: 800,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "You are an educational content curator. Output valid JSON only." },
-        { role: "user", content: prompt },
-      ],
+    const text = await chat({
+      system: "You are an educational content curator. Output valid JSON only.",
+      user: prompt,
+      maxTokens: 1500,
+      json: true,
     });
-
-    const text = response.choices[0]?.message?.content;
     if (text) {
-      return JSON.parse(text);
+      return parseModelJson(text);
     }
   } catch {
     // Fall through
@@ -471,19 +530,14 @@ Format as JSON:
 }`;
 
   try {
-    const response = await getOpenAI().chat.completions.create({
-      model: "gpt-4o-mini",
-      max_tokens: 1200,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "You are an expert educational content designer for outdoor learning experiences. Create engaging content pitched at the players described — for adults, write like a sharp peer, not a teacher talking to kids. Output valid JSON only." },
-        { role: "user", content: prompt },
-      ],
+    const text = await chat({
+      system: "You are an expert educational content designer for outdoor learning experiences. Create engaging content pitched at the players described — for adults, write like a sharp peer, not a teacher talking to kids. Output valid JSON only.",
+      user: prompt,
+      maxTokens: 2500,
+      json: true,
     });
-
-    const text = response.choices[0]?.message?.content;
     if (text) {
-      const parsed = JSON.parse(text);
+      const parsed = parseModelJson(text);
       // Only hand back a module the model actually wrote: a titled primer and a
       // task with a real question.
       if (
@@ -567,19 +621,14 @@ Format as JSON:
 }`;
 
   try {
-    const response = await getOpenAI().chat.completions.create({
-      model: "gpt-4o-mini",
-      max_tokens: 2000,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "You are an expert educational experience designer. Create engaging, well-sequenced GPS scavenger hunts. Output valid JSON only." },
-        { role: "user", content: prompt },
-      ],
+    const text = await chat({
+      system: "You are an expert educational experience designer. Create engaging, well-sequenced GPS scavenger hunts. Output valid JSON only.",
+      user: prompt,
+      maxTokens: 4000,
+      json: true,
     });
-
-    const text = response.choices[0]?.message?.content;
     if (text) {
-      const parsed = JSON.parse(text);
+      const parsed = parseModelJson(text);
       const stops = validRecommendedStops(parsed?.stops, availableTasks, availablePrimers);
       const title = nonEmptyString(parsed?.title);
       if (title && stops.length > 0) {

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { getAuthUser, errorResponse, ApiError, blockChildren } from "@/lib/utils/api-auth";
 import { socialLimiter } from "@/lib/utils/rate-limit";
 import { filterProfileForViewer } from "@/lib/utils/privacy";
 import { isActiveMember } from "../../team-rules";
@@ -34,6 +34,8 @@ export async function GET(
     const { id } = await params;
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    // Team chat is a messaging feature, which is off for child accounts (COPPA).
+    blockChildren(user, "team chat");
 
     const supabase = await createSupabaseServiceClient();
 
@@ -92,6 +94,8 @@ export async function POST(
     const { id } = await params;
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    // Team chat is a messaging feature, which is off for child accounts (COPPA).
+    blockChildren(user, "team chat");
     await socialLimiter.check(request, user.id);
 
     const body = await request.json().catch(() => null);

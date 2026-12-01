@@ -37,9 +37,9 @@ function RegisterForm() {
   // Deep link to return to after confirming; the server validates it.
   const next = searchParams.get("next") || "";
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
-  // Self-registered players confirm their age range: teens 13+, adults 18+.
-  // No date of birth is asked for (App Store guideline 5.1.1(v)).
-  const needsAgeConfirm = role === "teen" || role === "adult";
+  // Everyone who signs up confirms their age range: teens 13+, everyone else
+  // (adults, parents, teachers) 18+. No date of birth is asked for (App Store
+  // guideline 5.1.1(v)).
   // Full name is asked of adult roles only; teens are never asked for one.
   const needsFullName = asksFullName(role);
 
@@ -58,7 +58,7 @@ function RegisterForm() {
         display_name: displayName,
         full_name: needsFullName ? fullName : undefined,
         role,
-        age_confirmed: needsAgeConfirm ? ageConfirmed : undefined,
+        age_confirmed: ageConfirmed,
         referral_code: referralCode || undefined,
         next: next || undefined,
       },
@@ -274,21 +274,19 @@ function RegisterForm() {
           </div>
         </div>
 
-        {needsAgeConfirm && (
-          <label htmlFor="ageConfirm" className="flex items-start gap-2.5 text-sm text-gray-700">
-            <input
-              id="ageConfirm"
-              type="checkbox"
-              required
-              checked={ageConfirmed}
-              onChange={(e) => setAgeConfirmed(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand focus:ring-brand/30"
-            />
-            <span>
-              {role === "adult" ? "I confirm I am 18 or older." : "I confirm I am 13 or older."}
-            </span>
-          </label>
-        )}
+        <label htmlFor="ageConfirm" className="flex items-start gap-2.5 text-sm text-gray-700">
+          <input
+            id="ageConfirm"
+            type="checkbox"
+            required
+            checked={ageConfirmed}
+            onChange={(e) => setAgeConfirmed(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand focus:ring-brand/30"
+          />
+          <span>
+            {role === "teen" ? "I confirm I am 13 or older." : "I confirm I am 18 or older."}
+          </span>
+        </label>
 
         {role === "teen" && (
           <div className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-xs text-amber-800">
@@ -297,7 +295,7 @@ function RegisterForm() {
           </div>
         )}
 
-        <Button type="submit" block disabled={loading || (needsAgeConfirm && !ageConfirmed)}>
+        <Button type="submit" block disabled={loading || !ageConfirmed}>
           {loading ? "Creating account..." : "Start exploring"}
         </Button>
 

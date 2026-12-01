@@ -312,7 +312,13 @@ describe("GET /api/v1/consent/coppa/verify", () => {
   });
 
   it("still activates the child for a valid link", async () => {
-    h.consentRecord = { id: "consent-1", user_id: "parent-1", granted: false, verified_at: null };
+    h.consentRecord = {
+      id: "consent-1",
+      user_id: "parent-1",
+      granted: false,
+      verified_at: null,
+      created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    };
 
     const res = await verifyConsent(consentRequest({ token: "good", child_id: "c1" }));
 
@@ -323,6 +329,21 @@ describe("GET /api/v1/consent/coppa/verify", () => {
       "parent_child_links",
       "users",
     ]);
+  });
+
+  it("refuses a link older than 7 days and changes nothing", async () => {
+    h.consentRecord = {
+      id: "consent-1",
+      user_id: "parent-1",
+      granted: false,
+      verified_at: null,
+      created_at: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+
+    const res = await verifyConsent(consentRequest({ token: "good", child_id: "c1" }));
+
+    expect(locationOf(res).searchParams.get("error")).toBe("expired");
+    expect(h.from.mock.calls.map((call) => call[0])).toEqual(["consent_records"]);
   });
 
   it("reports an already-verified link as such", async () => {

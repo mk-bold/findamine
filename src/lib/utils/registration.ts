@@ -31,6 +31,9 @@ export interface AgeEvidence {
   dateOfBirth?: string | null;
 }
 
+/** Shown when a date of birth is under 13. Deliberately neutral (COPPA age screen). */
+export const UNDER_13_REFUSAL = "Sorry, we can't create an account for you right now.";
+
 export function resolveSelfRegisterRole(
   requested: unknown,
   evidence: AgeEvidence,
@@ -40,7 +43,10 @@ export function resolveSelfRegisterRole(
     ? (requested as SelfRegisterRole)
     : "parent";
 
-  if (role !== "teen" && role !== "adult") return { ok: true, role };
+  // Every self-registered role needs an age confirmation or a date of birth.
+  // Teens must be 13 or older. Adults, parents, teachers and hunt creators must
+  // be 18 or older.
+  const adultOnly = role !== "teen";
 
   const { dateOfBirth } = evidence;
   if (!dateOfBirth) {
@@ -49,25 +55,24 @@ export function resolveSelfRegisterRole(
       : {
           ok: false,
           status: 400,
-          message:
-            role === "adult"
-              ? "Please confirm you are 18 or older"
-              : "Please confirm you are 13 or older",
+          message: adultOnly ? "Please confirm you are 18 or older" : "Please confirm you are 13 or older",
         };
   }
   const age = ageInYears(dateOfBirth, now);
 
-  if (role === "adult") {
-    return age >= 18
-      ? { ok: true, role }
-      : { ok: false, status: 403, message: "Adult accounts are for players 18 or older. Choose Teen instead." };
-  }
-  if (age < 13) {
+  // Under 13: a neutral refusal that does not hint at which age would pass.
+  // The route refuses before any write, so this date of birth is never stored.
+  if (age < 13) return { ok: false, status: 403, message: UNDER_13_REFUSAL };
+
+  if (adultOnly) {
+    if (age >= 18) return { ok: true, role };
     return {
       ok: false,
       status: 403,
       message:
-        "You must be 13 or older to create your own account. Please ask a parent or teacher for help.",
+        role === "adult"
+          ? "Adult accounts are for players 18 or older. Choose Teen instead."
+          : "This account type is for people 18 or older.",
     };
   }
   return { ok: true, role: age >= 18 ? "adult" : "teen" };

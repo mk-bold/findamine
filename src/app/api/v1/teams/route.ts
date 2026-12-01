@@ -13,6 +13,7 @@ import {
   DEFAULT_TEAM_SIZE,
   activeTeamIdsInHunt,
   addMember,
+  assertChildInHuntClass,
   canManageHunt,
   liveTeams,
   loadAccessibleHunt,
@@ -227,6 +228,7 @@ export async function POST(request: NextRequest) {
     if (selfSelect && !PLAYABLE_HUNT_STATUSES.includes(hunt.status)) {
       throw new ApiError(409, "This hunt isn't open for teams right now.");
     }
+    if (selfSelect) await assertChildInHuntClass(supabase, user, hunt);
 
     const existing = await liveTeams(supabase, huntId);
     if (existing.some((t) => t.name.trim().toLowerCase() === name.toLowerCase())) {

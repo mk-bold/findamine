@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, ApiError } from "@/lib/utils/api-auth";
 import { aiLimiter } from "@/lib/utils/rate-limit";
-import { generateHint } from "@/lib/services/findbot";
+import { generateHint, findbotModel } from "@/lib/services/findbot";
 import { withLogging } from "@/lib/utils/with-logging";
 import type { AgeBand } from "@/lib/themes/tokens";
 import { bandForUser } from "@/lib/utils/age-band";
@@ -82,7 +82,7 @@ export const POST = withLogging("POST /api/v1/ai/hints", async (request: NextReq
       hint_level: hintLevel,
       age_band: ageBand,
       hint_text: hint,
-      ai_model: "claude-sonnet-4-20250514",
+      ai_model: findbotModel(),
     });
   }
 

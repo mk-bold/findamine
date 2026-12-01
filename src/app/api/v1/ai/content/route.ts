@@ -3,7 +3,7 @@ import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/a
 import { aiLimiter } from "@/lib/utils/rate-limit";
 import { COLLEGE_MIN_GRADE } from "@/lib/utils/grade-bands";
 import { clampInt } from "@/lib/utils/ai-validation";
-import { generateContent } from "@/lib/services/findbot";
+import { generateContent, findbotModel } from "@/lib/services/findbot";
 import type { AgeBand } from "@/lib/themes/tokens";
 
 export async function POST(request: NextRequest) {
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
       content,
       content_type,
       generated_by: "findbot",
-      model: "claude-sonnet-4-20250514",
+      model: findbotModel(),
     });
   } catch (error) {
     return errorResponse(error);

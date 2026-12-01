@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import sharp from "sharp";
 import { NextRequest } from "next/server";
 import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/support/supabase-double";
 
@@ -348,10 +349,16 @@ describe("POST /play/[huntId]/arrive hot/cold scale", () => {
   });
 });
 
+// A real, decodable 4x4 JPEG: find photos are re-encoded to strip EXIF/GPS,
+// so placeholder bytes would be refused.
+const JPEG_BYTES = await sharp({ create: { width: 4, height: 4, channels: 3, background: { r: 60, g: 160, b: 90 } } })
+  .jpeg()
+  .toBuffer();
+
 function photoForm(fields: Record<string, string>, withFile = true): NextRequest {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
-  if (withFile) form.append("file", new File([new Uint8Array([1, 2, 3])], "photo.jpg", { type: "image/jpeg" }));
+  if (withFile) form.append("file", new File([new Uint8Array(JPEG_BYTES)], "photo.jpg", { type: "image/jpeg" }));
   return new NextRequest("http://localhost:3000/x", { method: "POST", body: form });
 }
 

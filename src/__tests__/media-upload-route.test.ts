@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import sharp from "sharp";
 import { NextRequest } from "next/server";
 import {
   UPLOAD_POLICIES,
@@ -83,8 +84,14 @@ vi.mock("@/lib/utils/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), e
 
 import { POST } from "@/app/api/v1/media/upload/route";
 
-function png(name = "pic.png", size = 16): File {
-  return new File([new Uint8Array(size)], name, { type: "image/png" });
+// A real, decodable 4x4 PNG: image uploads are re-encoded to strip EXIF/GPS,
+// so placeholder bytes would be refused.
+const PNG_BYTES = await sharp({ create: { width: 4, height: 4, channels: 3, background: { r: 10, g: 120, b: 200 } } })
+  .png()
+  .toBuffer();
+
+function png(name = "pic.png"): File {
+  return new File([new Uint8Array(PNG_BYTES)], name, { type: "image/png" });
 }
 
 function request(fields: Record<string, string | File>): NextRequest {

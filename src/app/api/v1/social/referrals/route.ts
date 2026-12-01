@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { getAuthUser, errorResponse, ApiError, blockChildren } from "@/lib/utils/api-auth";
 import { socialLimiter } from "@/lib/utils/rate-limit";
 import {
   getOrCreateReferralCode,
@@ -42,6 +42,19 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    // Recruiting links people who may be strangers, so it is off for child
+    // accounts (COPPA): no code is issued and no crew is shown.
+    if (user.role === "child") {
+      return Response.json({
+        code: null,
+        minions: [],
+        minion_count: 0,
+        recruiter: null,
+        referral_points: 0,
+        recent_earnings: [],
+        forfeit_notice: "silent",
+      });
+    }
 
     const supabase = await createSupabaseServiceClient();
     const code = await getOrCreateReferralCode(user.id);
@@ -170,6 +183,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    blockChildren(user, "referrals");
     await socialLimiter.check(request, user.id);
 
     const body = await request.json();

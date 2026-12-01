@@ -5,6 +5,7 @@ import { getAuthUser, errorResponse, ApiError, requireRole } from "@/lib/utils/a
 import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { uploadLimiter } from "@/lib/utils/rate-limit";
 import { logger } from "@/lib/utils/logger";
+import { stripImageMetadata } from "@/lib/media/strip-image-metadata";
 import { requeuedMessage, settleRequeue } from "@/lib/hunts/review";
 import {
   COVER_BUCKET,
@@ -122,10 +123,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const check = checkCoverFile(bytes.byteLength, bytes.subarray(0, SNIFF_BYTES));
     if (!check.ok) throw new ApiError(check.status, check.message);
 
-    const path = buildCoverPath(hunt.id, randomUUID(), check.ext);
+    // Re-encode without EXIF/GPS: covers sit in a public bucket.
+    const clean = await stripImageMetadata(bytes, { mime: check.mime });
+    if (clean.buffer.byteLength > COVER_MAX_BYTES) {
+      throw new ApiError(413, "That photo is too large. The limit is 4 MB.");
+    }
+
+    const path = buildCoverPath(hunt.id, randomUUID(), clean.ext);
     const { data: uploaded, error: uploadError } = await supabase.storage
       .from(COVER_BUCKET)
-      .upload(path, bytes, { contentType: check.mime, upsert: false, cacheControl: "31536000" });
+      .upload(path, clean.buffer, { contentType: clean.mime, upsert: false, cacheControl: "31536000" });
     if (uploadError || !uploaded) {
       logger.error("hunt.cover.upload_failed", { huntId: hunt.id, userId: user.id, error: uploadError?.message });
       throw new ApiError(500, "Upload failed. Please try again.");

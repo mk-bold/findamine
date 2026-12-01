@@ -157,3 +157,25 @@ describe("GET /api/v1/assessments", () => {
     });
   });
 });
+
+describe("child accounts", () => {
+  beforeEach(() => {
+    h.user = { id: "kid", role: "child" };
+  });
+
+  it("refuses to save a child's answers and stores nothing", async () => {
+    const res = await POST(req("POST", { responses: ANSWERS }));
+    expect(res.status).toBe(403);
+    expect(db.table("player_assessments")).toHaveLength(0);
+  });
+
+  it("refuses to read results for a child", async () => {
+    expect((await GET(req("GET"))).status).toBe(403);
+  });
+
+  it("still saves for a teen", async () => {
+    h.user = { id: "teen-1", role: "teen" };
+    expect((await POST(req("POST", { responses: ANSWERS }))).status).toBe(201);
+    expect(db.table("player_assessments")).toHaveLength(2);
+  });
+});

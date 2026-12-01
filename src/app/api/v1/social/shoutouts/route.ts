@@ -6,6 +6,7 @@ import { getViewerRelationships } from "@/lib/utils/viewer";
 import { assertCleanText } from "@/lib/moderation/guard";
 import { assertNotBlocked, getBlockSets, hiddenUserIds, withoutAuthors } from "@/lib/moderation/blocks";
 import { areConnected } from "@/lib/social/connections";
+import { assertRecipientNotChild } from "@/lib/social/child-guard";
 import { socialLimiter } from "@/lib/utils/rate-limit";
 import { logger } from "@/lib/utils/logger";
 
@@ -22,6 +23,8 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    // Social features are off for child accounts (COPPA).
+    if (user.role === "child") return Response.json({ shoutouts: [] });
 
     const supabase = await createSupabaseServiceClient();
 
@@ -84,6 +87,7 @@ export async function POST(request: NextRequest) {
     const supabase = await createSupabaseServiceClient();
     // Like kudos: only to people you're connected with, never across a block.
     await assertNotBlocked(supabase, user.id, body.receiver_id, "You can't send a shoutout to this player.");
+    await assertRecipientNotChild(supabase, body.receiver_id, "Shoutouts aren't available for this account.");
     if (!(await areConnected(supabase, user.id, body.receiver_id))) {
       throw new ApiError(403, "You can send shoutouts to friends, crew, teammates and classmates.");
     }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 /**
  * The creator-facing generators must never hand back canned filler as if the
@@ -23,7 +23,16 @@ vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServiceClient: async () => ({}),
 }));
 
-import { generateClueWithHints, generateModule, recommendHunt } from "@/lib/services/findbot";
+import {
+  generateClueWithHints,
+  generateHint,
+  generateModule,
+  generateReadingCheck,
+  recommendHunt,
+  parseModelJson,
+  DEFAULT_FINDBOT_MODEL,
+  DEFAULT_FINDBOT_FALLBACK_MODEL,
+} from "@/lib/services/findbot";
 
 const reply = (json: unknown) => ({ choices: [{ message: { content: JSON.stringify(json) } }] });
 
@@ -41,6 +50,13 @@ const primer = (id: string) => ({
 
 beforeEach(() => {
   h.create.mockReset();
+  vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+  vi.stubEnv("FINDBOT_MODEL", "");
+  vi.stubEnv("FINDBOT_FALLBACK_MODEL", "");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("when the AI call fails", () => {
@@ -109,5 +125,50 @@ describe("when the AI answers", () => {
     await expect(
       generateClueWithHints({ primerContent: {}, taskContent: { question: "Q" }, difficultyTier: "easy" })
     ).rejects.toMatchObject({ statusCode: 503 });
+  });
+});
+
+describe("OpenRouter routing", () => {
+  it("asks only for zero-retention, no-training providers and names a fallback model", async () => {
+    h.create.mockResolvedValue({ choices: [{ message: { content: "Look near the fountain." } }] });
+    await generateHint({ taskTitle: "T", taskContent: { question: "C" }, clueText: null, locationName: null, hintLevel: 1, ageBand: "adult" });
+    const body = h.create.mock.calls[0][0];
+    expect(body.provider).toEqual({ data_collection: "deny", zdr: true });
+    expect(body.model).toBe(DEFAULT_FINDBOT_MODEL);
+    expect(body.models).toEqual([DEFAULT_FINDBOT_MODEL, DEFAULT_FINDBOT_FALLBACK_MODEL]);
+  });
+
+  it("FINDBOT_MODEL overrides the model and FINDBOT_FALLBACK_MODEL=none drops the fallback", async () => {
+    vi.stubEnv("FINDBOT_MODEL", "some/other-model");
+    vi.stubEnv("FINDBOT_FALLBACK_MODEL", "none");
+    h.create.mockResolvedValue({ choices: [{ message: { content: "Hint" } }] });
+    await generateHint({ taskTitle: "T", taskContent: { question: "C" }, clueText: null, locationName: null, hintLevel: 1, ageBand: "adult" });
+    const body = h.create.mock.calls[0][0];
+    expect(body.model).toBe("some/other-model");
+    expect(body.models).toEqual(["some/other-model"]);
+  });
+
+  it("makes no call and reports AI unavailable when the key is missing", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    await expect(
+      generateClueWithHints({ primerContent: {}, taskContent: { question: "Q" }, difficultyTier: "easy" })
+    ).rejects.toMatchObject({ statusCode: 503 });
+    expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it("reading check drops questions whose answer key is not one of the options", async () => {
+    h.create.mockResolvedValue(reply({ questions: [
+      { question: "Good?", options: ["Yes", "No", "Maybe", "Later"], correct_answer: "Yes" },
+      { question: "Letter key?", options: ["Red", "Blue", "Green", "Gold"], correct_answer: "A" },
+      { question: "", options: ["a", "b"], correct_answer: "a" },
+    ] }));
+    const qs = await generateReadingCheck({ primerContent: { text: "x" }, numQuestions: 3 });
+    expect(qs).toEqual([{ question: "Good?", options: ["Yes", "No", "Maybe", "Later"], correct_answer: "Yes" }]);
+  });
+
+  it("parseModelJson reads fenced or wrapped JSON", () => {
+    expect(parseModelJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(parseModelJson('Here you go: {"a":2} Enjoy!')).toEqual({ a: 2 });
+    expect(() => parseModelJson("no json here")).toThrow();
   });
 });

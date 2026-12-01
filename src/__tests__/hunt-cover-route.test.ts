@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import sharp from "sharp";
 import { NextRequest } from "next/server";
 import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/support/supabase-double";
 import {
@@ -87,6 +88,19 @@ function bytes(head: number[], size = 64): Uint8Array {
 
 function file(head: number[], type = "image/jpeg", size = 64): File {
   return new File([bytes(head, size) as BlobPart], "cover.jpg", { type });
+}
+
+// Real, decodable images: the route re-encodes covers to strip EXIF/GPS, so
+// header-only bytes are refused. These are synthetic 4x4 squares.
+const tiny = () => sharp({ create: { width: 4, height: 4, channels: 3, background: { r: 200, g: 100, b: 50 } } });
+const REAL = {
+  jpeg: await tiny().jpeg().toBuffer(),
+  png: await tiny().png().toBuffer(),
+  webp: await tiny().webp().toBuffer(),
+};
+
+function photo(kind: keyof typeof REAL, type = `image/${kind}`): File {
+  return new File([new Uint8Array(REAL[kind]) as BlobPart], "cover.jpg", { type });
 }
 
 function post(f: File | null, headers: Record<string, string> = {}): NextRequest {
@@ -236,7 +250,7 @@ describe("POST /api/v1/hunts/[id]/cover", () => {
   it("stores the image under the hunt's folder with the sniffed type and saves the URL", async () => {
     const db = seed();
     // Declared as PNG but really a JPEG: the bytes win.
-    const res = await POST(post(file(JPEG, "image/png")), params());
+    const res = await POST(post(photo("jpeg", "image/png")), params());
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(h.storage.uploads).toHaveLength(1);
@@ -252,25 +266,25 @@ describe("POST /api/v1/hunts/[id]/cover", () => {
   it("lets an admin set the cover of someone else's hunt", async () => {
     h.user = { id: "staff", role: "admin" };
     seed();
-    expect((await POST(post(file(PNG, "image/png")), params())).status).toBe(201);
+    expect((await POST(post(photo("png")), params())).status).toBe(201);
   });
 
   it("removes the replaced cover object", async () => {
     seed({ cover_image_url: OLD_COVER });
-    expect((await POST(post(file(WEBP, "image/webp")), params())).status).toBe(201);
+    expect((await POST(post(photo("webp")), params())).status).toBe(201);
     expect(h.storage.removed).toEqual([{ bucket: "hunt-covers", paths: [`${HUNT}/0ld-c0ver.jpg`] }]);
   });
 
   it("500s when storage fails, leaving the hunt unchanged", async () => {
     h.storage.uploadError = { message: "boom" };
     const db = seed({ cover_image_url: OLD_COVER });
-    expect((await POST(post(file(JPEG)), params())).status).toBe(500);
+    expect((await POST(post(photo("jpeg")), params())).status).toBe(500);
     expect(huntRow(db).cover_image_url).toBe(OLD_COVER);
   });
 
   it("sends a listed hunt back to review and says so", async () => {
     const db = seed({ status: "published", review_status: "approved", is_public: true });
-    const res = await POST(post(file(JPEG)), params());
+    const res = await POST(post(photo("jpeg")), params());
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.data).toMatchObject({ review_status: "pending", message: REQUEUED_MESSAGE });
@@ -279,7 +293,7 @@ describe("POST /api/v1/hunts/[id]/cover", () => {
 
   it("leaves a draft's review state alone", async () => {
     const db = seed();
-    await POST(post(file(JPEG)), params());
+    await POST(post(photo("jpeg")), params());
     expect(huntRow(db).review_status).toBe("not_submitted");
   });
 });

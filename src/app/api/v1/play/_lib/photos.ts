@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { coordinatesForStorage } from "@/lib/utils/location-storage";
+import { stripImageMetadata } from "@/lib/media/strip-image-metadata";
 
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
@@ -23,11 +24,16 @@ export async function uploadFindPhoto(
   route: string
 ): Promise<string | null> {
   if (input.role === "child" || !input.file) return null;
-  const ext = input.file.name.split(".").pop() || "jpg";
-  const path = `${input.userId}/${input.findId}_${Date.now()}.${ext}`;
+  // Re-encode as JPEG without EXIF/GPS, so the stored photo carries no
+  // location or camera metadata.
+  const clean = await stripImageMetadata(await input.file.arrayBuffer(), {
+    mime: input.file.type || "image/jpeg",
+    toJpeg: true,
+  });
+  const path = `${input.userId}/${input.findId}_${Date.now()}.${clean.ext}`;
   const { data, error } = await supabase.storage
     .from("geo-selfies")
-    .upload(path, input.file, { contentType: input.file.type });
+    .upload(path, clean.buffer, { contentType: clean.mime });
   if (error) throw internalError(route, error);
   return data.path;
 }

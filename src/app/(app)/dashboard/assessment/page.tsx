@@ -39,7 +39,7 @@ interface SavedAssessment {
   assessed_at: string | null;
 }
 
-type View = "loading" | "form" | "results";
+type View = "loading" | "form" | "results" | "unavailable";
 
 const EMPTY_RESPONSES: (number | null)[] = new Array(ALL_ITEMS.length).fill(null);
 
@@ -59,6 +59,11 @@ export default function AssessmentPage() {
   const loadSaved = useCallback(async () => {
     try {
       const res = await fetch("/api/v1/assessments");
+      // 403: the account type can't take it (child accounts).
+      if (res.status === 403) {
+        setView("unavailable");
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as { assessment: SavedAssessment | null };
       setSaved(data.assessment);
@@ -114,6 +119,19 @@ export default function AssessmentPage() {
           <div className="h-6 w-1/2 rounded bg-themed-border" />
           {[...Array(4)].map((_, i) => <div key={i} className="h-16 rounded-lg bg-themed-border" />)}
         </div>
+      </main>
+    );
+  }
+
+  if (view === "unavailable") {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-4">
+        <h1 className="mb-1 font-[family-name:var(--font-display)] text-xl font-bold text-themed-text">
+          Personality Assessment
+        </h1>
+        <p role="status" className="text-sm text-themed-muted">
+          The personality assessment isn&apos;t available for this account.
+        </p>
       </main>
     );
   }

@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    // Social features are off for child accounts (COPPA).
+    if (user.role === "child") return Response.json({ friends: [] });
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "accepted";

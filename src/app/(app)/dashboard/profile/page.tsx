@@ -195,7 +195,10 @@ export default function ProfilePage() {
           <YouLink href={`/profile/${profile.id}`} icon={CircleUserRound} title="Your player page" description="What other players see, limited by your privacy settings" first />
           <YouLink href="/dashboard/badges" icon={Award} title="Badges" description="Everything you've earned and what's next" />
           <YouLink href="/leaderboard" icon={Trophy} title="Leaderboard" description="Ranked by hunt score from finished hunts" />
-          <YouLink href="/dashboard/assessment" icon={Brain} title="Personality assessment" description="Big 5 + Growth Mindset" />
+          {/* Personality scales are not offered to child accounts. */}
+          {profile.role !== "child" && (
+            <YouLink href="/dashboard/assessment" icon={Brain} title="Personality assessment" description="Big 5 + Growth Mindset" />
+          )}
         </ul>
       </nav>
 

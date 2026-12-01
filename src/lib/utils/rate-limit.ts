@@ -34,7 +34,19 @@ function fingerprint(value: string): string {
  * sending a made-up one cannot mint a fresh bucket.
  */
 function ipKey(request: NextRequest): string {
-  return `ip:${getClientIp(request)}`;
+  return `ip:${hashIp(getClientIp(request))}`;
+}
+
+/**
+ * A salted SHA-256 of an IP address, so a raw address is never written to
+ * Redis or logs. The salt is a server secret (IP_HASH_SALT, else the Supabase
+ * service key, which every deploy already has), so the stored hashes cannot be
+ * reversed by hashing all IPv4 addresses. Same IP and salt always give the
+ * same hash, which is all a rate limit bucket needs.
+ */
+export function hashIp(ip: string): string {
+  const salt = process.env.IP_HASH_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || "findamine-local-dev";
+  return createHash("sha256").update(`${salt}:${ip}`).digest("hex").slice(0, 32);
 }
 
 /** Ids are UUIDs; anything odd is hashed so a key can never grow unbounded. */

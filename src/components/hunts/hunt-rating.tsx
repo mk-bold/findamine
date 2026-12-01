@@ -5,9 +5,11 @@ import { Star } from "lucide-react";
 
 interface HuntRatingProps {
   huntId: string;
+  /** False for child accounts: they rate with stars only (the server drops their text too). */
+  allowReviewText?: boolean;
 }
 
-export default function HuntRating({ huntId }: HuntRatingProps) {
+export default function HuntRating({ huntId, allowReviewText = true }: HuntRatingProps) {
   const [avgRating, setAvgRating] = useState<number | null>(null);
   const [totalRatings, setTotalRatings] = useState(0);
   const [userRating, setUserRating] = useState(0);
@@ -35,7 +37,7 @@ export default function HuntRating({ huntId }: HuntRatingProps) {
       const saveRes = await fetch(`/api/v1/hunts/${huntId}/rate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rating: userRating, review_text: reviewText || null }),
+        body: JSON.stringify({ rating: userRating, review_text: allowReviewText ? reviewText || null : null }),
       });
       if (!saveRes.ok) {
         const body = await saveRes.json().catch(() => null);
@@ -110,14 +112,14 @@ export default function HuntRating({ huntId }: HuntRatingProps) {
           </div>
           {userRating > 0 && (
             <>
-              <textarea
+              {allowReviewText && <textarea
                 value={reviewText}
                 onChange={(e) => setReviewText(e.target.value.slice(0, 500))}
                 placeholder="Write a short review (optional)..."
                 aria-label="Review (optional)"
                 rows={2}
                 className="mb-2 w-full rounded-lg border border-themed-border bg-surface px-3 py-2 text-base text-themed-text placeholder:text-themed-muted focus:outline-none focus:ring-2 focus:ring-secondary/30"
-              />
+              />}
               <button
                 type="button"
                 onClick={handleSubmit}

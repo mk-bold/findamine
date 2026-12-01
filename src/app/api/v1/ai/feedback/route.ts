@@ -2,9 +2,10 @@ import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { aiLimiter } from "@/lib/utils/rate-limit";
-import { generateFeedback } from "@/lib/services/findbot";
+import { generateFeedback, findbotModel } from "@/lib/services/findbot";
 import type { AgeBand } from "@/lib/themes/tokens";
 import { bandForUser } from "@/lib/utils/age-band";
+import { sendsLearnerTextToAi, templateFeedback } from "@/lib/ai/child-ai-policy";
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,6 +15,21 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const supabase = await createSupabaseServiceClient();
+
+    // A child's answer never goes to the AI model. They get fixed feedback.
+    if (!sendsLearnerTextToAi(user.role)) {
+      const feedback = templateFeedback(body.is_correct === true);
+      await supabase.from("feedback_log").insert({
+        user_id: user.id,
+        feedback_text: feedback.main,
+        trigger_type: "answer_submitted",
+        context_type: body.context_type || "find",
+        context_id: body.context_id || null,
+        generated_by: "template",
+        ai_model: null,
+      });
+      return Response.json({ feedback, source: "template" });
+    }
 
     const { data: profile } = await supabase
       .from("user_profiles")
@@ -42,7 +58,7 @@ export async function POST(request: NextRequest) {
       context_type: body.context_type || "find",
       context_id: body.context_id || null,
       generated_by: "ai",
-      ai_model: "claude-sonnet-4-20250514",
+      ai_model: findbotModel(),
     });
 
     return Response.json({ feedback, source: "ai" });

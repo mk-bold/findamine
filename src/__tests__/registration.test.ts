@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   resolveSelfRegisterRole,
+  UNDER_13_REFUSAL,
   ageInYears,
   normalizeEmail,
   isPlausibleEmail,
@@ -39,10 +40,37 @@ describe("resolveSelfRegisterRole", () => {
     expect(resolveSelfRegisterRole("teen", { dateOfBirth: "2000-01-01" }, NOW)).toEqual({ ok: true, role: "adult" });
   });
 
-  it("passes staff-style roles through without an age gate and falls back to parent", () => {
-    expect(resolveSelfRegisterRole("teacher", {}, NOW)).toEqual({ ok: true, role: "teacher" });
-    expect(resolveSelfRegisterRole("admin", {}, NOW)).toEqual({ ok: true, role: "parent" });
-    expect(resolveSelfRegisterRole(undefined, {}, NOW)).toEqual({ ok: true, role: "parent" });
+  it("requires 18 or older for parent, teacher and hunt creator", () => {
+    for (const role of ["parent", "teacher", "hunt_creator"]) {
+      expect(resolveSelfRegisterRole(role, {}, NOW)).toMatchObject({
+        ok: false,
+        status: 400,
+        message: "Please confirm you are 18 or older",
+      });
+      expect(resolveSelfRegisterRole(role, confirmed, NOW)).toEqual({ ok: true, role });
+      expect(resolveSelfRegisterRole(role, { dateOfBirth: "2000-01-01" }, NOW)).toEqual({ ok: true, role });
+      expect(resolveSelfRegisterRole(role, { dateOfBirth: "2010-01-01", ageConfirmed: true }, NOW)).toMatchObject({
+        ok: false,
+        status: 403,
+      });
+    }
+  });
+
+  it("refuses anyone under 13 with the same neutral message, whatever role they pick", () => {
+    for (const role of ["teen", "adult", "parent", "teacher", "hunt_creator"]) {
+      expect(resolveSelfRegisterRole(role, { dateOfBirth: "2016-01-01", ageConfirmed: true }, NOW)).toEqual({
+        ok: false,
+        status: 403,
+        message: UNDER_13_REFUSAL,
+      });
+    }
+    expect(UNDER_13_REFUSAL).not.toMatch(/13|age|older/i);
+  });
+
+  it("falls back to parent for unknown roles, which still needs the 18+ confirmation", () => {
+    expect(resolveSelfRegisterRole("admin", confirmed, NOW)).toEqual({ ok: true, role: "parent" });
+    expect(resolveSelfRegisterRole(undefined, confirmed, NOW)).toEqual({ ok: true, role: "parent" });
+    expect(resolveSelfRegisterRole("admin", {}, NOW)).toMatchObject({ ok: false, status: 400 });
   });
 });
 

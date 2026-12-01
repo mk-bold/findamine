@@ -2,7 +2,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/utils/api-auth";
 import { assertCleanText } from "@/lib/moderation/guard";
 import type { AuthUser } from "@/lib/types/database";
-import { canAccessHunt } from "@/lib/hunts/review";
+import { canAccessHunt, isRosterStudentOf } from "@/lib/hunts/review";
 
 /**
  * Shared rules for team membership.
@@ -78,6 +78,23 @@ export async function loadAccessibleHunt(
   if (!hunt) return null;
   const access = { created_by: hunt.created_by ?? "", status: hunt.status, review_status: hunt.review_status ?? null };
   return (await canAccessHunt(supabase, access, user)) ? hunt : null;
+}
+
+/**
+ * Child accounts may only team up inside their own class: the hunt must come
+ * from a teacher whose roster they are on. Teams have no class of their own,
+ * so the hunt creator's roster is the class. Other roles pass through.
+ */
+export async function assertChildInHuntClass(
+  supabase: ServiceClient,
+  user: { id: string; role: string },
+  hunt: { created_by: string | null }
+): Promise<void> {
+  if (user.role !== "child") return;
+  const inClass = !!hunt.created_by && (await isRosterStudentOf(supabase, hunt.created_by, user.id));
+  if (!inClass) {
+    throw new ApiError(403, "Teams for this hunt are only open to the class that runs it.");
+  }
 }
 
 export async function loadTeam(supabase: ServiceClient, teamId: string): Promise<TeamRow | null> {

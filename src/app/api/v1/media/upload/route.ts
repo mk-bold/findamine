@@ -4,6 +4,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { uploadLimiter } from "@/lib/utils/rate-limit";
 import { logger } from "@/lib/utils/logger";
+import { isStrippableImage, stripImageMetadata } from "@/lib/media/strip-image-metadata";
 import {
   HUNT_MEDIA_STAFF_ROLES,
   SIGNED_URL_SECONDS,
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
 
     const purpose = unwrap(resolvePurpose(formData.get("purpose"), formData.get("bucket")));
     const policy = UPLOAD_POLICIES[purpose];
-    const ext = unwrap(checkUpload(policy, user.role, { type: file.type, size: file.size }));
+    const checkedExt = unwrap(checkUpload(policy, user.role, { type: file.type, size: file.size }));
     const { entityType, entityId } = unwrap(
       parseEntityRef(formData.get("entity_type"), formData.get("entity_id"))
     );
@@ -64,10 +65,26 @@ export async function POST(request: NextRequest) {
       await assertCanAttachToHunt(supabase, entityId, user.id, user.role);
     }
 
+    // Images are re-encoded without EXIF/GPS before storage. Audio and video
+    // pass through unchanged.
+    let body: File | Buffer = file;
+    let contentType = file.type;
+    let ext = checkedExt;
+    if (isStrippableImage(file.type)) {
+      const clean = await stripImageMetadata(await file.arrayBuffer(), { mime: file.type });
+      if (clean.buffer.byteLength > policy.maxBytes) {
+        throw new ApiError(400, `File too large (max ${Math.round(policy.maxBytes / (1024 * 1024))}MB)`);
+      }
+      body = clean.buffer;
+      contentType = clean.mime;
+      ext = clean.ext;
+    }
+    const sizeBytes = body instanceof File ? body.size : body.byteLength;
+
     const path = buildObjectPath(user.id, randomUUID(), ext);
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from(policy.bucket)
-      .upload(path, file, { contentType: file.type, upsert: false });
+      .upload(path, body, { contentType, upsert: false });
     if (uploadError || !uploadData) {
       logger.error("media.upload.failed", { userId: user.id, bucket: policy.bucket, error: uploadError?.message });
       throw new ApiError(500, "Upload failed");
@@ -79,8 +96,8 @@ export async function POST(request: NextRequest) {
         bucket: policy.bucket,
         path: uploadData.path,
         filename: cleanFilename(file.name),
-        content_type: file.type,
-        size_bytes: file.size,
+        content_type: contentType,
+        size_bytes: sizeBytes,
         entity_type: entityType,
         entity_id: entityId,
         uploaded_by: user.id,

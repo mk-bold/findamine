@@ -1,10 +1,13 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { getAuthUser, errorResponse, ApiError, blockChildren } from "@/lib/utils/api-auth";
 import { authLimiter, generalLimiter } from "@/lib/utils/rate-limit";
 import { ALL_ITEMS, parseResponses, scoreResponses, type AssessmentType, type Scores } from "./scoring";
 
 const TYPES: AssessmentType[] = ["personality", "growth_mindset"];
+
+/** Shown to child accounts: the Big Five and growth mindset scales are not offered to children. */
+const CHILD_FEATURE = "personality assessment";
 
 interface AssessmentRow {
   assessment_type: AssessmentType;
@@ -21,6 +24,7 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    blockChildren(user, CHILD_FEATURE);
     await generalLimiter.check(request, user.id);
 
     const supabase = await createSupabaseServiceClient();
@@ -60,6 +64,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    blockChildren(user, CHILD_FEATURE);
     await authLimiter.check(request, user.id);
 
     const body = await request.json().catch(() => null);

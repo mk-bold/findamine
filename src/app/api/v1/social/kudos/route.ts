@@ -6,6 +6,7 @@ import { getViewerRelationships } from "@/lib/utils/viewer";
 import { assertCleanText } from "@/lib/moderation/guard";
 import { assertNotBlocked, getBlockSets, getReportedEntityIds, hiddenUserIds } from "@/lib/moderation/blocks";
 import { areConnected } from "@/lib/social/connections";
+import { assertRecipientNotChild } from "@/lib/social/child-guard";
 import { socialLimiter } from "@/lib/utils/rate-limit";
 import { internalError } from "@/lib/utils/internal-error";
 
@@ -60,6 +61,8 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
+    // Social features are off for child accounts (COPPA).
+    if (user.role === "child") return Response.json({ kudos: [] });
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type") || "received";
@@ -119,6 +122,7 @@ export async function POST(request: NextRequest) {
     // Kudos only go to people you're connected with (friends, crew, teammates,
     // classmates), and never across a block.
     await assertNotBlocked(supabase, user.id, body.receiver_id, "You can't send kudos to this player.");
+    await assertRecipientNotChild(supabase, body.receiver_id, "Kudos aren't available for this account.");
     if (!(await areConnected(supabase, user.id, body.receiver_id))) {
       throw new ApiError(403, "You can send kudos to friends, crew, teammates and classmates.");
     }

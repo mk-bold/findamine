@@ -18,7 +18,12 @@ export async function POST(
 
     const body = await request.json();
     const rating = Math.max(1, Math.min(5, parseInt(body.rating) || 3));
-    const reviewText = typeof body.review_text === "string" ? body.review_text.slice(0, 2000) || null : null;
+    // Children rate with stars only. Review text is shown to other players,
+    // and a child's free text is never published (COPPA; privacy policy §6).
+    const reviewText =
+      user.role !== "child" && typeof body.review_text === "string"
+        ? body.review_text.slice(0, 2000) || null
+        : null;
     assertCleanText(reviewText, { role: user.role, label: "Your review" });
 
     const supabase = await createSupabaseServiceClient();

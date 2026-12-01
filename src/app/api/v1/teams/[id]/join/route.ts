@@ -8,6 +8,7 @@ import {
   activeMemberCount,
   activeTeamIdsInHunt,
   addMember,
+  assertChildInHuntClass,
   loadAccessibleHunt,
   loadTeam,
   teamCapacity,
@@ -32,6 +33,7 @@ export async function POST(
 
     const hunt = await loadAccessibleHunt(supabase, team.hunt_id, user);
     if (!hunt) throw new ApiError(404, "Team not found");
+    await assertChildInHuntClass(supabase, user, hunt);
     if (teamModeOf(hunt.play_mode) !== "self_select") {
       throw new ApiError(403, "Teams for this hunt are assigned by your teacher. You can't join one yourself.");
     }

@@ -264,7 +264,7 @@ export default async function HuntDetailPage({ params }: HuntDetailProps) {
           <Leaderboard huntId={hunt.id} canShowRealNames={canViewRealNames(viewer)} />
         </div>
 
-        <HuntRating huntId={hunt.id} />
+        <HuntRating huntId={hunt.id} allowReviewText={viewer?.role !== "child"} />
 
         {/* Location play happens in the real world (App Store 1.4.5). */}
         <section aria-labelledby="play-safely-heading" className="rounded-[18px] border border-themed-border bg-surface p-4">

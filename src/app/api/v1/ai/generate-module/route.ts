@@ -3,7 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { aiLimiter } from "@/lib/utils/rate-limit";
-import { generateModule } from "@/lib/services/findbot";
+import { generateModule, findbotModel } from "@/lib/services/findbot";
 import {
   VALID_SUBJECTS, VALID_GRADE_BANDS, VALID_CHALLENGE_TYPES,
   VALID_DIFFICULTY_TIERS, VALID_LOCATION_TYPES,
@@ -120,11 +120,11 @@ export async function POST(request: NextRequest) {
         saved: true,
         primer_id: primer?.id,
         task_id: task?.id,
-        generated_by: "gpt-4o-mini",
+        generated_by: findbotModel(),
       }, { status: 201 });
     }
 
-    return Response.json({ ...result, saved: false, generated_by: "gpt-4o-mini" });
+    return Response.json({ ...result, saved: false, generated_by: findbotModel() });
   } catch (error) {
     return errorResponse(error);
   }

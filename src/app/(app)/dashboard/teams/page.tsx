@@ -30,6 +30,8 @@ export default function TeamsPage() {
   const [error, setError] = useState("");
   const [activeChat, setActiveChat] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string>("");
+  // Team chat is off for child accounts (COPPA); the API refuses it too.
+  const [isChild, setIsChild] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -40,7 +42,10 @@ export default function TeamsPage() {
       if (!teamsRes.ok) throw new Error(String(teamsRes.status));
       const data = await teamsRes.json();
       setTeams(data.teams || []);
-      if (me) setCurrentUserId(me.user?.id || "");
+      if (me) {
+        setCurrentUserId(me.user?.id || "");
+        setIsChild(me.user?.role === "child");
+      }
       setError("");
     } catch (err) {
       setError(err instanceof TypeError ? NETWORK_ERROR_MESSAGE : "We couldn't load your teams.");
@@ -125,18 +130,20 @@ export default function TeamsPage() {
                         {team.hunt.playable ? "Go to hunt" : "View hunt"}
                       </Link>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setActiveChat(chatOpen ? null : team.id)}
-                      aria-expanded={chatOpen}
-                      className={SECONDARY_BUTTON}
-                    >
-                      {chatOpen ? "Close chat" : "Open chat"}
-                    </button>
+                    {!isChild && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveChat(chatOpen ? null : team.id)}
+                        aria-expanded={chatOpen}
+                        className={SECONDARY_BUTTON}
+                      >
+                        {chatOpen ? "Close chat" : "Open chat"}
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {chatOpen && currentUserId && (
+                {chatOpen && currentUserId && !isChild && (
                   <div className="border-t border-themed-border p-4">
                     <TeamChat teamId={team.id} currentUserId={currentUserId} />
                   </div>
