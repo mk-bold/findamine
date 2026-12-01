@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { asksFullName } from "@/lib/utils/registration";
 
 export async function GET(
   request: NextRequest,
@@ -70,6 +71,22 @@ export async function PUT(
       }
       if (updates.status !== undefined && updates.status !== "active") {
         throw new ApiError(400, "You can't deactivate your own account. Ask another admin.");
+      }
+    }
+
+    // Minors are never asked for or shown a real name. Moving an account to
+    // teen or child drops any stored full name (metadata.real_name), merging so
+    // the other metadata keys (study condition, onboarding, ...) are kept.
+    if (updates.role !== undefined && !asksFullName(updates.role)) {
+      const { data: existing } = await supabase
+        .from("users")
+        .select("metadata")
+        .eq("id", id)
+        .is("deleted_at", null)
+        .maybeSingle();
+      const meta = (existing?.metadata || {}) as Record<string, unknown>;
+      if (Object.prototype.hasOwnProperty.call(meta, "real_name")) {
+        updates.metadata = Object.fromEntries(Object.entries(meta).filter(([key]) => key !== "real_name"));
       }
     }
 
