@@ -123,3 +123,13 @@ describe("countOptionsShown with the per-person layer (migration 057)", () => {
     expect(countOptionsShown("complex", -3)).toBe(32);
   });
 });
+
+describe("unset full name counts as hidden when classifying changes", () => {
+  it("unset → everyone on the full name is a loosening; unset → nobody is no change in direction", async () => {
+    const { classifyChange } = await import("@/lib/utils/privacy-tracking");
+    expect(classifyChange([{ field: "real_name", from: null, to: "everyone" }])).toBe("loosen");
+    expect(classifyChange([{ field: "real_name", from: null, to: "nobody" }])).toBe("none");
+    // Other fields keep "unset = everyone".
+    expect(classifyChange([{ field: "total_score", from: null, to: "nobody" }])).toBe("tighten");
+  });
+});
