@@ -43,7 +43,7 @@ function req(body: Record<string, unknown>) {
   });
 }
 
-const UNDER_13 = { display_name: "Test Kid", date_of_birth: "2018-05-01" };
+const UNDER_13 = { display_name: "Test Kid", date_of_birth: "2018-05-01", supervision_agreement: true };
 
 beforeEach(() => {
   h.inserts = [];

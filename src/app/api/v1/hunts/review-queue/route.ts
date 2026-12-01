@@ -3,13 +3,14 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { logger } from "@/lib/utils/logger";
 import { stopForReviewer, type QueueFindRow } from "@/lib/hunts/reviewer-view";
+import { normalizeHazardFlags } from "@/lib/safety/hazards";
 
 const QUEUE_STATUSES = ["pending", "approved", "rejected"];
 /** Postgres undefined_column. */
 const UNDEFINED_COLUMN = "42703";
 const QUEUE_COLUMNS_BEFORE_COVER = "id, title, description, ";
 const QUEUE_COLUMNS_AFTER_COVER =
-  "theme, theme_narrative, target_audience, play_mode, grade_range_min, grade_range_max, status, review_status, review_reason, review_submitted_at, reviewed_at, created_by, creator:users!created_by(display_name, role), finds(sort_order, clue_text, clue_hints, deleted_at, tasks(title, description, content, feedback, challenge_type), primers(title, content), locations(name, description, address, safety_notes))";
+  "theme, theme_narrative, target_audience, play_mode, grade_range_min, grade_range_max, status, review_status, review_reason, review_submitted_at, reviewed_at, metadata, created_by, creator:users!created_by(display_name, role), finds(sort_order, clue_text, clue_hints, deleted_at, tasks(title, description, content, feedback, challenge_type), primers(title, content), locations(name, description, address, safety_notes, latitude, longitude, hazard_flags))";
 
 /**
  * Hunts waiting on (or past) publish review, for the admin moderation page.
@@ -17,6 +18,12 @@ const QUEUE_COLUMNS_AFTER_COVER =
  * feedback, primer, place and its safety notes) so a reviewer reads the whole
  * hunt, and review_submitted_at, which the decision must echo back
  * (POST /hunts/{id}/review). Admins and researchers only.
+ *
+ * For the reviewer checklist (plan 7.5) each place also carries its pin
+ * (latitude, longitude) and hazard flags, and each hunt says whether it is
+ * daylight only: `daylight_only` is the creator's setting
+ * (hunts.metadata.daylight_only) and `daylight_only_auto` is true when a stop
+ * is marked unlit at night. The rest of the metadata is not returned.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -52,17 +59,44 @@ export async function GET(request: NextRequest) {
       throw new ApiError(500, "Couldn't load the review queue. Please try again.");
     }
 
-    const rows = (data || []) as unknown as Array<Record<string, unknown> & { finds?: unknown }>;
-    const hunts = rows.map((hunt) => ({
-      ...hunt,
-      finds: ((hunt.finds || []) as unknown as QueueFindRow[])
+    const rows = (data || []) as unknown as Array<Record<string, unknown> & { finds?: unknown; metadata?: unknown }>;
+    const hunts = rows.map(({ metadata, ...hunt }) => {
+      const finds = ((hunt.finds || []) as unknown as ReviewFindRow[])
         .filter((f) => !f.deleted_at)
         .sort((a, b) => a.sort_order - b.sort_order)
-        .map(stopForReviewer),
-    }));
+        .map(stopWithSafety);
+      return {
+        ...hunt,
+        daylight_only: (metadata as { daylight_only?: unknown } | null)?.daylight_only === true,
+        daylight_only_auto: finds.some((f) => f.place?.hazard_flags.includes("unlit_at_night")),
+        finds,
+      };
+    });
 
     return Response.json({ hunts });
   } catch (error) {
     return errorResponse(error);
   }
+}
+
+type PlaceSafety = { latitude?: number | null; longitude?: number | null; hazard_flags?: unknown };
+type ReviewFindRow = QueueFindRow & {
+  locations: QueueFindRow["locations"] | (NonNullable<QueueFindRow["locations"]> & PlaceSafety);
+};
+
+/** The reviewer's view of a stop, plus its pin and hazard flags. */
+function stopWithSafety(find: ReviewFindRow) {
+  const view = stopForReviewer(find);
+  const raw = (Array.isArray(find.locations) ? find.locations[0] : find.locations) as PlaceSafety | null | undefined;
+  return {
+    ...view,
+    place: view.place
+      ? {
+          ...view.place,
+          latitude: typeof raw?.latitude === "number" ? raw.latitude : null,
+          longitude: typeof raw?.longitude === "number" ? raw.longitude : null,
+          hazard_flags: normalizeHazardFlags(raw?.hazard_flags),
+        }
+      : null,
+  };
 }

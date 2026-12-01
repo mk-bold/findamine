@@ -14,6 +14,7 @@ import type { PrivacyNotice } from "@/lib/services/privacy-notice";
 import { initialStep, stepAfterStart } from "@/lib/play/stop-state";
 import { navigationAids } from "@/lib/play/navigation-help";
 import { maxAttemptsFor } from "@/lib/hunts/attempt-limits";
+import { isStopClosedMessage } from "@/lib/play/stop-closed";
 import type { AnswerFeedback, Find, HotCold, LocationConsent, StopStep } from "@/lib/play/play-types";
 
 export interface StopFlow extends GeoTracking, CheckIn {
@@ -73,7 +74,7 @@ export function useStopFlow(
   celebration: CelebrationControls
 ): StopFlow {
   const { finds, currentIndex, setCurrentIndex, completedFinds, setCompletedFinds, setSessionScore, huntMeta, finishHunt } = session;
-  const { delivery, setClueBoardOpen, refreshStops, applyStartedStop } = session;
+  const { delivery, setClueBoardOpen, refreshStops, applyStartedStop, loadHunt } = session;
   const { celebrate } = celebration;
   const currentFind = finds[currentIndex];
 
@@ -129,6 +130,19 @@ export function useStopFlow(
   const sendFixes = navigationAids(session.navigationHelp).meter;
   const geo = useGeoTracking({ huntId, step, currentFind, locationConsent, sendFixes, onHotCold: setHotCold, onArrived });
   const { setGpsStatus, userPos } = geo;
+
+  // A stop that closed under the player (a safety hold, or one they skipped as
+  // unsafe, plan 8.6): every play route answers 409 with the shared text, and
+  // every handler here shows the server's text. Load the hunt again, once per
+  // stop, so the held stop drops out and the next one opens. The reset below
+  // clears the message when the new stop arrives.
+  const closedReloadRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentFind || !isStopClosedMessage(error)) return;
+    if (closedReloadRef.current === currentFind.id) return;
+    closedReloadRef.current = currentFind.id;
+    void loadHunt();
+  }, [error, currentFind, loadHunt]);
 
   // ── Reset step state when changing finds ────────────
   useEffect(() => {

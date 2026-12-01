@@ -7,6 +7,7 @@ import {
   ApiError,
 } from "@/lib/utils/api-auth";
 import { canAccessHunt } from "@/lib/hunts/review";
+import { creatorAgreementBlock } from "@/lib/legal/creator-agreement-gate";
 import { logger } from "@/lib/utils/logger";
 import { CLUE_ORDERS_KEY, readClueOrders, withoutClueOrders } from "@/lib/play/clue-delivery";
 import { remapClueOrders, withStudyFlagFor } from "@/lib/hunts/delivery-lock";
@@ -59,6 +60,11 @@ export async function POST(
     const deepRequested = searchParams.get("deep") === "true";
 
     const supabase = await createSupabaseServiceClient();
+
+    // A copy is a new hunt in this person's name, so the one-time creator
+    // agreement (plan 7.1) applies here as it does to POST /api/v1/hunts.
+    const agreementBlock = await creatorAgreementBlock(supabase, user);
+    if (agreementBlock) return agreementBlock;
 
     // Get source hunt with finds and their nested relations
     const { data: source, error: fetchError } = await supabase

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ShieldCheck, Star } from "lucide-react";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -9,6 +10,7 @@ import HuntMap from "@/components/hunts/hunt-map";
 import { StopList } from "@/components/hunts/stop-detail-modal";
 import HuntTeamPanel from "@/components/teams/hunt-team-panel";
 import { SafetyTipList } from "@/components/play/safety-tips";
+import { SAFETY_PATH } from "@/lib/constants/legal";
 import { TopoCover, toneForHunt } from "@/components/ui/topo-cover";
 import { IconLink } from "@/components/ui/icon-button";
 import { Tag } from "@/components/ui/chip";
@@ -276,6 +278,10 @@ export default async function HuntDetailPage({ params }: HuntDetailProps) {
             Play safely
           </h2>
           <SafetyTipList />
+          {/* The longer advice lives on its own page (plan 8.5). */}
+          <Link href={SAFETY_PATH} className="mt-3 inline-block font-medium text-link underline hover:text-link-dark">
+            How to play safely
+          </Link>
         </section>
 
         <div className="empty:hidden [&>section]:mt-0 [&>section]:rounded-[18px] [&>section]:shadow-none">

@@ -22,7 +22,15 @@ interface PlayHudProps {
   /** Points one clue hint costs on this hunt's scoring version (2 or 20). */
   hintCost?: number;
   /** "More" menu: Previous stop (null on the first stop) and Report a problem. */
-  more: { onPrevious: (() => void) | null; reportTargetId: string; resetKey: string };
+  more: {
+    onPrevious: (() => void) | null;
+    reportTargetId: string;
+    resetKey: string;
+    /** The hunt being played, for "skip this stop" (plan 8.6). */
+    huntId?: string;
+    /** After a skip: reload progress so the next stop opens. */
+    onSkipped?: () => void;
+  };
 }
 
 /**
@@ -97,7 +105,13 @@ export function PlayHud({
       )}
 
       {/* Keyed on stop + step so the menu starts closed at each step. */}
-      <PlayMoreMenu key={more.resetKey} onPrevious={more.onPrevious} reportTargetId={more.reportTargetId} />
+      <PlayMoreMenu
+        key={more.resetKey}
+        onPrevious={more.onPrevious}
+        reportTargetId={more.reportTargetId}
+        huntId={more.huntId}
+        onSkipped={more.onSkipped}
+      />
     </div>
   );
 }

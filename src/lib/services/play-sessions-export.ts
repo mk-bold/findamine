@@ -29,6 +29,7 @@ import { readStudyHunt } from "@/lib/hunts/delivery-lock";
 import { readScoringVersion } from "@/lib/hunts/scoring-version";
 import { serialize, type ExportConfig } from "@/lib/services/research-export";
 import { daysBetween, loadActiveEnrollments } from "@/lib/services/pilot-export";
+import { isSkippedUnsafe } from "@/lib/safety/stop-holds";
 
 export const PLAY_SESSION_HEADERS = [
   "participant_id",
@@ -49,6 +50,9 @@ export const PLAY_SESSION_HEADERS = [
   "total_score",
   "stops_completed",
   "stop_score_sum",
+  // Stops the player skipped as unsafe (plan 8.6). They are saved as done
+  // with 0 points so the hunt can finish, but stops_completed leaves them out.
+  "stops_skipped_unsafe",
 ];
 
 export interface SessionExportRow {
@@ -66,6 +70,8 @@ export interface SessionExportRow {
 export interface SessionStopStats {
   completed: number;
   scoreSum: number;
+  /** Stops skipped as unsafe; not counted in `completed`. */
+  skippedUnsafe?: number;
 }
 
 interface EnrollmentKey {
@@ -118,6 +124,7 @@ export function playSessionRows(
       typeof s.total_score === "number" ? String(s.total_score) : "",
       String(stopStats.get(s.id)?.completed ?? 0),
       String(stopStats.get(s.id)?.scoreSum ?? 0),
+      String(stopStats.get(s.id)?.skippedUnsafe ?? 0),
     ]];
   });
 }
@@ -153,20 +160,29 @@ async function loadStopStats(
 ): Promise<Map<string, SessionStopStats>> {
   const stats = new Map<string, SessionStopStats>();
   if (sessions.length === 0) return stats;
-  const rows = await fetchAllByIds<{ play_session_id: string; completed_at: string | null; score: number | null }>(
+  const rows = await fetchAllByIds<{
+    play_session_id: string;
+    completed_at: string | null;
+    score: number | null;
+    metadata?: unknown;
+  }>(
     sessions.map((s) => s.id),
     (ids, from, to) =>
       supabase
         .from("find_completions")
-        .select("play_session_id, completed_at, score")
+        .select("play_session_id, completed_at, score, metadata")
         .in("play_session_id", ids)
         .order("id", { ascending: true })
         .range(from, to)
   );
   for (const r of rows) {
     if (!r.completed_at) continue;
-    const cur = stats.get(r.play_session_id) ?? { completed: 0, scoreSum: 0 };
-    stats.set(r.play_session_id, { completed: cur.completed + 1, scoreSum: cur.scoreSum + (r.score ?? 0) });
+    const cur = stats.get(r.play_session_id) ?? { completed: 0, scoreSum: 0, skippedUnsafe: 0 };
+    if (isSkippedUnsafe(r.metadata)) {
+      stats.set(r.play_session_id, { ...cur, skippedUnsafe: (cur.skippedUnsafe ?? 0) + 1 });
+      continue;
+    }
+    stats.set(r.play_session_id, { ...cur, completed: cur.completed + 1, scoreSum: cur.scoreSum + (r.score ?? 0) });
   }
   return stats;
 }

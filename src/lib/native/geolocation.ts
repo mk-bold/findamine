@@ -18,6 +18,11 @@ export interface LocationFix {
   longitude: number;
   /** Metres, when the platform reports it. */
   accuracy: number | null;
+  /**
+   * Metres per second, when the platform reports it. Read by the speed check
+   * (plan 8.6) in use-geo-tracking; never sent to the server.
+   */
+  speed?: number | null;
 }
 
 export type LocationErrorKind = "denied" | "unavailable" | "timeout";
@@ -62,11 +67,17 @@ export function classifyLocationError(err: unknown): LocationErrorKind {
   return "unavailable";
 }
 
-function toFix(coords: { latitude: number; longitude: number; accuracy?: number | null }): LocationFix {
+function toFix(coords: {
+  latitude: number;
+  longitude: number;
+  accuracy?: number | null;
+  speed?: number | null;
+}): LocationFix {
   return {
     latitude: coords.latitude,
     longitude: coords.longitude,
     accuracy: typeof coords.accuracy === "number" ? coords.accuracy : null,
+    speed: typeof coords.speed === "number" && Number.isFinite(coords.speed) ? coords.speed : null,
   };
 }
 

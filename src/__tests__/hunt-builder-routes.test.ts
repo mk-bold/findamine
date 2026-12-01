@@ -43,17 +43,24 @@ vi.mock("@/lib/utils/rate-limit", () => ({
   generalLimiter: { check: async () => {} },
   publishLimiter: { check: async () => {} },
 }));
+// The creator-agreement check is tested in legal-creator-agreement.test.ts.
+// These tests queue database results in call order, so it is stubbed here.
+vi.mock("@/lib/legal/creator-agreement-gate", () => ({ creatorAgreementBlock: async () => null }));
 
 import { parseFindFields } from "@/app/api/v1/hunts/find-fields";
 import { parseCoordinates, parseRadius } from "@/app/api/v1/locations/validation";
 import { GET as getHunt } from "@/app/api/v1/hunts/[id]/route";
 import { POST as cloneHunt } from "@/app/api/v1/hunts/[id]/clone/route";
 import { POST as publishHunt } from "@/app/api/v1/hunts/[id]/publish/route";
+import { PUBLISH_CHECKLIST } from "@/lib/hunts/safety-checklists";
 import { POST as addFind } from "@/app/api/v1/hunts/[id]/finds/route";
 import { DELETE as deleteFind } from "@/app/api/v1/hunts/[id]/finds/[findId]/route";
 import { GET as getAnalytics } from "@/app/api/v1/hunts/[id]/analytics/route";
 import { GET as getRoster, DELETE as deleteRoster } from "@/app/api/v1/roster/[id]/route";
 import { POST as addMember, DELETE as removeMember } from "@/app/api/v1/roster/[id]/members/route";
+
+/** The publish affirmation with the full safety checklist (plan 7.3). */
+const AFFIRMED = { safety_affirmed: true, safety_checks: PUBLISH_CHECKLIST.map((i) => i.id) };
 
 /** Queue one result per `from(table)` call, in call order. */
 function install(queue: Record<string, Result[]>) {
@@ -331,7 +338,7 @@ describe("DELETE /hunts/{id}/finds/{findId}", () => {
 describe("POST /hunts/{id}/publish", () => {
   it("explains that a hunt with no stops cannot be published", async () => {
     install({ hunts: [ok({ created_by: "teacher-1" })], finds: [ok([])] });
-    const res = await publishHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/publish`, { safety_affirmed: true }), huntParams);
+    const res = await publishHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/publish`, AFFIRMED), huntParams);
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/at least one stop/);
   });
@@ -345,7 +352,7 @@ describe("POST /hunts/{id}/publish", () => {
         { id: "c", location_id: null, metadata: {} },
       ])],
     });
-    const res = await publishHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/publish`, { safety_affirmed: true }), huntParams);
+    const res = await publishHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/publish`, AFFIRMED), huntParams);
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/stop 3 has no location/);
 
@@ -356,7 +363,7 @@ describe("POST /hunts/{id}/publish", () => {
         { id: "b", location_id: "l2", metadata: { needs_placement: true } },
       ])],
     });
-    const placeholder = await publishHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/publish`, { safety_affirmed: true }), huntParams);
+    const placeholder = await publishHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/publish`, AFFIRMED), huntParams);
     expect(placeholder.status).toBe(400);
     expect((await placeholder.json()).error).toMatch(/stops 1, 2 have a placeholder location/);
   });
@@ -366,7 +373,7 @@ describe("POST /hunts/{id}/publish", () => {
       hunts: [ok({ created_by: "teacher-1" }), ok({ id: HUNT_ID, status: "published" })],
       finds: [ok([{ id: "a", location_id: "l1", metadata: { needs_placement: false } }])],
     });
-    const res = await publishHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/publish`, { safety_affirmed: true }), huntParams);
+    const res = await publishHunt(req("POST", `/api/v1/hunts/${HUNT_ID}/publish`, AFFIRMED), huntParams);
     expect(res.status).toBe(200);
     // Publish review (migration 073): playable, but not in the catalogue yet.
     expect(made.hunts[1].update).toHaveBeenCalledWith(

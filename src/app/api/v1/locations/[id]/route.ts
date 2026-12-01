@@ -11,6 +11,8 @@ import { normalizeSafetyNotes } from "@/lib/play/safety";
 import { assertCleanFields } from "@/lib/utils/crud-helpers";
 import { internalError } from "@/lib/utils/internal-error";
 import { mayReadContentRow, parseLibraryFlag } from "@/lib/hunts/content-access";
+import { normalizeHazardFlags } from "@/lib/safety/hazards";
+import { assertNoteForFlags, parseHazardFlags } from "../hazard-validation";
 
 /** Location text players see at a stop; screened like other hunt content. */
 const LOCATION_TEXT_FIELDS = ["name", "description", "address", "safety_notes"];
@@ -94,6 +96,23 @@ export async function PUT(
 
     if (updates.safety_notes !== undefined) {
       updates.safety_notes = normalizeSafetyNotes(updates.safety_notes);
+    }
+
+    // Hazard flags (plan 7.4). A flag that needs a note is refused when the
+    // stop would end up with no note, judged on the row as it will be.
+    const hazardFlags = parseHazardFlags(body.hazard_flags);
+    if (hazardFlags !== undefined) updates.hazard_flags = hazardFlags;
+    if (hazardFlags !== undefined || updates.safety_notes !== undefined) {
+      const { data: current, error: currentError } = await supabase
+        .from("locations")
+        .select("safety_notes, hazard_flags")
+        .eq("id", id)
+        .single();
+      if (currentError) throw internalError("/api/v1/locations/[id]", currentError);
+      const flags = hazardFlags ?? normalizeHazardFlags(current?.hazard_flags);
+      const notes =
+        updates.safety_notes !== undefined ? (updates.safety_notes as string | null) : (current?.safety_notes as string | null);
+      assertNoteForFlags(flags, notes);
     }
 
     if (updates.name !== undefined && !String(updates.name || "").trim()) {

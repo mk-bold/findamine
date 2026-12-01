@@ -15,6 +15,9 @@ import type { AgeBand } from "@/lib/themes/tokens";
 import { bandForUser } from "@/lib/utils/age-band";
 import { researchEligibility } from "@/lib/utils/research-eligibility";
 import { applyNonParticipantDefaults } from "@/lib/services/non-participant-defaults";
+import TermsUpdateGate from "@/components/legal/terms-update-gate";
+import { termsGateApplies } from "@/lib/legal/requirements";
+import { TERMS_REACCEPT_REQUIRED_VERSION } from "@/lib/constants/legal";
 
 /** Set by src/proxy.ts: the path + query being requested. */
 const REQUEST_PATH_HEADER = "x-findamine-path";
@@ -123,6 +126,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {profile && researchEligible && <ConsentGate needsDateOfBirth={needsDateOfBirth} />}
       {/* Neutral-default participants must make an explicit first privacy choice. */}
       {profile && researchEligible && <PrivacyFirstChoiceGate />}
+      {/* Re-acceptance of changed terms (D3). Not mounted at all while no
+          re-acceptance is required, and never for children. */}
+      {profile && termsGateApplies(profile.role, TERMS_REACCEPT_REQUIRED_VERSION) && (
+        <TermsUpdateGate role={profile.role} />
+      )}
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
       <AppChrome user={profile ? { role: profile.role } : null}>{children}</AppChrome>
     </AgeBandProvider>

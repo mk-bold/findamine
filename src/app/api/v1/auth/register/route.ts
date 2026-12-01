@@ -12,10 +12,15 @@ import {
   isPlausibleEmail,
   normalizeEmail,
   resolveSelfRegisterRole,
+  resolveSignupAgreement,
   resolveSignupFullName,
   wasCreatedDuringRequest,
+  type SelfRegisterRole,
 } from "@/lib/utils/registration";
 import { logger } from "@/lib/utils/logger";
+import { recordLegalAcceptances, type LegalAcceptanceInput } from "@/lib/legal/records";
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/constants/legal";
+import { minorBindingMetadata, termsBindingForAccount } from "@/lib/legal/age-assurance";
 import {
   buildAuthConfirmUrl,
   resolveSiteUrl,
@@ -31,10 +36,44 @@ const EMAIL_FAILED_MESSAGE = "We couldn't send your confirmation email. Please t
 async function findProfileByAuthId(supabase: ServiceClient, authUserId: string) {
   return supabase
     .from("users")
-    .select("id, display_name, deleted_at")
+    .select("id, display_name, role, deleted_at")
     .eq("auth_id", authUserId)
     .maybeSingle();
 }
+
+/** What the sign-up form's ticked boxes agreed to, at today's versions. */
+interface SignupAgreement {
+  ageConfirmedAdult: boolean;
+  platform: "app" | "web";
+}
+
+/**
+ * The sign-up clickwrap records (decision D2): the Terms of Use and the
+ * Privacy Policy, method "signup". A teen's record also says whether the
+ * agreement can bind under the app-store law (D21). A brand-new account has
+ * no store age signal yet, so the decision rests on the role and the date.
+ */
+function signupAcceptances(
+  userId: string,
+  role: string,
+  agreement: SignupAgreement
+): LegalAcceptanceInput[] {
+  const metadata = {
+    role,
+    platform: agreement.platform,
+    ...minorBindingMetadata(termsBindingForAccount(role, null)),
+  };
+  // A re-send can reach an older account stored under a minor role: never
+  // record an adult confirmation against it.
+  const ageConfirmedAdult = agreement.ageConfirmedAdult && role !== "teen" && role !== "child";
+  return [
+    { userId, document: "terms", version: TERMS_VERSION, method: "signup", ageConfirmedAdult, metadata },
+    { userId, document: "privacy", version: PRIVACY_VERSION, method: "signup", ageConfirmedAdult, metadata },
+  ];
+}
+
+/** Logged whenever an agreement could not be stored, so a missing record is never silent. */
+const RECORD_FAILED_TAG = "legal.acceptance_record_failed";
 
 /**
  * The address already belongs to an account that never confirmed its email
@@ -42,13 +81,30 @@ async function findProfileByAuthId(supabase: ServiceClient, authUserId: string) 
  * or deleted: the person just gets a new confirmation link.
  */
 async function resendToExistingAccount(
-  profile: { display_name: string | null; deleted_at: string | null },
+  supabase: ServiceClient,
+  profile: { id: string; display_name: string | null; role: string | null; deleted_at: string | null },
+  agreement: SignupAgreement & { role: SelfRegisterRole },
   email: string,
   confirmUrl: string,
   code: string
 ): Promise<Response> {
   if (profile.deleted_at) {
     throw new ApiError(409, "An account with this email already exists");
+  }
+  // The person ticked the boxes again on this submit, so record it. The
+  // account was created (and its first agreement recorded) by an earlier
+  // submit, so a failure here is logged and the link still goes out.
+  try {
+    await recordLegalAcceptances(
+      supabase,
+      signupAcceptances(profile.id, profile.role ?? agreement.role, agreement)
+    );
+  } catch (err) {
+    logger.error(RECORD_FAILED_TAG, {
+      flow: "signup_resend",
+      userId: profile.id,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
   const sent = await sendVerificationEmail({ to: email, displayName: profile.display_name, confirmUrl, code });
   if (!sent.success) {
@@ -103,6 +159,21 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     throw new ApiError(resolved.status, resolved.message);
   }
   const userRole = resolved.role;
+  // The clickwrap (D2): the Terms and Privacy box, and for parent, teacher and
+  // creator sign-ups the 18-or-older confirmation. Checked before anything is
+  // created.
+  const agreementCheck = resolveSignupAgreement(userRole, {
+    acceptTerms: body.accept_terms,
+    adultConfirmed: body.adult_confirmed,
+  });
+  if (!agreementCheck.ok) {
+    throw new ApiError(400, agreementCheck.message);
+  }
+  const agreement = {
+    role: userRole,
+    ageConfirmedAdult: agreementCheck.ageConfirmedAdult,
+    platform: isAppUserAgent(request.headers.get("user-agent")) ? ("app" as const) : ("web" as const),
+  };
   if (typeof display_name === "string") {
     assertCleanText(display_name, { role: userRole, label: "That display name" });
   }
@@ -145,7 +216,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     "signup",
     safeNextPath(typeof body.next === "string" ? body.next : null, "/dashboard"),
     authUserId,
-    isAppUserAgent(request.headers.get("user-agent"))
+    agreement.platform === "app"
   );
   // The same token as a typed code, for people signing up in the phone app
   // (an emailed link opens in Safari, outside the app's session).
@@ -153,7 +224,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
 
   const { data: existingProfile } = await findProfileByAuthId(supabase, authUserId);
   if (existingProfile) {
-    return resendToExistingAccount(existingProfile, email, confirmUrl, code);
+    return resendToExistingAccount(supabase, existingProfile, agreement, email, confirmUrl, code);
   }
 
   const { data: user, error: userError } = await supabase
@@ -174,7 +245,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     // now points at this auth user, deleting the auth user would cascade to it.
     const { data: racedProfile, error: lookupError } = await findProfileByAuthId(supabase, authUserId);
     if (racedProfile) {
-      return resendToExistingAccount(racedProfile, email, confirmUrl, code);
+      return resendToExistingAccount(supabase, racedProfile, agreement, email, confirmUrl, code);
     }
     logger.error("auth.register.profile_failed", { code: userError.code, error: userError.message });
     if (createdNow && !lookupError) {
@@ -182,6 +253,27 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     }
     if (userError.code === "23505") {
       throw new ApiError(409, "An account with this email already exists. Try signing in instead.");
+    }
+    throw new ApiError(500, "We couldn't finish creating your account. Please try again.");
+  }
+
+  // Record the clickwrap before the account can be confirmed. An account must
+  // never exist without the record of what its owner agreed to, so if the
+  // record cannot be written, undo what this request created (as for a failed
+  // email below) and ask the person to try again. The delete cascades to any
+  // agreement rows. Logged with a fixed tag either way.
+  try {
+    await recordLegalAcceptances(supabase, signupAcceptances(user.id, userRole, agreement));
+  } catch (err) {
+    logger.error(RECORD_FAILED_TAG, {
+      flow: "signup",
+      userId: user.id,
+      rolledBack: true,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    await supabase.from("users").delete().eq("id", user.id);
+    if (createdNow) {
+      await supabase.auth.admin.deleteUser(authUserId);
     }
     throw new ApiError(500, "We couldn't finish creating your account. Please try again.");
   }

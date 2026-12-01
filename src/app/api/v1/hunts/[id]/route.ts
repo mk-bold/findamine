@@ -163,6 +163,11 @@ export async function PUT(
       if (updates.metadata !== null && (typeof updates.metadata !== "object" || Array.isArray(updates.metadata))) {
         throw new ApiError(400, "Hunt settings must be an object");
       }
+      // Daylight only (D15) is read as `=== true` everywhere; keep the stored value a boolean.
+      const daylightOnly = (updates.metadata as Meta | null)?.daylight_only;
+      if (daylightOnly !== undefined && typeof daylightOnly !== "boolean") {
+        throw new ApiError(400, "Daylight only must be true or false");
+      }
       delivery = await prepareMetadataUpdate(supabase, {
         hunt: { id, status: existing.status, metadata: existing.metadata as Meta },
         incoming: updates.metadata as Meta,

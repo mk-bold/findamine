@@ -8,6 +8,12 @@ import { CHECKIN_TARGET_PATH, PRIVACY_CHECKIN_TYPE } from "@/lib/services/privac
 import { REENGAGEMENT_TYPE, reengagementHref } from "@/lib/services/reengagement";
 import { HUNT_ENDING_TYPE, HUNT_RELEASE_TYPE, huntNoticeHref } from "@/lib/services/hunt-schedule-notices";
 import { CREW_JOINED_TYPE, FOLLOWS_PAGE_PATH, NEW_FOLLOWER_TYPE } from "@/lib/social/follow-rules";
+import {
+  SAFETY_QUEUE_PATH,
+  SAFETY_REVIEW_NOTIFICATION_TYPE,
+  STOP_HOLD_NOTIFICATION_TYPE,
+  stopHoldHref,
+} from "@/lib/safety/notification-types";
 
 /** `notifications.type` written by the survey reminder cron (survey-delivery.ts). */
 export const SURVEY_REMINDER_TYPE = "survey_reminder";
@@ -40,6 +46,12 @@ export function notificationHref(n: LinkableNotification): string | null {
     case NEW_FOLLOWER_TYPE:
     case CREW_JOINED_TYPE:
       return FOLLOWS_PAGE_PATH;
+    // Stop safety (plan 8.6): admins go to the review queue; a creator whose
+    // stop was put on hold goes to that hunt.
+    case SAFETY_REVIEW_NOTIFICATION_TYPE:
+      return SAFETY_QUEUE_PATH;
+    case STOP_HOLD_NOTIFICATION_TYPE:
+      return stopHoldHref(n.entity_type ?? null, n.entity_id ?? null);
     default:
       return null;
   }

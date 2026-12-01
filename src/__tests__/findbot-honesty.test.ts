@@ -36,6 +36,7 @@ import {
   DEFAULT_FINDBOT_FALLBACK_MODEL,
   FINDBOT_TIMEOUT_MS,
   FINDBOT_MAX_RETRIES,
+  FINDBOT_CHECK_REMINDER,
 } from "@/lib/services/findbot";
 
 const reply = (json: unknown) => ({ choices: [{ message: { content: JSON.stringify(json) } }] });
@@ -123,7 +124,11 @@ describe("when the AI answers", () => {
     h.create.mockResolvedValueOnce(reply({ clue_text: "Where water sings", clue_hints: ["h1", "h2", "h3", "h4"] }));
     await expect(
       generateClueWithHints({ primerContent: {}, taskContent: { question: "Q" }, difficultyTier: "easy" })
-    ).resolves.toEqual({ clue_text: "Where water sings", clue_hints: ["h1", "h2", "h3"] });
+    ).resolves.toEqual({
+      clue_text: "Where water sings",
+      clue_hints: ["h1", "h2", "h3"],
+      safety_reminder: FINDBOT_CHECK_REMINDER,
+    });
 
     h.create.mockResolvedValueOnce(reply({ clue_hints: ["h1"] }));
     await expect(

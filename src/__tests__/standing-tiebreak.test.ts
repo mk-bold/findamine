@@ -8,13 +8,9 @@ import {
   type StandingKey,
 } from "@/lib/social/standing";
 
-const key = (score: number, solveMs: number | null, completedAt: string | null = null): StandingKey => ({
-  score,
-  solveMs,
-  completedAt,
-});
+const key = (score: number, solveMs: number | null): StandingKey => ({ score, solveMs });
 
-describe("compareStanding: score, then solve time, then finish time", () => {
+describe("compareStanding: score, then solve time, never finish time (D9)", () => {
   it("puts the higher score first whatever the times", () => {
     expect(compareStanding(key(900, 9_000_000), key(899, 1))).toBeLessThan(0);
   });
@@ -24,16 +20,12 @@ describe("compareStanding: score, then solve time, then finish time", () => {
     expect(compareStanding(key(900, 700_000), key(900, 600_000))).toBeGreaterThan(0);
   });
 
-  it("breaks equal score and solve time on the earlier finish", () => {
-    const early = key(900, 600_000, "2026-11-18T10:00:00.000Z");
-    const late = key(900, 600_000, "2026-11-18T10:00:01.000Z");
-    expect(compareStanding(early, late)).toBeLessThan(0);
-    expect(compareStanding(early, { ...early })).toBe(0);
+  it("leaves equal score and solve time tied, so finishing first never decides a rank", () => {
+    expect(compareStanding(key(900, 600_000), key(900, 600_000))).toBe(0);
   });
 
-  it("sorts an unknown solve time or finish after a known one", () => {
+  it("sorts an unknown solve time after a known one", () => {
     expect(compareStanding(key(900, null), key(900, 5_000_000))).toBeGreaterThan(0);
-    expect(compareStanding(key(900, 1, null), key(900, 1, "2026-11-18T10:00:00.000Z"))).toBeGreaterThan(0);
     expect(compareStanding(key(900, null), key(900, null))).toBe(0);
   });
 });

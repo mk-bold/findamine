@@ -80,10 +80,11 @@ describe("playSessionRows", () => {
       "total_score",
       "stops_completed",
       "stop_score_sum",
+      "stops_skipped_unsafe",
     ]);
     expect(rows).toEqual([
-      ["FM-ABC234", "s1", "h1", "completed", "2026-11-02T00:00:00.000Z", "2026-11-02T01:00:00.000Z", "1.0000", "assigned_order", "2", "1", "", "1", "", "0", "0"],
-      ["FM-ABC234", "s3", "h2", "completed", "2026-11-02T00:00:00.000Z", "2026-11-02T01:00:00.000Z", "1.0000", "fixed_order", "", "0", "medium", "2", "", "0", "0"],
+      ["FM-ABC234", "s1", "h1", "completed", "2026-11-02T00:00:00.000Z", "2026-11-02T01:00:00.000Z", "1.0000", "assigned_order", "2", "1", "", "1", "", "0", "0", "0"],
+      ["FM-ABC234", "s3", "h2", "completed", "2026-11-02T00:00:00.000Z", "2026-11-02T01:00:00.000Z", "1.0000", "fixed_order", "", "0", "medium", "2", "", "0", "0", "0"],
     ]);
   });
 
@@ -95,7 +96,7 @@ describe("playSessionRows", () => {
       new Set(),
       new Map([["s1", { completed: 2, scoreSum: 1840 }]])
     );
-    expect(rows[0].slice(-3)).toEqual(["1840", "2", "1840"]);
+    expect(rows[0].slice(-4)).toEqual(["1840", "2", "1840", "0"]);
   });
 
   it("puts every hunt on scoring version 1 unless it is named as version 2", () => {
@@ -128,6 +129,8 @@ describe("generatePlaySessionsExport", () => {
       find_completions: [
         { id: "c1", play_session_id: "s1", completed_at: "2026-11-02T00:10:00.000Z", score: 900 },
         { id: "c2", play_session_id: "s1", completed_at: null, score: 50 },
+        // Skipped as unsafe: saved as done with 0 points, counted apart.
+        { id: "c3", play_session_id: "s1", completed_at: "2026-11-02T00:20:00.000Z", score: 0, metadata: { skipped_unsafe: true } },
       ],
       hunts: [{ id: "h1", metadata: { study_hunt: true, scoring_version: 2, scoring_solve_window_min: 777, clue_orders: [["x"]] } }],
     });
@@ -136,7 +139,7 @@ describe("generatePlaySessionsExport", () => {
     expect(lines[0]).toBe(PLAY_SESSION_HEADERS.join(","));
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain("FM-ABC234,s1,h1");
-    expect(lines[1].endsWith(",assigned_order,2,1,,2,950,1,900")).toBe(true);
+    expect(lines[1].endsWith(",assigned_order,2,1,,2,950,1,900,1")).toBe(true);
     // Only the study flag and the scoring version are read from hunt metadata.
     expect(csv).not.toContain("777");
     expect(csv).not.toContain("scoring_solve_window_min");

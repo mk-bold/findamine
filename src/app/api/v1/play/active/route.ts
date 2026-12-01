@@ -14,6 +14,7 @@ import {
 } from "@/lib/play/active-hunt-builder";
 import { orderIndexFor, readClueDelivery, readClueOrders } from "@/lib/play/clue-delivery";
 import { fullDeliveryMetadata } from "@/lib/hunts/clue-orders-store";
+import { listHeldFindIds } from "@/lib/safety/stop-holds";
 
 /** Active sessions considered; a player rarely has more than a couple. */
 const MAX_SESSIONS = 20;
@@ -127,8 +128,16 @@ export async function GET(request: NextRequest) {
     const finds = ((findData || []) as (FindRow & { hunt_id: string })[]).filter(
       (f) => f.hunt_id === hunt.id
     );
-    // Assigned orders are stored apart from the hunt (migration 083).
-    const metadata = await fullDeliveryMetadata(supabase, hunt, "/api/v1/play/active");
+    // Assigned orders are stored apart from the hunt (migration 083). Held
+    // stops (D13) only change the counts on this card: a failed lookup shows
+    // them as before, and the play routes still refuse a held stop.
+    const [metadata, heldIds] = await Promise.all([
+      fullDeliveryMetadata(supabase, hunt, "/api/v1/play/active"),
+      listHeldFindIds(supabase, hunt.id).catch((err: unknown) => {
+        logger.warn("play.active.held_lookup_failed", { huntId: hunt.id, error: String(err) });
+        return new Set<string>();
+      }),
+    ]);
     const orderCount = readClueOrders(metadata).length;
     const orderIndex =
       readClueDelivery(metadata) === "assigned_order"
@@ -140,7 +149,8 @@ export async function GET(request: NextRequest) {
       finds,
       completions,
       session.lastActiveAt,
-      orderIndex
+      orderIndex,
+      heldIds
     );
     return Response.json({ data: active }, { headers: NO_STORE });
   } catch (error) {

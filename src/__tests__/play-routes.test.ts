@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import sharp from "sharp";
 import { NextRequest } from "next/server";
 import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/support/supabase-double";
+import { currentSafetyAck } from "@/lib/play/safety";
 
 const h = vi.hoisted(() => ({
   user: null as null | { id: string; role: string },
@@ -97,6 +98,8 @@ function post(path: string, body?: unknown): NextRequest {
 }
 
 const playParams = { params: Promise.resolve({ huntId: HUNT }) };
+/** The safety briefing's tap: a new session needs it (play-safety-start.test.ts). */
+const ACK = { safety_ack: currentSafetyAck() };
 const arrived = (extra: Row = {}): Row => ({
   id: "comp-1",
   play_session_id: SESSION,
@@ -642,7 +645,7 @@ describe("live leaderboard pings", () => {
     seed({ find_completions: [arrived()] });
     await answer(post("/answer", { find_id: FIND, answer: "A red door" }), playParams);
     seed({ play_sessions: [] });
-    const res = await startHunt(post("/start"), playParams);
+    const res = await startHunt(post("/start", ACK), playParams);
     expect(res.status).toBe(201);
     expect(h.notifyLeaderboardChanged).not.toHaveBeenCalled();
   });
@@ -665,14 +668,14 @@ describe("POST /play/[huntId]/start with identity mode codename_chosen", () => {
 
   it("starts with the chosen codename", async () => {
     const db = seed(chosen);
-    const res = await startHunt(post("/start", { codename: "  Swift Otter " }), playParams);
+    const res = await startHunt(post("/start", { codename: "  Swift Otter ", ...ACK }), playParams);
     expect(res.status).toBe(201);
     expect(db.table("play_sessions")[0].codename).toBe("Swift Otter");
   });
 
   it("falls back to an assigned codename on request", async () => {
     const db = seed(chosen, { rpc: { assign_random_codename: () => "Azure Fox" } });
-    const res = await startHunt(post("/start", { assign_codename: true }), playParams);
+    const res = await startHunt(post("/start", { assign_codename: true, ...ACK }), playParams);
     expect(res.status).toBe(201);
     expect(db.table("play_sessions")[0].codename).toBe("Azure Fox");
   });
@@ -688,7 +691,7 @@ describe("POST /play/[huntId]/start with identity mode codename_chosen", () => {
     seed(taken);
     expect((await startHunt(post("/start", { codename: "Swift Otter" }), playParams)).status).toBe(409);
     seed(taken);
-    expect((await startHunt(post("/start", { codename: "Bold Lynx" }), playParams)).status).toBe(201);
+    expect((await startHunt(post("/start", { codename: "Bold Lynx", ...ACK }), playParams)).status).toBe(201);
   });
 });
 
@@ -712,14 +715,14 @@ describe("POST /play/[huntId]/start on team hunts", () => {
     const db = seed(
       teamHunt({ team_members: [{ id: "m1", team_id: "team-1", user_id: "u1", status: "active", role: "member" }] })
     );
-    const res = await startHunt(post("/start", { team_id: "someone-elses-team" }), playParams);
+    const res = await startHunt(post("/start", { team_id: "someone-elses-team", ...ACK }), playParams);
     expect(res.status).toBe(201);
     expect(db.table("play_sessions")[0].team_id).toBe("team-1");
   });
 
   it("never stores a client-sent team on a solo hunt", async () => {
     const db = seed({ play_sessions: [] });
-    const res = await startHunt(post("/start", { team_id: "team-1" }), playParams);
+    const res = await startHunt(post("/start", { team_id: "team-1", ...ACK }), playParams);
     expect(res.status).toBe(201);
     expect(db.table("play_sessions")[0].team_id).toBeNull();
   });

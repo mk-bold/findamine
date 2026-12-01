@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { logger } from "@/lib/utils/logger";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
+import { REVIEW_CHECKLIST, REVIEW_CHECKLIST_VERSION, readChecklist } from "@/lib/hunts/safety-checklists";
 
 const MAX_REASON = 1000;
 
@@ -23,6 +24,10 @@ function sameInstant(a: unknown, b: unknown): boolean {
  * the reviewer's queue showed: any edit to the hunt moves it forward, so a
  * decision on a version the reviewer never saw is refused with 409.
  * The creator is notified in-app either way.
+ *
+ * `safety_checks` lists the reviewer checklist ids ticked (plan 7.5). Approving
+ * needs every item. Rejecting needs none. Either way the checklist is
+ * recorded in hunt_safety_checks with the outcome (migration 093).
  */
 export async function POST(
   request: NextRequest,
@@ -50,6 +55,13 @@ export async function POST(
       (typeof seenSubmittedAt !== "string" || !Number.isFinite(Date.parse(seenSubmittedAt)))
     ) {
       throw new ApiError(400, "review_submitted_at (from the review queue) is required");
+    }
+    const checklist = readChecklist(body.safety_checks, REVIEW_CHECKLIST);
+    if (decision === "approve" && !checklist.complete) {
+      throw new ApiError(
+        400,
+        `Tick every item on the reviewer checklist before approving. ${checklist.missing.length} of ${REVIEW_CHECKLIST.length} are not ticked.`
+      );
     }
 
     const supabase = await createSupabaseServiceClient();
@@ -79,6 +91,24 @@ export async function POST(
     }
 
     const approve = decision === "approve";
+
+    // Record the checklist before the decision, so an approval never exists
+    // without its checklist. A failed record blocks an approval. A rejection
+    // goes ahead (taking a hunt down should never wait on paperwork).
+    const { error: checkError } = await supabase.from("hunt_safety_checks").insert({
+      hunt_id: id,
+      user_id: user.id,
+      kind: "review",
+      checklist_version: REVIEW_CHECKLIST_VERSION,
+      items: checklist.items,
+      outcome: approve ? "approved" : "rejected",
+      checked_at: new Date().toISOString(),
+    });
+    if (checkError) {
+      logger.error("hunt_review.safety_check_failed", { huntId: id, error: checkError.message });
+      if (approve) throw new ApiError(500, "Couldn't save the reviewer checklist, so the hunt was not approved. Please try again.");
+    }
+
     // Conditional on the state just checked, so an edit landing between the
     // read and this write can't be approved unseen.
     const conditional = supabase

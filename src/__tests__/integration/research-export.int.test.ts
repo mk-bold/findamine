@@ -70,6 +70,8 @@ function seed(): SupabaseDouble {
       { play_session_id: "ps1", completed_at: daysAgo(9) },
       { play_session_id: "ps1", completed_at: daysAgo(8) },
       { play_session_id: "ps2", completed_at: null },
+      // Skipped as unsafe (plan 8.6): saved as done, but not a find.
+      { play_session_id: "ps1", completed_at: daysAgo(8), metadata: { skipped_unsafe: true } },
     ],
     points_ledger: [
       { user_id: "u1", amount: 80, source_type: "challenge" },
@@ -145,7 +147,7 @@ describe("research exports against the Supabase double", () => {
     expect(u1.treatment_privacy_control_complexity).toBe("complex");
     expect(u1.treatment_privacy_default).toBe("public");
     expect(u1.total_hunts_completed).toBe("1");
-    expect(u1.total_finds_completed).toBe("2");
+    expect(u1.total_finds_completed).toBe("2"); // the skipped stop is left out
     expect(u1.total_points).toBe("92");
     expect(u1.referral_points_earned).toBe("12");
     expect(u1.minion_count).toBe("1");

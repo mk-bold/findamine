@@ -18,6 +18,11 @@ const CONSENT_ALLOWED_PATHS = [
   "/privacy",
   "/terms",
   "/account-suspended",
+  // Safety pages (plan 8): anyone, including a property owner or a parent
+  // whose child's account is pending, must be able to read them.
+  "/safety",
+  "/creators/guidelines",
+  "/removal-request",
 ];
 
 /** Matches BLOCKED_STATUSES in src/lib/utils/api-auth.ts. */

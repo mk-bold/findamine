@@ -336,6 +336,18 @@ export const uploadLimiter = createRateLimiter({
 });
 
 /**
+ * Public stop-removal requests (/removal-request, plan 8.6). No sign-in, and
+ * each request emails the admins, so 5 per hashed IP per hour. Its own bucket,
+ * so it never uses up a sign-up's allowance. Use with `checkKey`.
+ */
+export const removalRequestLimiter = createRateLimiter({
+  max: 5,
+  windowMs: 60 * 60 * 1000,
+  prefix: "removal-request",
+  keyBy: "ip",
+});
+
+/**
  * Publishing / unpublishing a hunt. Each submission for review emails the
  * reviewers (debounced in src/lib/moderation/notify.ts), so keep it modest.
  */

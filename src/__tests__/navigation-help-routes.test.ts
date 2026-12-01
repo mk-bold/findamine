@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/support/supabase-double";
 import { haversineDistance } from "@/lib/services/hot-cold";
+import { currentSafetyAck } from "@/lib/play/safety";
+import { CREATOR_AGREEMENT_VERSION } from "@/lib/constants/legal";
 
 /**
  * Issue #15: a hunt's navigation help level ("Difficulty": easy, medium, hard)
@@ -367,7 +369,8 @@ describe.each(["medium", "hard"])("%s: the stop's coordinates never reach the br
 
   it("the play session records the level, and the player is told it", async () => {
     const db = seed(metadata, { sessions: [] });
-    const res = await startHunt(req("POST", "/start", {}), playParams);
+    // The safety briefing's tap: a new session needs it (play-safety-start.test.ts).
+    const res = await startHunt(req("POST", "/start", { safety_ack: currentSafetyAck() }), playParams);
     const body = await res.json();
     expect(res.status).toBe(201);
     expect(body.navigation_help).toBe(level);
@@ -677,6 +680,14 @@ describe("setting the level", () => {
 
   it("a new hunt can be created at a level, but not at a made-up one", async () => {
     const db = seed({});
+    // POST /hunts requires the creator agreement on record (plan 7.1).
+    db.table("legal_acceptances").push({
+      user_id: "creator",
+      document: "creator_agreement",
+      version: CREATOR_AGREEMENT_VERSION,
+      method: "creator_first_hunt",
+      accepted_at: new Date().toISOString(),
+    });
     const create = (metadata: Row) => createHunt(req("POST", "/hunts", { title: "New hunt", metadata }));
     const res = await create({ navigation_help: "medium" });
     expect(res.status).toBe(201);

@@ -33,8 +33,8 @@ export interface StandingKey {
   score: number;
   /** Total solve time across the hunt's stops, in ms; null when it was not recorded. */
   solveMs: number | null;
-  /** When the hunt was finished (ISO time); null when unknown. */
-  completedAt: string | null;
+  // No finish time (decision D9): ranking who finished first would reward
+  // rushing between stops. Rows level on score and solve time stay tied.
 }
 
 /** Lower first; an unknown value sorts after every known one. */
@@ -45,29 +45,21 @@ function compareKnownFirst(a: number | null, b: number | null): number {
   return a - b;
 }
 
-function timeOf(iso: string | null): number | null {
-  if (!iso) return null;
-  const ms = Date.parse(iso);
-  return Number.isFinite(ms) ? ms : null;
-}
-
 /**
- * Board order: higher score first, then lower total solve time, then the
- * earlier finish. Negative when `a` is ahead of `b`, 0 when nothing separates
- * them.
+ * Board order: higher score first, then lower total solve time (timed only
+ * from "I'm ready" at each stop, so travel is never timed). Negative when `a`
+ * is ahead of `b`, 0 when nothing separates them.
  */
 export function compareStanding(a: StandingKey, b: StandingKey): number {
   if (a.score !== b.score) return b.score - a.score;
-  const bySolve = compareKnownFirst(a.solveMs, b.solveMs);
-  if (bySolve !== 0) return bySolve;
-  return compareKnownFirst(timeOf(a.completedAt), timeOf(b.completedAt));
+  return compareKnownFirst(a.solveMs, b.solveMs);
 }
 
 /**
  * Ranks for rows already in board order (compareStanding).
  *
  * splitTies true: the tiebreak decides, so two players share a rank only when
- * score, solve time and finish time are all equal. splitTies false: players on
+ * score and solve time are both equal. splitTies false: players on
  * the same score share a rank ("1, 1, 3"), as boards did before tiebreaks.
  */
 export function boardRanks(rows: ReadonlyArray<StandingKey>, opts: { splitTies: boolean }): number[] {

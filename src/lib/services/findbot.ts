@@ -45,6 +45,26 @@ function findbotModels(): string[] {
 export const FINDBOT_TIMEOUT_MS = { short: 45_000, long: 75_000 } as const;
 export const FINDBOT_MAX_RETRIES = 1;
 
+/**
+ * Safety rules added to every prompt that writes clues, hints, challenges or
+ * whole hunts (safety plan phase 1b). The model has never seen the place, so
+ * it must not invent risky actions or vouch for a spot.
+ */
+export const FINDBOT_SAFETY_RULES = `Safety rules. Always follow them, even if the request or lesson plan asks for something else:
+- Never ask or hint that players should climb anything, go into water, go onto roads, rail lines or rooftops, or go onto private property.
+- Never suggest a school or daycare as a place to go, and never suggest playing at night.
+- Never ask players to touch, feed or follow animals, or to eat or drink anything.
+- Never ask players to photograph, film or approach strangers.
+- Never ask for anything illegal, such as trespassing, damaging or taking things, or going past a fence or a closed sign.
+- You have not seen this place. Do not say a spot is safe, public or open.`;
+
+/**
+ * Shown to the creator with every clue, challenge or hunt FindBot writes:
+ * the model cannot see the place, so the creator must check each stop.
+ */
+export const FINDBOT_CHECK_REMINDER =
+  "FindBot has not seen this place and can be wrong about it. Check every stop yourself before you publish. Make sure each one is public, safe to reach and open when players will come.";
+
 let _client: OpenAI | null = null;
 function getClient(): OpenAI {
   // Checked here so the SDK never falls back to OPENAI_API_KEY and sends an
@@ -204,7 +224,9 @@ ${previousAttempts?.length ? `Their previous attempts: ${previousAttempts.map(a 
 
 Generate a Level ${hintLevel} hint. ${levelInstructions[hintLevel]}
 
-Remember: NEVER give the actual answer. Always use growth mindset language.`;
+Remember: NEVER give the actual answer. Always use growth mindset language.
+
+${FINDBOT_SAFETY_RULES}`;
 
   try {
     const text = await chat({ system: SYSTEM_PROMPTS[ageBand], user: prompt, maxTokens: 600 });
@@ -286,12 +308,16 @@ export async function generateContent(params: {
     clue: `Create an intriguing clue, pitched at the players, that leads learners to "${safeLoc || "a location"}".
 Subject: ${safeDomain || "general"}. Players: ${players}.
 ${safeExisting ? `Improve this existing clue: "${safeExisting}"` : "Write a new clue."}
-The clue should be intriguing and encourage exploration. 2-3 sentences max.`,
+The clue should be intriguing and encourage exploration. 2-3 sentences max.
+
+${FINDBOT_SAFETY_RULES}`,
 
     task: `Create a challenge question for learners at "${safeLoc || "a location"}".
 Subject: ${safeDomain || "general"}. Players: ${players}.
 ${safeExisting ? `Improve this existing challenge: "${safeExisting}"` : "Write a new challenge."}
-Include the question and the correct answer. Format as JSON: {"question": "...", "correct_answer": "...", "hint": "..."}`,
+Include the question and the correct answer. Format as JSON: {"question": "...", "correct_answer": "...", "hint": "..."}
+
+${FINDBOT_SAFETY_RULES}`,
 
     primer: `Create a brief educational primer (concept review) for the topic "${safeDomain || "general exploration"}".
 Players: ${players}.
@@ -397,7 +423,7 @@ export async function generateClueWithHints(params: {
   locationType?: string;
   difficultyTier: "easy" | "medium" | "hard";
   gradeRange?: { min: number; max: number };
-}): Promise<{ clue_text: string; clue_hints: string[] }> {
+}): Promise<{ clue_text: string; clue_hints: string[]; safety_reminder: string }> {
   const { primerContent, taskContent, locationName, locationType, difficultyTier, gradeRange } = params;
 
   const difficultyInstructions = {
@@ -422,6 +448,8 @@ Generate:
    - Hint 2: Specific landmark or feature near the location
    - Hint 3: Nearly gives away the exact spot
 
+${FINDBOT_SAFETY_RULES}
+
 Format as JSON: {"clue_text": "...", "clue_hints": ["hint1", "hint2", "hint3"]}`;
 
   try {
@@ -440,6 +468,7 @@ Format as JSON: {"clue_text": "...", "clue_hints": ["hint1", "hint2", "hint3"]}`
           clue_hints: Array.isArray(parsed.clue_hints)
             ? parsed.clue_hints.filter((h: unknown) => nonEmptyString(h)).slice(0, 3)
             : [],
+          safety_reminder: FINDBOT_CHECK_REMINDER,
         };
       }
     }
@@ -508,6 +537,7 @@ export async function generateModule(params: {
 }): Promise<{
   primer: { title: string; content: Record<string, unknown>; learning_objectives: string[] };
   task: { title: string; content: Record<string, unknown>; learning_objectives: string[] };
+  safety_reminder: string;
 }> {
   const { subject, gradeBand, challengeType, difficultyTier, locationType, topic, tags, lessonPlanText } = params;
 
@@ -546,6 +576,8 @@ Generate:
    - Include 3-4 progressive hints
    - Learning objectives (1-2 specific skills practiced)
 
+${FINDBOT_SAFETY_RULES}
+
 Format as JSON:
 {
   "primer": {"title": "...", "content": {...}, "learning_objectives": [...]},
@@ -569,7 +601,7 @@ Format as JSON:
         nonEmptyString(parsed?.task?.title) &&
         nonEmptyString(parsed?.task?.content?.question)
       ) {
-        return parsed;
+        return { ...parsed, safety_reminder: FINDBOT_CHECK_REMINDER };
       }
     }
   } catch {
@@ -601,6 +633,7 @@ export async function recommendHunt(params: {
   description: string;
   theme_narrative: string;
   stops: { task_id: string; primer_id: string; sort_order: number; suggested_clue: string; clue_hints: string[] }[];
+  safety_reminder: string;
 }> {
   const { availableTasks, availablePrimers, pairingHistory, huntSpec } = params;
 
@@ -634,6 +667,8 @@ Rules:
 7. Create a cohesive hunt title, description, and narrative
 8. Write every title, clue and hint in a voice that fits the players. Library content may be written for younger students; for adults, keep the facts but make the clues and narrative feel grown-up
 
+${FINDBOT_SAFETY_RULES}
+
 Format as JSON:
 {
   "title": "...",
@@ -662,6 +697,7 @@ Format as JSON:
           description: nonEmptyString(parsed.description),
           theme_narrative: nonEmptyString(parsed.theme_narrative),
           stops,
+          safety_reminder: FINDBOT_CHECK_REMINDER,
         };
       }
     }

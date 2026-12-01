@@ -196,9 +196,10 @@ describe("watchLocation / getCurrentLocation on the web", () => {
     const onError = vi.fn();
     const stop = watchLocation(onFix, onError, { enableHighAccuracy: true });
     expect(geo.watchPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), { enableHighAccuracy: true });
-    success!({ coords: { latitude: 1, longitude: 2, accuracy: 3 } });
+    success!({ coords: { latitude: 1, longitude: 2, accuracy: 3, speed: 2.5 } });
     failure!({ code: 1 });
-    expect(onFix).toHaveBeenCalledWith({ latitude: 1, longitude: 2, accuracy: 3 });
+    // The device's own speed is passed through for the speed check (plan 8.6).
+    expect(onFix).toHaveBeenCalledWith({ latitude: 1, longitude: 2, accuracy: 3, speed: 2.5 });
     expect(onError).toHaveBeenCalledWith("denied");
     stop();
     expect(geo.clearWatch).toHaveBeenCalledWith(7);
@@ -221,7 +222,7 @@ describe("watchLocation / getCurrentLocation in the iOS app", () => {
     plugins.resolveWatch!();
     await flush();
     plugins.watchCallback!({ coords: { latitude: 5, longitude: 6, accuracy: null } });
-    expect(onFix).toHaveBeenCalledWith({ latitude: 5, longitude: 6, accuracy: null });
+    expect(onFix).toHaveBeenCalledWith({ latitude: 5, longitude: 6, accuracy: null, speed: null });
     stop();
     expect(plugins.cleared).toEqual(["w1"]);
   });
@@ -250,7 +251,7 @@ describe("watchLocation / getCurrentLocation in the iOS app", () => {
 
   it("getCurrentLocation resolves a fix or a LocationError", async () => {
     stubNative();
-    await expect(getCurrentLocation()).resolves.toEqual({ latitude: 40.25, longitude: -111.65, accuracy: 8 });
+    await expect(getCurrentLocation()).resolves.toEqual({ latitude: 40.25, longitude: -111.65, accuracy: 8, speed: null });
     plugins.currentError = { code: "OS-PLUG-GLOC-0010", message: "timeout" };
     await expect(getCurrentLocation()).rejects.toMatchObject({ kind: "timeout" });
     expect(locationSupported()).toBe(true);

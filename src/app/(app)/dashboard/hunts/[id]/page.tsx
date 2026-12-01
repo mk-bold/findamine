@@ -21,6 +21,8 @@ import { STUDY_HUNT_KEY } from "@/lib/hunts/delivery-lock";
 import { readClueDelivery, readClueOrders } from "@/lib/play/clue-delivery";
 import { NAVIGATION_HELP_LABELS, readNavigationHelp } from "@/lib/play/navigation-help";
 import { DifficultySettings } from "@/components/hunts/difficulty-settings";
+import { CREATOR_GUIDELINES_PATH } from "@/lib/constants/legal";
+import { HAZARD_LABELS, normalizeHazardFlags } from "@/lib/safety/hazards";
 
 interface HuntDetail {
   id: string;
@@ -160,10 +162,12 @@ export default function HuntDetailPage() {
     return result.ok;
   };
 
-  const handlePublish = async (safetyAffirmed = false) => {
+  // Called with no checks from the header button (opens the checklist), and
+  // with every ticked checklist id from PublishSafetyCheck.
+  const handlePublish = async (safetyChecks?: string[]) => {
     if (!hunt) return;
     const unpublishing = hunt.status !== "draft";
-    if (!unpublishing && !safetyAffirmed) {
+    if (!unpublishing && !safetyChecks) {
       setShowPublishCheck(true);
       return;
     }
@@ -179,7 +183,10 @@ export default function HuntDetailPage() {
     setActionLoading(true);
     const result = unpublishing
       ? await api(`/api/v1/hunts/${hunt.id}/unpublish`, { method: "POST" })
-      : await api(`/api/v1/hunts/${hunt.id}/publish`, jsonBody("POST", { safety_affirmed: true }));
+      : await api(
+          `/api/v1/hunts/${hunt.id}/publish`,
+          jsonBody("POST", { safety_affirmed: true, safety_checks: safetyChecks })
+        );
     if (result.ok) {
       succeed(
         unpublishing
@@ -312,13 +319,21 @@ export default function HuntDetailPage() {
   const deliveryKey = JSON.stringify([delivery, readClueOrders(hunt.metadata), deliveryStops, !!hunt.delivery_locked]);
   const difficulty = readNavigationHelp(hunt.metadata);
   const difficultyLocked = !isDraft || !!hunt.delivery_locked;
+  // Daylight only: the creator's own setting, or forced by any stop marked
+  // "Unlit at night" (the start route applies both).
+  const daylightChosen = hunt.metadata?.daylight_only === true;
+  const unlitStops = finds
+    .map((f, i) => ({ n: i + 1, flags: normalizeHazardFlags(f.locations?.hazard_flags) }))
+    .filter((s) => s.flags.includes("unlit_at_night"))
+    .map((s) => s.n);
+  const daylightOnly = daylightChosen || unlitStops.length > 0;
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-4">
       {showPublishCheck && (
         <PublishSafetyCheck
           busy={actionLoading}
-          onConfirm={() => handlePublish(true)}
+          onConfirm={(checks) => handlePublish(checks)}
           onCancel={closePublishCheck}
         />
       )}
@@ -350,7 +365,13 @@ export default function HuntDetailPage() {
             {hunt.estimated_duration_min && (
               <span className="text-xs text-gray-500">{hunt.estimated_duration_min} min</span>
             )}
+            {daylightOnly && (
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Daylight only</span>
+            )}
           </div>
+          <Link href={CREATOR_GUIDELINES_PATH} className="mt-1 inline-block text-xs text-brand hover:underline">
+            Creator guidelines: how to pick safe stops
+          </Link>
         </div>
 
         <div className="flex gap-2 flex-wrap">
@@ -509,6 +530,35 @@ export default function HuntDetailPage() {
               <span className="text-sm text-gray-700">Anxiety-Sensitive Mode</span>
               <span className="text-[11px] text-gray-400">(hides scores, leaderboards, timers)</span>
             </label>
+
+            {/* Daylight only */}
+            <div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={daylightChosen}
+                  disabled={actionLoading}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    const metadata = { ...(hunt.metadata || {}), daylight_only: on };
+                    saveHunt(
+                      { metadata },
+                      on ? "Daylight only turned on. Players can start this hunt only in daylight." : "Daylight only turned off."
+                    );
+                  }}
+                  className="rounded accent-green-600"
+                />
+                <span className="text-sm text-gray-700">Daylight only</span>
+                <span className="text-[11px] text-gray-400">(players can start the hunt only in daylight)</span>
+              </label>
+              <p className="mt-1 text-xs text-gray-500">
+                {unlitStops.length > 0
+                  ? `${unlitStops.length === 1 ? "Stop" : "Stops"} ${unlitStops.join(", ")} ${
+                      unlitStops.length === 1 ? "is" : "are"
+                    } marked "${HAZARD_LABELS.unlit_at_night}", so this hunt is daylight only either way.`
+                  : `A stop marked "${HAZARD_LABELS.unlit_at_night}" makes the hunt daylight only by itself.`}
+              </p>
+            </div>
 
             {/* Scoring Mode */}
             <div>

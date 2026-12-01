@@ -16,6 +16,7 @@ import { withoutClueOrders } from "@/lib/play/clue-delivery";
 import { withStudyFlagFor } from "@/lib/hunts/delivery-lock";
 import { withNewHuntScoring } from "@/lib/hunts/scoring-version";
 import { assertKnownNavigationHelp } from "./navigation-help-guard";
+import { creatorAgreementBlock } from "@/lib/legal/creator-agreement-gate";
 
 /** Catalogue rows without review bookkeeping (who reviewed/affirmed, notes) or assigned clue orders. */
 function publicRows(rows: unknown): unknown {
@@ -149,6 +150,12 @@ export async function POST(request: NextRequest) {
     assertKnownNavigationHelp(body.metadata);
 
     const supabase = await createSupabaseServiceClient();
+
+    // The one-time creator agreement (plan 7.1) must be on record at the
+    // current version. Admins and researchers are exempt. A failed lookup
+    // throws, so no hunt is created without the check.
+    const agreementBlock = await creatorAgreementBlock(supabase, user);
+    if (agreementBlock) return agreementBlock;
 
     const { data: hunt, error } = await supabase
       .from("hunts")
