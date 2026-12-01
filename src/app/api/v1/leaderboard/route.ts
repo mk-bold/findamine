@@ -122,12 +122,16 @@ function bestPerPlayer<T extends { user_id?: unknown }>(rows: ReadonlyArray<T>, 
   return best;
 }
 
-/** What a completed session is ordered by on a board. */
+/**
+ * What a completed session is ordered by on a board: score, then total solve
+ * time. The finish time is left out on purpose (decision D9): ranking who
+ * finished first would reward rushing between stops. Rows level on score and
+ * solve time stay tied (they share a rank on every board).
+ */
 function standingKey(row: Record<string, unknown>): StandingKey {
   return {
     score: (row.total_score as number | null) ?? 0,
     solveMs: typeof row.total_solve_ms === "number" ? row.total_solve_ms : null,
-    completedAt: typeof row.completed_at === "string" ? row.completed_at : null,
   };
 }
 
@@ -145,7 +149,7 @@ async function levelWith(
 ): Promise<{ ahead: number; tied: boolean }> {
   const { data } = await supabase
     .from("play_sessions")
-    .select("user_id, total_score, total_solve_ms, completed_at")
+    .select("user_id, total_score, total_solve_ms")
     .eq("hunt_id", huntId)
     .in("status", statuses)
     .eq("total_score", mine.score)
@@ -210,25 +214,28 @@ export async function GET(request: NextRequest) {
       const [user, { data: boardRows }, mySessionResult] = await Promise.all([
         authPromise,
         // Hunt-specific: join play_sessions for codenames. Ordered by score,
-        // then total solve time, then finish time (issue #11).
+        // then total solve time (issue #11). Not by finish time (D9): rows
+        // still level after that are a tie and share a rank. user_id only
+        // fixes the order tied rows are listed in, the same on every load,
+        // and says nothing about who was faster.
         supabase
           .from("play_sessions")
           .select(
-            "user_id, total_score, total_solve_ms, completed_at, codename, users(id, display_name, avatar_url, role, profile_visibility)"
+            "user_id, total_score, total_solve_ms, codename, users(id, display_name, avatar_url, role, profile_visibility)"
           )
           .eq("hunt_id", huntId)
           .in("status", statuses)
           .gt("total_score", minScore)
           .order("total_score", { ascending: false })
           .order("total_solve_ms", { ascending: true, nullsFirst: false })
-          .order("completed_at", { ascending: true, nullsFirst: false })
+          .order("user_id", { ascending: true })
           // Room for a player's second session (a replay) to be dropped below.
           .limit(runningTotal ? limit * 2 : limit),
         authPromise.then((u) =>
           u
             ? supabase
                 .from("play_sessions")
-                .select("total_score, total_solve_ms, completed_at")
+                .select("total_score, total_solve_ms")
                 .eq("hunt_id", huntId)
                 .eq("user_id", u.id)
                 .in("status", statuses)

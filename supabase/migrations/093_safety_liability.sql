@@ -1,8 +1,8 @@
 -- Safety and liability records (2026-12-01).
 --
 -- Plan: docs/SAFETY_LIABILITY_PLAN.md, decisions D1 to D21 (approved by Mark
--- 2026-12-01). Everything here is additive: new tables and new columns, no
--- existing row is rewritten.
+-- 2026-12-01). Sections 1 to 7 are additive: new tables and new columns, no
+-- existing row is rewritten. Section 8 replaces two leaderboard functions.
 --
 --   1. legal_acceptances        who agreed to which document version, when and
 --                               how (sign-up clickwrap D2, re-acceptance D3,
@@ -21,6 +21,8 @@
 --                               public /removal-request form (D19).
 --   7. account_age_signals      app-store age and parental-consent signals
 --                               (D21, Utah Code 13-76, from 2027-05-06).
+--   8. leaderboard tiebreak     overall_leaderboard and get_session_leaderboard
+--                               no longer rank by who finished first (D9).
 --
 -- Records are insert-only. Only the API (service role) writes them; a signed-in
 -- user can read their own rows, admins can read all, and nobody can update or
@@ -350,3 +352,80 @@ create policy "account_age_signals_select_own_or_admin" on public.account_age_si
   for select using (user_id = private.user_id() or private.user_role() = 'admin');
 
 revoke insert, update, delete, truncate on public.account_age_signals from anon, authenticated;
+
+-- ── 8. Leaderboard tiebreak without finish time (D9) ───────────
+-- Ranking who finished first rewards rushing between stops. Both functions
+-- are their migration 085 definitions with the finish-time tiebreak removed:
+-- equal totals are ordered by total solve time (timed only from "I'm ready"
+-- at each stop, so travel is never timed), then by a fixed id so the order is
+-- stable. create or replace keeps each function's grants.
+
+create or replace function public.overall_leaderboard(p_limit int default 25)
+returns table (
+  user_id uuid,
+  total_score bigint,
+  hunts_completed bigint,
+  display_name text,
+  avatar_url text,
+  role text,
+  best_codename text
+)
+language sql
+stable
+set search_path = public
+as $$
+  select
+    ps.user_id,
+    round(sum(public.comparable_score(coalesce(ps.total_score, 0), h.metadata)))::bigint as total_score,
+    count(*)::bigint as hunts_completed,
+    u.display_name,
+    u.avatar_url,
+    u.role,
+    -- Pick the most recently used codename for display
+    (select ps2.codename
+     from public.play_sessions ps2
+     where ps2.user_id = ps.user_id
+       and ps2.codename is not null
+       and ps2.status = 'completed'
+     order by ps2.completed_at desc nulls last
+     limit 1
+    ) as best_codename
+  from public.play_sessions ps
+  join public.users u on u.id = ps.user_id
+  left join public.hunts h on h.id = ps.hunt_id
+  where ps.status = 'completed'
+    and u.deleted_at is null
+  group by ps.user_id, u.display_name, u.avatar_url, u.role
+  order by
+    total_score desc,
+    case when count(ps.total_solve_ms) = count(*) then sum(ps.total_solve_ms) end asc nulls last,
+    ps.user_id
+  limit p_limit;
+$$;
+
+create or replace function public.get_session_leaderboard(
+  p_since timestamptz default null,
+  p_subject text default null,
+  p_limit int default 25
+)
+returns table(
+  user_id uuid,
+  total_score int,
+  display_name text
+) language sql stable set search_path = public as $$
+  select
+    ps.user_id,
+    round(public.comparable_score(coalesce(ps.total_score, 0), h.metadata))::int as total_score,
+    u.display_name
+  from public.play_sessions ps
+  left join public.users u on u.id = ps.user_id
+  left join public.hunts h on h.id = ps.hunt_id
+  where ps.status = 'completed'
+    and (p_since is null or ps.completed_at >= p_since)
+    and (p_subject is null or h.subject_domains @> array[p_subject])
+  order by total_score desc, ps.total_solve_ms asc nulls last, ps.id
+  limit greatest(1, least(coalesce(p_limit, 25), 100));
+$$;
+
+revoke all on function public.get_session_leaderboard(timestamptz, text, int) from public, anon, authenticated;
+grant execute on function public.get_session_leaderboard(timestamptz, text, int) to service_role;

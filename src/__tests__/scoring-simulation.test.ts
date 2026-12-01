@@ -178,7 +178,7 @@ describe("scoring simulation: 60 players, 4 stops", () => {
 
   it("the tiebreak separates the all-correct group completely", () => {
     const keys = cleanPlayers
-      .map((p) => ({ score: p.v2, solveMs: p.solveMs, completedAt: null }))
+      .map((p) => ({ score: p.v2, solveMs: p.solveMs }))
       .sort(compareStanding);
     expect(new Set(boardRanks(keys, { splitTies: true })).size).toBe(PLAYERS);
   });
@@ -191,7 +191,7 @@ describe("scoring simulation: 60 players, 4 stops", () => {
 
   it("the tiebreak separates everyone who is left level on score", () => {
     const keys = players
-      .map((p) => ({ score: p.v2, solveMs: p.solveMs, completedAt: null }))
+      .map((p) => ({ score: p.v2, solveMs: p.solveMs }))
       .sort(compareStanding);
     const ranks = boardRanks(keys, { splitTies: true });
     expect(new Set(ranks).size).toBe(PLAYERS);
