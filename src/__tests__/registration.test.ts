@@ -8,6 +8,7 @@ import {
   wasCreatedDuringRequest,
   asksFullName,
   resolveSignupFullName,
+  normalizeFullName,
   FULL_NAME_MAX,
 } from "@/lib/utils/registration";
 
@@ -107,6 +108,20 @@ describe("full name at sign-up", () => {
     }
   });
 
+  it("treats a name made only of invisible format characters as empty", () => {
+    for (const invisible of ["​‌‍⁠﻿", " ​ ­‮ ", "⁡⁢⁣⁤"]) {
+      expect(normalizeFullName(invisible)).toBe("");
+      expect(resolveSignupFullName("adult", invisible)).toEqual({ ok: false, message: "Please enter your full name" });
+    }
+  });
+
+  it("strips invisible characters from a real name before trimming and collapsing", () => {
+    expect(normalizeFullName("﻿ Ana​ ​ Lima⁠ ")).toBe("Ana Lima");
+    expect(resolveSignupFullName("adult", "​Ana Lima")).toEqual({ ok: true, value: "Ana Lima" });
+    expect(normalizeFullName(undefined)).toBe("");
+    expect(normalizeFullName(42)).toBe("");
+  });
+
   it("caps the length", () => {
     expect(resolveSignupFullName("adult", "x".repeat(FULL_NAME_MAX)).ok).toBe(true);
     expect(resolveSignupFullName("adult", "x".repeat(FULL_NAME_MAX + 1)).ok).toBe(false);
@@ -115,5 +130,15 @@ describe("full name at sign-up", () => {
   it("drops anything a teen client sends", () => {
     expect(resolveSignupFullName("teen", "Tia Moss")).toEqual({ ok: true, value: null });
     expect(resolveSignupFullName("teen", undefined)).toEqual({ ok: true, value: null });
+  });
+});
+
+describe("normalizeFullName keeps joiners that real names need", () => {
+  it("keeps ZWNJ inside a Persian name, but a joiner-only name is empty", async () => {
+    const { normalizeFullName } = await import("@/lib/utils/registration");
+    const persian = "می‌رزا"; // mi‌rza with ZWNJ
+    expect(normalizeFullName(persian)).toBe(persian);
+    expect(normalizeFullName("‍‌ ​")).toBe("");
+    expect(normalizeFullName("Ann​ Lee")).toBe("Ann Lee");
   });
 });
