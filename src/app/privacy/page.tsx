@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage, { ContactEmail, LegalSection } from "@/components/legal/legal-page";
-import { OPERATOR_LEGAL_NAME, OPERATOR_NAME, SITE_DOMAIN, TERMS_PATH } from "@/lib/constants/legal";
+import {
+  OPERATOR_LEGAL_FORM,
+  OPERATOR_LEGAL_NAME,
+  OPERATOR_NAME,
+  REMOVAL_REQUEST_PATH,
+  SITE_DOMAIN,
+  TERMS_PATH,
+} from "@/lib/constants/legal";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -13,6 +20,12 @@ export const metadata: Metadata = {
  * Every statement below was checked against the code (see the PR notes for
  * the file each one comes from). If a feature changes what it collects or who
  * receives it, update this page and LAST_UPDATED in lib/constants/legal.ts.
+ *
+ * DRAFT for attorney review: the safety and agreement records (plan section
+ * 6) and the operator name (D1) ship with the new Terms of Use, not before
+ * (D20). Square brackets mark points the attorney still has to settle. The
+ * research study wording (section 5) is tied to the IRB approval and is
+ * unchanged.
  */
 const SECTIONS = [
   { id: "collect", title: "What we collect" },
@@ -39,8 +52,9 @@ export default function PrivacyPolicyPage() {
             {OPERATOR_NAME} ({SITE_DOMAIN}) is a location-based game: you follow clues to real places,
             complete challenges there, and earn points alone or with a team. This policy explains what
             information the {OPERATOR_NAME} app and website collect, why, who else handles it, and the
-            choices you have. {OPERATOR_NAME} is run by {OPERATOR_LEGAL_NAME}, who is responsible
-            for your information; &quot;we&quot; in this policy means {OPERATOR_LEGAL_NAME}.
+            choices you have. {OPERATOR_NAME} is run by {OPERATOR_LEGAL_NAME}, {OPERATOR_LEGAL_FORM},
+            which is responsible for your information. &quot;We&quot; in this policy means
+            {" "}{OPERATOR_LEGAL_NAME}.
           </p>
           <p>
             <strong>The short version:</strong>{" "}we collect what the game needs to work. We do not sell
@@ -73,6 +87,10 @@ export default function PrivacyPolicyPage() {
           track your location when you are not playing a hunt. On the website&apos;s home page we
           also use the approximate region that our hosting provider derives from your internet
           connection to pick a background picture; that is not stored.</p>
+        <p>To warn you when a hunt will run past sunset, the app works out sunset times on your
+          device from a stop&apos;s position. To spot driving, the app reads the speed your device
+          reports while you navigate. Neither the speed nor the sunset calculation is sent to our
+          servers.</p>
         <p><strong>Photos.</strong>{" "}Some challenges ask for a photo, such as a selfie at a stop.
           Photos from teen and adult accounts are uploaded to private storage that is not publicly
           accessible. Photos taken on children&apos;s accounts (under 13) stay on the device and are
@@ -89,8 +107,9 @@ export default function PrivacyPolicyPage() {
           only record that an audio answer was given and how long it was.</p>
         <p><strong>Things you post.</strong>{" "}Team chat messages, kudos and shoutouts, social-wall
           posts, hunt reviews, team names, and, if you create hunts, the hunts, stops and clues you
-          publish. If you submit a hunt for the public catalogue, we also record that you confirmed
-          it is safe for its audience, and when.</p>
+          publish. If you submit a hunt for the public catalogue, we also record the safety
+          checklist you completed for it, and when (see &quot;Safety and agreement records&quot;
+          below).</p>
         <p><strong>Blocks and reports.</strong>{" "}If you block someone, we store who you blocked and
           when. If you report something, we store the report, the reason you chose, any comment you
           add and, where it can be looked up, who posted the reported item and a copy of its text
@@ -98,14 +117,40 @@ export default function PrivacyPolicyPage() {
           a moderator can review it even if the original is later changed or deleted. Reports about you are handled the same way. Only Findamine
           administrators can see reports. When a report comes in, they get an email alert that
           says only what kind of item was reported and why; it contains no reported content and
-          no names.</p>
+          no names. If you report a stop as unsafe, private or closed, we may tell the hunt&apos;s
+          creator what was reported about their stop, but not who reported it.</p>
         <p><strong>Gameplay.</strong>{" "}Hunts started and finished, answers to challenges, hints used,
           points, badges, leaderboard standing, and team membership.</p>
         <p><strong>How you use the app.</strong>{" "}We record events inside the app, such as pages
           visited, buttons used and settings changed, in our own database. This is first-party
-          only; we do not use outside analytics services. We also store, with your account, that
-          you acknowledged the safety notice shown before your first hunt, which version you saw,
-          and when.</p>
+          only; we do not use outside analytics services.</p>
+        <p><strong>Safety and agreement records.</strong>{" "}When you accept the Terms of Use, we
+          record which version you accepted and when. If you sign up as a parent, teacher or hunt
+          creator, we also record that you confirmed you are 18 or older. Each time you start a
+          hunt, we record that the safety reminder was shown, which version, which hunt-specific
+          warnings it included (for example &quot;it will be dark before you finish&quot;), that you
+          tapped to start, and when. If the app asks whether you are a passenger because your phone
+          was moving fast, we record your answer and when, but not your speed or where you were. If
+          you create hunts, we record the creator agreement you accepted the first time you made a
+          hunt, and the safety checklist you completed for each hunt, its version, and when. When a
+          {" "}{OPERATOR_NAME} reviewer approves or rejects a hunt, we record the reviewer&apos;s
+          checklist the same way. We keep these records so we can show what safety information
+          players and creators were given. <strong>We do not store your location, your IP address
+          or any device ID with these records.</strong></p>
+        <p><strong>App store age signals.</strong>{" "}Utah law requires app makers to check app
+          store age signals from May 6, 2027. Once the {OPERATOR_NAME} app reads them, the Apple
+          App Store or Google Play may tell us your age range (under 13, 13 to 15, 16 to 17, or
+          adult) and whether a parent has given verified consent for you to use the app. We will
+          store the age range, the consent status, which store sent it, and when. The store
+          sends an age range, not your date of birth. We use these signals only to check your age
+          group and whether a parent has agreed, as state app store laws require.</p>
+        <p><strong>Requests from property owners.</strong>{" "}If you ask us to move or remove a hunt
+          stop, through our <Link href={REMOVAL_REQUEST_PATH} className="text-brand hover:underline">
+          removal request form</Link>{" "}or by email, we keep what you send: your name and email
+          address, your connection to the place (for example owner, manager, resident or
+          neighbor), the place, your reason and any details you add. You do not need a
+          {" "}{OPERATOR_NAME} account to send one. Only {OPERATOR_NAME} administrators can see these
+          requests, and we use them only to handle your request and reply to you.</p>
         <p><strong>Security and abuse-prevention data.</strong>{" "}When you use the app our servers
           receive your IP address and browser or device type. We use them to limit request rates,
           to detect automated or abusive traffic, and to block it. Where we store an IP address for
@@ -235,6 +280,12 @@ export default function PrivacyPolicyPage() {
           give more information than a game activity reasonably needs. When a parent deletes their
           own account, the child and teen accounts that parent created are deleted with it (see
           section 8).</p>
+        <p>When a child starts a hunt, we record only which hunt it was, which version of the
+          safety reminder was shown, that &quot;A grown-up is with me. Let&apos;s go!&quot; was
+          tapped, and when. We do not store the child&apos;s location with it.</p>
+        <p>{OPERATOR_LEGAL_NAME} is the operator responsible for children&apos;s information in
+          {" "}{OPERATOR_NAME}. You can reach us at <ContactEmail />. [Mailing address and phone
+          number to be added.]</p>
         <p><strong>Teens (13 to 17)</strong>{" "}can create their own accounts. They are not eligible
           for the research study.</p>
       </LegalSection>
@@ -285,12 +336,20 @@ export default function PrivacyPolicyPage() {
           <li><strong>Keep consent records</strong>{" "}reduced to the date, the version and whether
             consent was given, with the signer&apos;s name, IP address and verification details
             erased, and keep an internal record that the deletion happened.</li>
+          {/* D17: today's behavior. The attorney may set a retention period (plan Q9); if so,
+              change migration 093 and this bullet together. */}
+          <li><strong>Keep agreement records</strong>{" "}(section 1), attributed only to
+            &quot;Deleted user&quot;: which document and version was accepted, and when. The record
+            of each hunt&apos;s safety reminder is deleted with your play history.</li>
         </ul>
         <p>If you are a parent, the child and teen accounts you created are deleted in the same
           way. If you want a hunt you made taken down, delete it before you delete your account, or
           contact us. Research data that has already been de-identified for analysis cannot be
           linked back to you. If you have a question about a specific piece of data, contact
           us.</p>
+        <p>We keep requests from property owners, including the sender&apos;s name and email
+          address, for [period] after we have dealt with them, as a record of what was asked and
+          what we did.</p>
       </LegalSection>
 
       <LegalSection id="security" title="9. Security">
@@ -310,6 +369,10 @@ export default function PrivacyPolicyPage() {
 
       <LegalSection id="contact" title="11. Contact us">
         <p>Questions, requests or concerns about privacy: <ContactEmail />.</p>
+        <p>If a hunt stop is on or next to your property and you want it moved, use our{" "}
+          <Link href={REMOVAL_REQUEST_PATH} className="text-brand hover:underline">removal request
+          form</Link>{" "}or email us with the address. We hide the stop from new players while we
+          look into it.</p>
       </LegalSection>
     </LegalPage>
   );
