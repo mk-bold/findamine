@@ -11,11 +11,13 @@ import {
   CATEGORIES,
   PROFILE_FIELDS,
   VISIBILITY_LABELS,
+  resolveFieldLevel,
   type VisibilityLevel,
 } from "@/lib/utils/privacy";
 import { eventEnvelope } from "@/lib/telemetry/envelope";
 
-// Ordinal restrictiveness: higher = more private. Unset is treated as "everyone".
+// Ordinal restrictiveness: higher = more private. Unset resolves as enforcement
+// resolves it: "everyone", except HIDDEN_WHEN_UNSET fields (the full name: "nobody").
 const ORDINAL: Record<VisibilityLevel, number> = {
   everyone: 0,
   class: 1,
@@ -31,8 +33,8 @@ export interface FieldDelta {
   to: string | null;
 }
 
-function rank(level: string | null | undefined): number {
-  return ORDINAL[level as VisibilityLevel] ?? 0;
+function rank(field: string, level: string | null | undefined): number {
+  return ORDINAL[level as VisibilityLevel] ?? ORDINAL[resolveFieldLevel({}, null, undefined, field)];
 }
 
 /** Per-field diff over the union of keys; only fields whose value changed. */
@@ -57,8 +59,8 @@ export function classifyChange(deltas: FieldDelta[]): ChangeDirection {
   let tighten = false;
   let loosen = false;
   for (const d of deltas) {
-    const f = rank(d.from);
-    const t = rank(d.to);
+    const f = rank(d.field, d.from);
+    const t = rank(d.field, d.to);
     if (t > f) tighten = true;
     else if (t < f) loosen = true;
   }

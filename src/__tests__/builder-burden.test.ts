@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   recommend: vi.fn(),
   clue: vi.fn(),
   module: vi.fn(),
+  content: vi.fn(),
+  pairings: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, back: () => {} }) }));
@@ -29,7 +31,13 @@ vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   getAuthUser: async () => h.user,
 }));
 vi.mock("@/lib/utils/rate-limit", () => ({ aiLimiter: { check: async () => {} } }));
-vi.mock("@/lib/services/findbot", () => ({ recommendHunt: h.recommend, generateClueWithHints: h.clue, generateModule: h.module }));
+vi.mock("@/lib/services/findbot", () => ({
+  recommendHunt: h.recommend,
+  generateClueWithHints: h.clue,
+  generateModule: h.module,
+  generateContent: h.content,
+  suggestPairings: h.pairings,
+}));
 
 import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 import { AI_REQUIRED_CHOICES, CHOOSE_ONE, MANUAL_REQUIRED_CHOICES, missingChoices } from "@/lib/hunts/new-hunt-choices";
@@ -41,6 +49,8 @@ import NewHuntForm from "@/components/hunts/new-hunt-form";
 import { POST } from "@/app/api/v1/ai/recommend-hunt/route";
 import { POST as generateCluePOST } from "@/app/api/v1/ai/generate-clue/route";
 import { POST as generateModulePOST } from "@/app/api/v1/ai/generate-module/route";
+import { POST as contentPOST } from "@/app/api/v1/ai/content/route";
+import { POST as suggestPairingsPOST } from "@/app/api/v1/ai/suggest-pairings/route";
 
 const noop = () => {};
 const render = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(el);
@@ -220,5 +230,58 @@ describe("stop-editor AI routes (generate-clue, generate-module) gate", () => {
         expect(status).not.toBe(401);
       }
     }
+  });
+});
+
+describe("builder AI routes (content, suggest-pairings) gate", () => {
+  const library = { is_library: true, deleted_at: null, subject_domain: "science_nature", tags: [], difficulty_rating: 3 };
+  const LIBRARY_TASK = { ...library, id: "t1", title: "Task", challenge_type: "short_answer", location_type: "any" };
+  const LIBRARY_PRIMER = { ...library, id: "p1", title: "Primer" };
+  const routes = [
+    { name: "content", post: contentPOST, body: { content_type: "clue", location_name: "Library" } },
+    { name: "suggest-pairings", post: suggestPairingsPOST, body: { subject: "science_nature", count: 3 } },
+  ];
+  const req = (name: string, body: unknown) =>
+    new NextRequest(`http://localhost:3000/api/v1/ai/${name}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  beforeEach(() => {
+    h.content.mockReset().mockResolvedValue({ text: "ok" });
+    h.pairings.mockReset().mockResolvedValue({ pairings: [] });
+    installDouble({}); // no tables: a forbidden caller must be refused before any read
+  });
+
+  it("refuses hunt creators, teachers and players with 403 before any AI call or read", async () => {
+    for (const { name, post, body } of routes) {
+      for (const role of ["hunt_creator", "teacher", "adult"]) {
+        h.user = { id: "u1", auth_id: "a1", role };
+        const res = await post(req(name, body));
+        expect(res.status).toBe(403);
+        // Players stop at requireRole; creators and teachers reach the AI gate.
+        if (role !== "adult") expect((await res.json()).error).toContain("not available for this account");
+      }
+    }
+    expect(h.content).not.toHaveBeenCalled();
+    expect(h.pairings).not.toHaveBeenCalled();
+  });
+
+  it("still returns 401 to signed-out callers", async () => {
+    h.user = null;
+    for (const { name, post, body } of routes) expect((await post(req(name, body))).status).toBe(401);
+  });
+
+  it("lets admins and researchers through to the AI call", async () => {
+    for (const { name, post, body } of routes) {
+      for (const role of ["admin", "researcher"]) {
+        h.user = { id: "u1", auth_id: "a1", role };
+        installDouble({ tasks: [LIBRARY_TASK], primers: [LIBRARY_PRIMER] });
+        expect((await post(req(name, body))).status).toBe(200);
+      }
+    }
+    expect(h.content).toHaveBeenCalledTimes(2);
+    expect(h.pairings).toHaveBeenCalledTimes(2);
   });
 });

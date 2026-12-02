@@ -29,7 +29,7 @@ import { ownsNormExposure } from "@/lib/services/class-norms";
 import { parseAvatarUrl } from "@/lib/media/avatar-url";
 import { removeReplacedAvatar } from "@/lib/media/avatar-display";
 import { logger } from "@/lib/utils/logger";
-import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
+import { asksFullName, FULL_NAME_MAX, normalizeFullName } from "@/lib/utils/registration";
 
 interface PrivacyMeta {
   duration_ms?: number;
@@ -98,8 +98,7 @@ export async function PUT(request: NextRequest) {
 
     // Full name (stored as metadata.real_name) is never collected from a
     // child or teen; they may only clear one that is already stored.
-    const requestedRealName =
-      typeof body.real_name === "string" ? body.real_name.trim().replace(/\s+/g, " ") : "";
+    const requestedRealName = normalizeFullName(body.real_name);
     if (requestedRealName && !asksFullName(user.role)) {
       throw new ApiError(400, "Full name isn't collected for this account");
     }

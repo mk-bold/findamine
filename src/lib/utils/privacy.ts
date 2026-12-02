@@ -83,9 +83,18 @@ export function overridesEqual(
 
 /**
  * The level that applies to one viewer for one field: the viewer's override if
- * present and valid, else the audience level (unset → "everyone", matching
- * canViewField). Pure.
+ * present and valid, else the audience level. An unset field is "everyone",
+ * except the fields in HIDDEN_WHEN_UNSET, which are "nobody". Pure.
  */
+/**
+ * Fields that start hidden from everyone ("nobody") in every study arm and
+ * age band, and stay hidden while unset (for example in the neutral arm, where
+ * nothing is pre-selected). The full name is collected from every adult at
+ * sign-up (2026-11-29), so it must never be shown until its owner chooses to
+ * share it. The privacy page tip and the privacy policy both promise this.
+ */
+export const HIDDEN_WHEN_UNSET: readonly string[] = ["real_name"];
+
 export function resolveFieldLevel(
   visibility: Record<string, string> | undefined,
   overrides: VisibilityOverrides | null | undefined,
@@ -97,7 +106,8 @@ export function resolveFieldLevel(
     if (isVisibilityLevel(level)) return level;
   }
   const base = (visibility || {})[fieldKey];
-  return isVisibilityLevel(base) ? base : "everyone";
+  if (isVisibilityLevel(base)) return base;
+  return HIDDEN_WHEN_UNSET.includes(fieldKey) ? "nobody" : "everyone";
 }
 
 export interface ProfileField {
@@ -141,7 +151,7 @@ export const PROFILE_FIELDS: ProfileField[] = [
     educationalTip: "Your full name is private by default. Only share it if you want people outside your team to know who you are.",
     defaultKids: "nobody",
     defaultTeens: "nobody",
-    defaultAdults: "class",
+    defaultAdults: "nobody",
   },
   {
     key: "personality_scores",
@@ -213,8 +223,9 @@ export const CATEGORIES = [
  *
  * With a `defaultCondition` (the experiment's privacy_default treatment):
  *   private → every field "nobody"
- *   public  → every field "everyone"
- *   neutral → empty map (no pre-selection; user must choose on first use)
+ *   public  → every field "everyone", except HIDDEN_WHEN_UNSET fields ("nobody")
+ *   neutral → empty map (no pre-selection; user must choose on first use;
+ *             HIDDEN_WHEN_UNSET fields are enforced as "nobody" while unset)
  * Without one (or "age_band"), falls back to age-band defaults.
  */
 export function getDefaults(
@@ -225,7 +236,9 @@ export function getDefaults(
     return Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, "nobody" as VisibilityLevel]));
   }
   if (defaultCondition === "public") {
-    return Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, "everyone" as VisibilityLevel]));
+    return Object.fromEntries(
+      PROFILE_FIELDS.map((f) => [f.key, (HIDDEN_WHEN_UNSET.includes(f.key) ? "nobody" : "everyone") as VisibilityLevel])
+    );
   }
   if (defaultCondition === "neutral") {
     return {};

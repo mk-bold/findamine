@@ -273,6 +273,20 @@ export function surveyWaves(
   });
 }
 
+/**
+ * The waves a participant is shown on their study page. A wave whose survey
+ * is not configured yet (two-week IDs come from the environment) is left out:
+ * otherwise it reads "Opens <date>" and then never opens. A wave already
+ * marked finished stays listed. Pilot (four-wave) IDs are built in, so the
+ * pilot list is unchanged. Researcher views use surveyWaves directly.
+ */
+export function participantVisibleWaves(
+  waves: readonly WaveView[],
+  config: TwoWaveConfig | null = twoWaveConfig()
+): WaveView[] {
+  return waves.filter((w) => w.status === "done" || surveyIdFor(w.wave, config) !== null);
+}
+
 export function isQualtricsWave(value: unknown): value is QualtricsWave {
   return typeof value === "string" && (QUALTRICS_WAVES as readonly string[]).includes(value);
 }

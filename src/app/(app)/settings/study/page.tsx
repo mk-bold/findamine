@@ -61,13 +61,18 @@ export default function StudyPage() {
               Surveys open in your browser. Your Study ID is filled in for you. When you’re done, come back
               and tap “I finished it”.
             </p>
-            <ul className="divide-y divide-gray-100">
-              {state.waves
-                .filter((w) => w.status !== "not_assigned")
-                .map((w) => (
-                  <WaveRow key={w.wave} wave={w} onOpen={openWave} onDone={markDone} />
-                ))}
-            </ul>
+            {state.waves.some((w) => w.status !== "not_assigned") ? (
+              <ul className="divide-y divide-gray-100">
+                {state.waves
+                  .filter((w) => w.status !== "not_assigned")
+                  .map((w) => (
+                    <WaveRow key={w.wave} wave={w} onOpen={openWave} onDone={markDone} />
+                  ))}
+              </ul>
+            ) : (
+              // The server leaves out surveys that are not set up yet.
+              <p className="text-sm text-gray-500">No surveys yet. You’ll get a notification when one opens.</p>
+            )}
           </section>
           <section
             aria-labelledby="leave-heading"
