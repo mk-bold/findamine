@@ -6,6 +6,9 @@ import {
   t2OpenDay,
   waveOpensAt,
   DEFAULT_T2_OPEN_DAY,
+  MID_OPEN_FINDS,
+  T2_OPEN_FINDS,
+  notYetText,
   type ParticipantSurveyState,
   type QualtricsWave,
 } from "@/lib/research/qualtrics";
@@ -15,6 +18,7 @@ import { screenPath, huntIdFromPath, redactErrorText } from "@/lib/telemetry/cli
 import { toEventRow } from "@/lib/telemetry/event-row";
 import { daysBetween, qualtricsValues, QUALTRICS_COLUMN_HEADERS } from "@/lib/services/pilot-export";
 import { escapeField } from "@/lib/services/research-export";
+import { distinctFindTimes } from "@/lib/services/qualtrics-surveys";
 
 const ENROLLED = "2026-11-16T15:00:00.000Z";
 const DAY = 86_400_000;
@@ -69,6 +73,17 @@ describe("balanced survey halves", () => {
   });
 });
 
+describe("study page text for surveys not open yet", () => {
+  const fmt = (iso: string) => iso.slice(0, 10);
+  it("names the find that opens Survey 2 and 3, not a date", () => {
+    expect(notYetText({ wave: "MID", opens_at: null }, fmt)).toBe("Opens after your 3rd find");
+    expect(notYetText({ wave: "T2", opens_at: "2026-12-30T00:00:00.000Z" }, fmt)).toBe(
+      "Opens after your 6th find, or on 2026-12-30"
+    );
+    expect(notYetText({ wave: "T1", opens_at: null }, fmt)).toBe("Opens later");
+  });
+});
+
 describe("Qualtrics schedule", () => {
   it("defaults T2 to day 28 and accepts a sane override", () => {
     expect(t2OpenDay({})).toBe(DEFAULT_T2_OPEN_DAY);
@@ -77,13 +92,40 @@ describe("Qualtrics schedule", () => {
     expect(t2OpenDay({ QUALTRICS_T2_DAY: "0" })).toBe(28);
   });
 
-  it("opens T0 at enrollment, T1 at the first privacy view, MID at day 14, T2 at the T2 day", () => {
-    const s = { enrolledAt: ENROLLED, midSurvey: true, firstPrivacyViewAt: "2026-11-16T16:00:00.000Z" };
+  it("opens T0 at enrollment, T1 at the first privacy view, MID at the 3rd find, T2 at the 6th find", () => {
+    const finds = [1, 2, 3, 4, 5, 6].map((d) => at(d).toISOString());
+    const s = { enrolledAt: ENROLLED, midSurvey: true, firstPrivacyViewAt: "2026-11-16T16:00:00.000Z", findCompletedAts: finds };
+    expect(MID_OPEN_FINDS).toBe(3);
+    expect(T2_OPEN_FINDS).toBe(6);
     expect(waveOpensAt("T0", s, 28)).toBe(ENROLLED);
     expect(waveOpensAt("T1", s, 28)).toBe("2026-11-16T16:00:00.000Z");
-    expect(waveOpensAt("MID", s, 28)).toBe(at(14).toISOString());
-    expect(waveOpensAt("T2", s, 28)).toBe(at(28).toISOString());
-    expect(waveOpensAt("MID", { ...s, midSurvey: false }, 28)).toBeNull();
+    expect(waveOpensAt("MID", s, 28)).toBe(at(3).toISOString());
+    expect(waveOpensAt("T2", s, 28)).toBe(at(6).toISOString());
+    // The consent promises Survey 2 to everyone, so the mid_survey flag no longer gates it.
+    expect(waveOpensAt("MID", { ...s, midSurvey: false }, 28)).toBe(at(3).toISOString());
+  });
+
+  it("waits for finds: MID never opens below 3, T2 falls back to the T2 day so everyone reaches the debrief", () => {
+    const two = { enrolledAt: ENROLLED, midSurvey: true, firstPrivacyViewAt: null, findCompletedAts: [at(1), at(2)].map((d) => d.toISOString()) };
+    expect(waveOpensAt("MID", two, 28)).toBeNull();
+    expect(waveOpensAt("T2", two, 28)).toBe(at(28).toISOString());
+    expect(waveOpensAt("MID", { ...two, findCompletedAts: undefined }, 28)).toBeNull();
+    expect(waveOpensAt("T2", { ...two, findCompletedAts: undefined }, 10)).toBe(at(10).toISOString());
+    // A 6th find after the fallback day does not delay T2.
+    const late = { ...two, findCompletedAts: [1, 2, 3, 4, 5, 40].map((d) => at(d).toISOString()) };
+    expect(waveOpensAt("T2", late, 28)).toBe(at(28).toISOString());
+  });
+
+  it("counts each find once, from enrolling on, in time order", () => {
+    const enrolledMs = new Date(ENROLLED).getTime();
+    const rows = [
+      { find_id: "b", completed_at: at(2).toISOString() },
+      { find_id: "a", completed_at: at(1).toISOString() },
+      { find_id: "a", completed_at: at(3).toISOString() },
+      { find_id: "c", completed_at: at(-1).toISOString() },
+      { find_id: "d", completed_at: "not a date" },
+    ];
+    expect(distinctFindTimes(rows, enrolledMs)).toEqual([at(1).toISOString(), at(2).toISOString()]);
   });
 
   it("puts the Study ID in every link and peou=1 only on T2 for the PEOU half", () => {
@@ -98,8 +140,13 @@ describe("Qualtrics schedule", () => {
     expect(link("T2", false).searchParams.has("peou")).toBe(false);
   });
 
-  it("reports open, not-yet, done and not-assigned waves", () => {
-    const waves = surveyWaves(state({ firstPrivacyViewAt: null, markedDone: new Set(["T0"]) }), at(15), 28);
+  it("reports open, not-yet and done waves", () => {
+    const threeFinds = [1, 2, 3].map((d) => at(d).toISOString());
+    const waves = surveyWaves(
+      state({ firstPrivacyViewAt: null, markedDone: new Set(["T0"]), findCompletedAts: threeFinds }),
+      at(4),
+      28
+    );
     const by = Object.fromEntries(waves.map((w) => [w.wave, w]));
     expect(by.T0.status).toBe("done");
     expect(by.T0.url).toBeNull();
@@ -109,8 +156,11 @@ describe("Qualtrics schedule", () => {
     expect(by.MID.url).toContain("sid=FM-ABC234");
     expect(by.T2.status).toBe("not_yet");
 
-    const noMid = surveyWaves(state({ midSurvey: false }), at(15), 28);
-    expect(noMid.find((w) => w.wave === "MID")?.status).toBe("not_assigned");
+    // Everyone gets MID now, including the old mid_survey=false half.
+    const noFlag = surveyWaves(state({ midSurvey: false, findCompletedAts: threeFinds }), at(4), 28);
+    expect(noFlag.find((w) => w.wave === "MID")?.status).toBe("open");
+    const twoFinds = surveyWaves(state({ findCompletedAts: threeFinds.slice(0, 2) }), at(4), 28);
+    expect(twoFinds.find((w) => w.wave === "MID")?.status).toBe("not_yet");
   });
 });
 

@@ -80,7 +80,25 @@ export interface LaunchRow {
 }
 
 /**
- * Survey state for many enrollments in three paginated reads (not three per
+ * When each distinct find was first completed at or after enrolling, ascending.
+ * A replayed find counts once. Exported for tests.
+ */
+export function distinctFindTimes(
+  rows: readonly { find_id: string; completed_at: string }[],
+  enrolledMs: number
+): string[] {
+  const firstByFind = new Map<string, number>();
+  for (const r of rows) {
+    const ms = Date.parse(r.completed_at);
+    if (!Number.isFinite(ms) || ms < enrolledMs) continue;
+    const prev = firstByFind.get(r.find_id);
+    if (prev === undefined || ms < prev) firstByFind.set(r.find_id, ms);
+  }
+  return [...firstByFind.values()].sort((a, b) => a - b).map((ms) => new Date(ms).toISOString());
+}
+
+/**
+ * Survey state for many enrollments in a few paginated reads (not several per
  * participant), so the daily cron and the export stay inside their time limit
  * at full cohort size. The first privacy_view counts any reason, including
  * the welcome tour: the tour shows the settings page too.
@@ -91,7 +109,7 @@ export async function loadSurveyStates(
 ): Promise<{ states: Map<string, ParticipantSurveyState>; launches: LaunchRow[] }> {
   const userIds = enrollments.map((e) => e.user_id);
   const studyIds = [...new Set(enrollments.map((e) => e.study_id))];
-  const [views, launches] = await Promise.all([
+  const [views, launches, sessions] = await Promise.all([
     fetchAllByIds<{ user_id: string; created_at: string }>(userIds, (ids, from, to) =>
       supabase
         .from("privacy_events")
@@ -112,7 +130,32 @@ export async function loadSurveyStates(
         .order("id", { ascending: true })
         .range(from, to)
     ),
+    fetchAllByIds<{ id: string; user_id: string }>(userIds, (ids, from, to) =>
+      supabase.from("play_sessions").select("id, user_id").in("user_id", ids).order("id", { ascending: true }).range(from, to)
+    ),
   ]);
+
+  // Completed finds open MID and T2 (see MID_OPEN_FINDS).
+  const userBySession = new Map(sessions.map((s) => [s.id, s.user_id]));
+  const finds = await fetchAllByIds<{ play_session_id: string; find_id: string; completed_at: string }>(
+    [...userBySession.keys()],
+    (ids, from, to) =>
+      supabase
+        .from("find_completions")
+        .select("play_session_id, find_id, completed_at")
+        .in("play_session_id", ids)
+        .not("completed_at", "is", null)
+        .order("completed_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+  );
+  const findsByUser = new Map<string, { find_id: string; completed_at: string }[]>();
+  for (const f of finds) {
+    const userId = userBySession.get(f.play_session_id);
+    if (!userId) continue;
+    if (!findsByUser.has(userId)) findsByUser.set(userId, []);
+    findsByUser.get(userId)!.push(f);
+  }
 
   const viewsByUser = groupByUser(views);
   const doneByUser = new Map<string, Set<QualtricsWave>>();
@@ -134,6 +177,7 @@ export async function loadSurveyStates(
       midSurvey: e.mid_survey,
       peouBlock: e.peou_block,
       firstPrivacyViewAt: firstView?.created_at ?? null,
+      findCompletedAts: distinctFindTimes(findsByUser.get(e.user_id) ?? [], enrolledMs),
       markedDone: done,
     });
   }

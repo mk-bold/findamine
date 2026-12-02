@@ -5,6 +5,7 @@ import { ClipboardList, Copy, Check, ExternalLink } from "lucide-react";
 import { BackButton } from "@/components/ui/back-button";
 import { useStudySurveys, type StudyWave } from "@/components/study/use-study-surveys";
 import { CONTACT_EMAIL } from "@/lib/constants/legal";
+import { notYetText } from "@/lib/research/qualtrics";
 import WithdrawControl from "@/components/study/withdraw-control";
 
 /**
@@ -156,7 +157,7 @@ function WaveRow({
           <p className="text-xs text-gray-500">
             {wave.status === "done" && "Finished. Thank you!"}
             {wave.status === "open" && `About ${wave.minutes} min`}
-            {wave.status === "not_yet" && (wave.opens_at ? `Opens ${formatDate(wave.opens_at)}` : "Opens later")}
+            {wave.status === "not_yet" && notYetText(wave, formatDate)}
           </p>
         </div>
         {wave.status === "open" && (
