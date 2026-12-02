@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { countOverrides, overridesEqual, type VisibilityOverrides } from "@/lib/utils/privacy";
+import { countOverrides, overridesEqual, resolveFieldLevel, type VisibilityOverrides } from "@/lib/utils/privacy";
 import Link from "next/link";
 import { m } from "framer-motion";
 import { backdrop, dialog } from "@/lib/motion";
@@ -59,14 +59,17 @@ const DEFAULT_CONDITIONS: readonly string[] = ["private", "neutral", "public"];
  * What to show for fields with no stored level. A participant's assigned
  * default condition decides it (neutral → nothing pre-selected). Without one —
  * not enrolled — show what enforcement actually applies to an unset field,
- * which is "everyone" (resolveFieldLevel), so the label never understates
+ * which is "everyone" except for the full name ("nobody"; resolveFieldLevel), so the label never understates
  * who can see it.
  */
 function levelsWhenUnset(defaultCondition: unknown): Record<string, VisibilityLevel> {
   if (typeof defaultCondition === "string" && DEFAULT_CONDITIONS.includes(defaultCondition)) {
     return getDefaults("", defaultCondition as DefaultCondition);
   }
-  return Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, "everyone" as VisibilityLevel]));
+  // Same per-field fallback as enforcement: unset is "everyone", except
+  // HIDDEN_WHEN_UNSET fields (the full name), which are "nobody". Saving the
+  // page must never widen a field the person did not touch.
+  return Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, resolveFieldLevel({}, null, undefined, f.key)]));
 }
 
 export default function PrivacySettingsPage() {

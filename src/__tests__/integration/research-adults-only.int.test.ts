@@ -218,8 +218,12 @@ describe("non-participant defaults", () => {
     expect((await enrollParticipant("adult")).enrolled).toBe(true);
     const user = db.table("users").find((u) => u.id === "adult")!;
     const meta = user.metadata as Row;
+    const vis = user.profile_visibility as Row;
+    // The full name starts hidden in every condition; the rest follows the condition.
+    expect(vis.real_name).toBe("nobody");
     const expected = meta.privacy_default === "public" ? "everyone" : "nobody";
-    expect(new Set(Object.values(user.profile_visibility as Row))).toEqual(new Set([expected]));
+    const { real_name: _realName, ...rest } = vis;
+    expect(new Set(Object.values(rest))).toEqual(new Set([expected]));
     expect(meta[NON_PARTICIPANT_DEFAULTS_KEY]).toBeUndefined();
   });
 

@@ -61,9 +61,11 @@ describe("computePrivacyIndex", () => {
     expect(computePrivacyIndex(vis)).toBe(1);
   });
 
-  it("empty/unset = 0 (treated as everyone)", () => {
-    expect(computePrivacyIndex({})).toBe(0);
-    expect(computePrivacyIndex(undefined)).toBe(0);
+  it("unset fields count as enforced: everyone, except the full name (nobody)", () => {
+    expect(computePrivacyIndex({})).toBeCloseTo(1 / PROFILE_FIELD_KEYS.length);
+    expect(computePrivacyIndex(undefined)).toBeCloseTo(1 / PROFILE_FIELD_KEYS.length);
+    const allPublic = Object.fromEntries(PROFILE_FIELD_KEYS.map((k) => [k, "everyone"]));
+    expect(computePrivacyIndex(allPublic)).toBe(0);
   });
 
   it("tightening raises the index (monotonic)", () => {
@@ -119,5 +121,15 @@ describe("countOptionsShown with the per-person layer (migration 057)", () => {
 
   it("never subtracts for a negative count", () => {
     expect(countOptionsShown("complex", -3)).toBe(32);
+  });
+});
+
+describe("unset full name counts as hidden when classifying changes", () => {
+  it("unset → everyone on the full name is a loosening; unset → nobody is no change in direction", async () => {
+    const { classifyChange } = await import("@/lib/utils/privacy-tracking");
+    expect(classifyChange([{ field: "real_name", from: null, to: "everyone" }])).toBe("loosen");
+    expect(classifyChange([{ field: "real_name", from: null, to: "nobody" }])).toBe("none");
+    // Other fields keep "unset = everyone".
+    expect(classifyChange([{ field: "total_score", from: null, to: "nobody" }])).toBe("tighten");
   });
 });

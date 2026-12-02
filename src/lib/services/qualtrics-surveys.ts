@@ -8,6 +8,7 @@
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { fetchAllByIds, fetchAllRows } from "@/lib/utils/paginate";
 import {
+  participantVisibleWaves,
   surveyWaves,
   isQualtricsWave,
   type QualtricsWave,
@@ -204,7 +205,8 @@ export async function getParticipantSurveys(userId: string): Promise<Participant
   return {
     studyId: enrollment.study_id,
     participantCode: enrollment.participant_code,
-    waves: surveyWaves(state),
+    // Waves with no survey set up yet are hidden: they would never open.
+    waves: participantVisibleWaves(surveyWaves(state)),
   };
 }
 

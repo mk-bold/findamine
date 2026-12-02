@@ -104,7 +104,7 @@ function errorMessage(err: unknown): string {
  * Pure and deterministic — unit tested without a database.
  *
  * - private  → every field "nobody"
- * - public   → every field "everyone"
+ * - public   → every field "everyone", except HIDDEN_WHEN_UNSET fields ("nobody")
  * - neutral  → empty map (no pre-selection; user must choose on first use)
  * - absent   → age-band defaults (backward compatible)
  */

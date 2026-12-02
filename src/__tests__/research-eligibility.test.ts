@@ -127,8 +127,10 @@ describe("nonParticipantDefaults", () => {
     const maps = [...sql.matchAll(/'(\{[^']*\})'::jsonb/g)].map((m) => JSON.parse(m[1]) as Record<string, string>);
     expect(maps).toContainEqual(nonParticipantDefaults("intermediate"));
     expect(maps).toContainEqual(nonParticipantDefaults("teen"));
-    // The "untouched public condition" map the migration resets for withdrawn minors.
-    expect(maps).toContainEqual(getDefaults("adult", "public"));
+    // The "untouched public condition" map the migration reset for withdrawn minors
+    // (the public default as it was in October 2026; since 2026-11-30 the full
+    // name starts hidden even in the public condition).
+    expect(maps).toContainEqual(Object.fromEntries(Object.keys(getDefaults("adult", "public")).map((k) => [k, "everyone"])));
   });
 });
 

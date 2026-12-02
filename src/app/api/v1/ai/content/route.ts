@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { aiLimiter } from "@/lib/utils/rate-limit";
 import { COLLEGE_MIN_GRADE } from "@/lib/utils/grade-bands";
@@ -10,6 +11,10 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    // AI building tools are limited to admins and researchers (lib/hunts/ai-builder-access).
+    if (!canUseAiHuntBuilder(user)) {
+      throw new ApiError(403, "AI content generation is not available for this account.");
+    }
     await aiLimiter.check(request, user.id);
 
     const body = await request.json();
