@@ -237,6 +237,33 @@ export function openWaveNotification(wave: WaveView): { title: string; body: str
 }
 
 /**
+ * One participant, right away: post the bell item for each open, unfinished
+ * wave not yet announced (deduped on title, like the daily job). The play
+ * screen triggers this after a find, so Survey 2 is announced at the 3rd find
+ * rather than at the next daily run. Returns how many were posted.
+ */
+export async function notifyOpenWavesForUser(userId: string, waves: readonly WaveView[]): Promise<number> {
+  const open = waves.filter((w) => w.status === "open");
+  if (open.length === 0) return 0;
+  const supabase = await createSupabaseServiceClient();
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("title")
+    .eq("user_id", userId)
+    .eq("type", STUDY_SURVEY_NOTIFICATION_TYPE);
+  if (error) throw new Error(error.message);
+  const sent = new Set((data ?? []).map((n) => n.title as string));
+  const rows = open
+    .map(openWaveNotification)
+    .filter((n) => !sent.has(n.title))
+    .map((n) => ({ user_id: userId, type: STUDY_SURVEY_NOTIFICATION_TYPE, ...n }));
+  if (rows.length === 0) return 0;
+  const { error: insertError } = await supabase.from("notifications").insert(rows);
+  if (insertError) throw new Error(`study survey notifications: ${insertError.message}`);
+  return rows.length;
+}
+
+/**
  * Daily: post one bell notification per open, unfinished wave per active
  * participant, once per wave (deduped on title). Selects recipients only by
  * schedule, never by condition. Returns how many were posted.

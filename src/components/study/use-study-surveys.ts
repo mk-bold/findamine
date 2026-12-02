@@ -22,8 +22,12 @@ export type StudySurveysState =
   | { kind: "not_enrolled" }
   | { kind: "enrolled"; participantCode: string; waves: StudyWave[] };
 
-/** The signed-in participant's Study ID and Qualtrics surveys. */
-export function useStudySurveys() {
+/**
+ * The signed-in participant's Study ID and Qualtrics surveys. With `notify`,
+ * each check also posts the bell item for any survey that just opened (the
+ * play screen uses this right after a find; the daily job is the backstop).
+ */
+export function useStudySurveys({ notify = false }: { notify?: boolean } = {}) {
   const [state, setState] = useState<StudySurveysState>({ kind: "loading" });
   const [envelope, setEnvelope] = useState<EventEnvelope | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -35,7 +39,7 @@ export function useStudySurveys() {
     void eventEnvelope().then((e) => {
       if (!cancelled) setEnvelope(e);
     });
-    fetch("/api/v1/research/qualtrics")
+    fetch(notify ? "/api/v1/research/qualtrics?notify=1" : "/api/v1/research/qualtrics")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data: { enrolled: boolean; participant_code?: string; waves?: StudyWave[] }) => {
         if (cancelled) return;
@@ -51,7 +55,7 @@ export function useStudySurveys() {
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, notify]);
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });

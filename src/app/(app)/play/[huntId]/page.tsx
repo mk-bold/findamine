@@ -7,6 +7,7 @@ import { PrivacyNoticeToast } from "@/components/play/privacy-notice-toast";
 import { HuntSafetyBriefing } from "@/components/play/hunt-safety-briefing";
 import { SpeedGuard } from "@/components/play/speed-guard";
 import { SunsetBanner } from "@/components/play/sunset-banner";
+import { SurveyReadyPrompt } from "@/components/study/survey-ready-prompt";
 import { CodenameForm, PlayEmpty, PlayLoadError, PlayLoading } from "@/components/play/play-states";
 import { HuntSummary } from "@/components/play/hunt-summary";
 import { PlayScreen } from "@/components/play/play-screen";
@@ -102,6 +103,8 @@ export default function PlayPage() {
           totalStops={session.finds.length}
           hideScores={!!session.huntMeta.hide_scores}
         />
+        {/* The last find of a hunt can be the one that opens a survey. */}
+        <SurveyReadyPrompt findsDone={session.completedFinds.size} hold={celebration.show} />
       </main>
     );
   }
@@ -130,6 +133,12 @@ export default function PlayPage() {
             vehicle={flow.vehicle}
             huntId={huntIdString}
             sessionId={session.sessionId}
+          />
+          {/* Survey 2 after the 3rd find, Survey 3 after the 6th; waits while
+              the celebration or the privacy notice is up. */}
+          <SurveyReadyPrompt
+            findsDone={session.completedFinds.size}
+            hold={celebration.show || !!flow.privacyNotice}
           />
         </>
       }
