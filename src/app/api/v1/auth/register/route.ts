@@ -28,6 +28,11 @@ import {
   sendVerificationEmail,
 } from "@/lib/services/auth-emails";
 import { isAppUserAgent } from "@/lib/native/user-agent";
+import { bandForUser } from "@/lib/utils/age-band";
+import {
+  NON_PARTICIPANT_DEFAULTS_KEY,
+  nonParticipantDefaults,
+} from "@/lib/utils/non-participant-defaults";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -227,6 +232,11 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     return resendToExistingAccount(supabase, existingProfile, agreement, email, confirmUrl, code);
   }
 
+  // Start with the private-leaning privacy map, not an empty one: an empty map
+  // is enforced as "everyone", and until now the (app) layout only wrote this
+  // map on the person's first page load. Stamped as a default, so enrollment
+  // below (or later, after consent) still gives a participant their assigned
+  // condition, exactly as it would replace an empty map.
   const { data: user, error: userError } = await supabase
     .from("users")
     .insert({
@@ -235,7 +245,11 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
       display_name: display_name || null,
       role: userRole,
       date_of_birth: date_of_birth || null,
-      ...(fullName.value ? { metadata: { real_name: fullName.value } } : {}),
+      profile_visibility: nonParticipantDefaults(bandForUser(null, userRole)),
+      metadata: {
+        ...(fullName.value ? { real_name: fullName.value } : {}),
+        [NON_PARTICIPANT_DEFAULTS_KEY]: new Date().toISOString(),
+      },
     })
     .select()
     .single();

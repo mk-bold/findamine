@@ -6,6 +6,11 @@ import {
   ADULT_CONFIRM_REQUIRED_MESSAGE,
   resolveSignupAgreement,
 } from "@/lib/utils/registration";
+import {
+  NON_PARTICIPANT_DEFAULTS_KEY,
+  isUntouchedNonParticipantDefault,
+  nonParticipantDefaults,
+} from "@/lib/utils/non-participant-defaults";
 
 /**
  * Decision D2: the sign-up clickwrap. The server refuses a sign-up without
@@ -251,5 +256,29 @@ describe("POST /api/v1/auth/register clickwrap", () => {
       expect.objectContaining({ flow: "signup_resend", userId: "u-old" })
     );
     expect(h.sendVerificationEmail).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("POST /api/v1/auth/register starting privacy map", () => {
+  /** The row passed to the users insert. */
+  function usersRow(queries: Record<string, ReturnType<typeof query>[]>): Record<string, unknown> {
+    const q = (queries.users ?? []).find((x) => (x.insert as ReturnType<typeof vi.fn>).mock.calls.length > 0);
+    return (q?.insert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Record<string, unknown>;
+  }
+
+  it("writes the stamped private-leaning map at sign-up, never an empty one, and keeps the full name", async () => {
+    const queries = install({ users: [NO_PROFILE, CREATED("adult")] });
+    h.service.auth.admin.generateLink.mockResolvedValue(freshLink());
+    const res = await register({ ...BASE, role: "adult", accept_terms: true });
+    expect(res.status).toBe(201);
+
+    const row = usersRow(queries);
+    expect(row.profile_visibility).toEqual(nonParticipantDefaults("adult"));
+    expect(Object.values(row.profile_visibility as object)).not.toContain("everyone");
+    const metadata = row.metadata as Record<string, unknown>;
+    expect(metadata.real_name).toBe("Ana Lima");
+    expect(typeof metadata[NON_PARTICIPANT_DEFAULTS_KEY]).toBe("string");
+    // Enrollment may still replace it with an assigned condition.
+    expect(isUntouchedNonParticipantDefault(row.profile_visibility as Record<string, unknown>, metadata)).toBe(true);
   });
 });

@@ -10,6 +10,16 @@ import type { UserRole } from "@/lib/types/enums";
 const BLOCKED_STATUSES = new Set(["suspended", "banned", "inactive"]);
 
 /**
+ * A child account waiting for a parent's consent (COPPA) gets no API either.
+ * src/proxy.ts keeps these accounts on /consent-pending for every page, but it
+ * lets every /api/ path through, so without this check the child's signed-in
+ * session could still start hunts, send locations and read notifications.
+ * Nothing on the consent-pending screen needs an authenticated API call
+ * (signing out goes straight to Supabase), so there is no exception list.
+ */
+const PENDING_CONSENT_STATUS = "pending_consent";
+
+/**
  * The authenticated caller: AuthUser plus their stored age band, so routes
  * need no second user_profiles query for it.
  */
@@ -19,10 +29,11 @@ export type ApiAuthUser = AuthUser & {
 };
 
 /**
- * The caller's profile, or null when the account is deleted, suspended, banned
- * or inactive. Routes use the service client, which bypasses RLS, so this is
- * where a sanctioned account actually loses access. pending_consent accounts
- * still resolve: src/proxy.ts keeps them on the consent pages.
+ * The caller's profile, or null when the account is deleted, suspended,
+ * banned, inactive or still waiting for parental consent. Routes use the
+ * service client, which bypasses RLS, so this is where those accounts actually
+ * lose access. A route that also serves signed-out visitors treats them as
+ * signed out.
  */
 async function loadActiveProfile(
   serviceClient: Awaited<ReturnType<typeof createSupabaseServiceClient>>,
@@ -30,6 +41,7 @@ async function loadActiveProfile(
 ): Promise<ApiAuthUser | null> {
   const profile = await loadUserRowWithBand(serviceClient, authId);
   if (!profile || BLOCKED_STATUSES.has(profile.status)) return null;
+  if (profile.status === PENDING_CONSENT_STATUS) return null;
   return {
     id: profile.id,
     auth_id: profile.auth_id,
