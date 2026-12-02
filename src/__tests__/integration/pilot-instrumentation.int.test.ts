@@ -88,8 +88,32 @@ describe("Qualtrics surveys against the Supabase double", () => {
       qualtrics_launches: [
         { id: "q1", study_id: STUDY, user_id: "u1", wave: "T0", action: "marked_done", created_at: daysAgo(15) },
       ],
+      // Survey 2 (MID) opens at the 3rd distinct find after enrolling.
+      play_sessions: [
+        { id: "s1", user_id: "u1" },
+        { id: "s2", user_id: "u2" },
+      ],
+      find_completions: [
+        { id: "f0", play_session_id: "s1", find_id: "fA", completed_at: daysAgo(20) }, // before enrollment: not counted
+        { id: "f1", play_session_id: "s1", find_id: "fB", completed_at: daysAgo(14) },
+        { id: "f2", play_session_id: "s1", find_id: "fB", completed_at: daysAgo(13) }, // replay: counted once
+        { id: "f3", play_session_id: "s1", find_id: "fC", completed_at: daysAgo(12) },
+        { id: "f4", play_session_id: "s1", find_id: "fD", completed_at: daysAgo(11) },
+        { id: "f5", play_session_id: "s1", find_id: "fE", completed_at: null }, // arrived, not finished
+        { id: "f6", play_session_id: "s2", find_id: "fB", completed_at: daysAgo(10) },
+      ],
       notifications: [],
     });
+  });
+
+  it("opens Survey 2 at the third distinct find, and not before", async () => {
+    db.table("find_completions").splice(
+      db.table("find_completions").findIndex((r) => r.id === "f4"),
+      1
+    );
+    const s = await getParticipantSurveys("u1");
+    const by = Object.fromEntries((s?.waves ?? []).map((w) => [w.wave, w]));
+    expect(by.MID.status).toBe("not_yet");
   });
 
   it("gives a participant their Study ID and which surveys are open", async () => {
@@ -100,7 +124,10 @@ describe("Qualtrics surveys against the Supabase double", () => {
     expect(by.T1.status).toBe("open");
     expect(by.T1.opensAt).toBe(firstViewAt); // first view after enrollment, not the earlier one
     expect(by.MID.status).toBe("open");
-    expect(by.T2.status).toBe("not_yet");
+    // Third distinct find after enrolling (fB, fC, fD); fA predates enrollment.
+    const f4 = db.table("find_completions").find((r) => r.id === "f4")!;
+    expect(by.MID.opensAt).toBe(new Date(String(f4.completed_at)).toISOString());
+    expect(by.T2.status).toBe("not_yet"); // 3 finds, not 6, and day 15 < day 28
   });
 
   it("returns nothing for a withdrawn participant or a non-participant", async () => {
@@ -113,7 +140,7 @@ describe("Qualtrics surveys against the Supabase double", () => {
     expect(await notifyOpenSurveyWaves()).toBe(0); // deduped
     const notes = db.table("notifications");
     expect(notes.every((n) => n.user_id === "u1" && n.type === "study_survey")).toBe(true);
-    expect(notes.map((n) => n.title).sort()).toEqual(["First check-in is ready", "Week 2 check-in is ready"]);
+    expect(notes.map((n) => n.title).sort()).toEqual(["Check-in survey is ready", "First check-in is ready"]);
   });
 });
 

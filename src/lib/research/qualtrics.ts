@@ -34,13 +34,39 @@ export const QUALTRICS_WAVES: readonly QualtricsWave[] = [...FOUR_WAVE_PLAN, ...
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
-/** Week-2 check-in, for the mid_survey half only. */
-export const MID_OPEN_DAY = 14;
+/**
+ * Four-wave surveys open on finds, not days (Mark, 2026-12-02). The consent
+ * promises Survey 2 (MID) after 3 clues and Survey 3 (T2, which holds the
+ * debrief) after 6. A find counts once per distinct find completed at or after
+ * enrolling. MID is for every participant: the consent promises it, and its
+ * credit, to all of them, so the mid_survey flag no longer gates it.
+ */
+export const MID_OPEN_FINDS = 3;
+export const T2_OPEN_FINDS = 6;
+
+const nth = (n: number) => ({ 1: "1st", 2: "2nd", 3: "3rd" } as Record<number, string>)[n] ?? `${n}th`;
 
 /**
- * End-of-study survey. UNCONFIRMED (2026-11-14): the IRB draft says day 42,
- * the RA's plan says 4 weeks. Defaults to 28; set QUALTRICS_T2_DAY to change
- * it without a code edit. Confirm with Dr. Keith and keep the IRB in step.
+ * Study-page text for a survey that isn't open yet. Survey 2 and 3 open on
+ * finds, so the text names the find; T2 also shows its fallback date. Pure.
+ */
+export function notYetText(
+  wave: { wave: QualtricsWave; opens_at: string | null },
+  formatDate: (iso: string) => string
+): string {
+  if (wave.wave === "MID") return `Opens after your ${nth(MID_OPEN_FINDS)} find`;
+  if (wave.wave === "T2") {
+    const byFinds = `Opens after your ${nth(T2_OPEN_FINDS)} find`;
+    return wave.opens_at ? `${byFinds}, or on ${formatDate(wave.opens_at)}` : byFinds;
+  }
+  return wave.opens_at ? `Opens ${formatDate(wave.opens_at)}` : "Opens later";
+}
+
+/**
+ * Fallback for the end-of-study survey: it opens this many days after
+ * enrolling even without 6 finds, so every participant still reaches the
+ * debrief. Defaults to 28; set QUALTRICS_T2_DAY to change it without a code
+ * edit.
  */
 export const DEFAULT_T2_OPEN_DAY = 28;
 
@@ -153,7 +179,7 @@ interface WaveDefinition {
 export const WAVE_DEFINITIONS: Readonly<Record<QualtricsWave, WaveDefinition>> = {
   T0: { surveyId: "SV_1S8rDGSfWLNvAAC", title: "Start-of-study survey", minutes: 4 },
   T1: { surveyId: "SV_3gDCnJc7b5BRa50", title: "First check-in", minutes: 3 },
-  MID: { surveyId: "SV_2ueC01ALd6ulahE", title: "Week 2 check-in", minutes: 1 },
+  MID: { surveyId: "SV_2ueC01ALd6ulahE", title: "Check-in survey", minutes: 1 },
   T2: { surveyId: "SV_54maen9G7fb4g3Y", title: "End-of-study survey", minutes: 4 },
   START: { surveyId: "", title: "Start-of-study survey", minutes: 8 },
   // Two open-ended questions. Title must differ from every other two-week
@@ -177,6 +203,12 @@ export interface ParticipantSurveyState {
   peouBlock: boolean | null;
   /** First time this participant saw the privacy settings (any privacy_view). */
   firstPrivacyViewAt: string | null;
+  /**
+   * When each distinct find was completed at or after enrolling, ascending.
+   * Missing or empty means no finds yet, so MID and T2 wait (T2 still opens
+   * at its day fallback).
+   */
+  findCompletedAts?: readonly string[];
   /** Waves the participant marked as finished in the app. */
   markedDone: ReadonlySet<QualtricsWave>;
 }
@@ -194,13 +226,18 @@ export interface WaveView {
   url: string | null;
 }
 
+/** When the participant completed their nth distinct find, or null before that. */
+function nthFindAt(completedAts: readonly string[] | undefined, n: number): string | null {
+  return completedAts && completedAts.length >= n ? completedAts[n - 1] : null;
+}
+
 /**
  * When a wave opens for this participant. Null when it is not known yet, will
  * never open, or the wave is not part of the participant's plan.
  */
 export function waveOpensAt(
   wave: QualtricsWave,
-  state: Pick<ParticipantSurveyState, "enrolledAt" | "midSurvey" | "firstPrivacyViewAt">,
+  state: Pick<ParticipantSurveyState, "enrolledAt" | "midSurvey" | "firstPrivacyViewAt" | "findCompletedAts">,
   t2Day: number = t2OpenDay(),
   config: TwoWaveConfig | null = twoWaveConfig()
 ): string | null {
@@ -213,9 +250,13 @@ export function waveOpensAt(
     case "T1":
       return state.firstPrivacyViewAt;
     case "MID":
-      return state.midSurvey ? new Date(enrolled + MID_OPEN_DAY * DAY_MS).toISOString() : null;
-    case "T2":
-      return new Date(enrolled + t2Day * DAY_MS).toISOString();
+      return nthFindAt(state.findCompletedAts, MID_OPEN_FINDS);
+    case "T2": {
+      const fallback = enrolled + t2Day * DAY_MS;
+      const sixth = nthFindAt(state.findCompletedAts, T2_OPEN_FINDS);
+      const byFinds = sixth ? Date.parse(sixth) : Number.NaN;
+      return new Date(Number.isFinite(byFinds) ? Math.min(byFinds, fallback) : fallback).toISOString();
+    }
     case "START": {
       const fallback = enrolled + START_FALLBACK_HOURS * HOUR_MS;
       const viewed = state.firstPrivacyViewAt ? Date.parse(state.firstPrivacyViewAt) : Number.NaN;
@@ -259,9 +300,6 @@ export function surveyWaves(
   return surveyPlanFor(state.enrolledAt, config).map((wave) => {
     const def = WAVE_DEFINITIONS[wave];
     const base = { wave, title: def.title, minutes: def.minutes };
-    if (wave === "MID" && state.midSurvey !== true) {
-      return { ...base, status: "not_assigned" as const, opensAt: null, url: null };
-    }
     const opensAt = waveOpensAt(wave, state, t2Day, config);
     if (state.markedDone.has(wave)) {
       return { ...base, status: "done" as const, opensAt, url: null };

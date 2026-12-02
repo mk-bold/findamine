@@ -104,7 +104,13 @@ describe("which plan a participant is on", () => {
     expect(surveyPlanFor(PILOT_ENROLLED, CONFIG)).toBe(FOUR_WAVE_PLAN);
     expect(surveyPlanFor("not a date", CONFIG)).toBe(FOUR_WAVE_PLAN);
 
-    const pilot = surveyWaves(state({ enrolledAt: PILOT_ENROLLED }), after(PILOT_ENROLLED, 15 * DAY), 28, CONFIG);
+    const finds = [1, 2, 3].map((d) => after(PILOT_ENROLLED, d * DAY).toISOString());
+    const pilot = surveyWaves(
+      state({ enrolledAt: PILOT_ENROLLED, findCompletedAts: finds }),
+      after(PILOT_ENROLLED, 15 * DAY),
+      28,
+      CONFIG
+    );
     expect(pilot.map((w) => w.wave)).toEqual(["T0", "T1", "MID", "T2"]);
     expect(pilot.find((w) => w.wave === "MID")?.status).toBe("open");
   });
