@@ -10,7 +10,12 @@ vi.mock("@/lib/supabase/server", async () => {
 });
 
 import { enrollParticipant } from "@/lib/services/enrollment";
-import { getParticipantSurveys, isStudyRunning, notifyOpenSurveyWaves } from "@/lib/services/qualtrics-surveys";
+import {
+  getParticipantSurveys,
+  isStudyRunning,
+  notifyOpenSurveyWaves,
+  notifyOpenWavesForUser,
+} from "@/lib/services/qualtrics-surveys";
 
 const STUDY = "study-1";
 const D_DEFAULT = "dim-default";
@@ -133,6 +138,15 @@ describe("Qualtrics surveys against the Supabase double", () => {
   it("returns nothing for a withdrawn participant or a non-participant", async () => {
     expect(await getParticipantSurveys("u2")).toBeNull();
     expect(await getParticipantSurveys("nobody")).toBeNull();
+  });
+
+  it("announces a survey the moment it opens, once, without waiting for the daily job", async () => {
+    const s = await getParticipantSurveys("u1");
+    expect(await notifyOpenWavesForUser("u1", s!.waves)).toBe(2); // T1 + Survey 2
+    expect(await notifyOpenWavesForUser("u1", s!.waves)).toBe(0); // deduped
+    expect(await notifyOpenSurveyWaves()).toBe(0); // the daily job sees them as sent
+    const titles = db.table("notifications").map((n) => n.title).sort();
+    expect(titles).toEqual(["Check-in survey is ready", "First check-in is ready"]);
   });
 
   it("posts one bell item per open wave, once, and never to the withdrawn", async () => {

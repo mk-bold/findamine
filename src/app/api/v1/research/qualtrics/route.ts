@@ -2,7 +2,12 @@ import { NextRequest } from "next/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { generalLimiter } from "@/lib/utils/rate-limit";
 import { isQualtricsWave } from "@/lib/research/qualtrics";
-import { getParticipantSurveys, isStudyRunning, recordQualtricsAction } from "@/lib/services/qualtrics-surveys";
+import {
+  getParticipantSurveys,
+  isStudyRunning,
+  notifyOpenWavesForUser,
+  recordQualtricsAction,
+} from "@/lib/services/qualtrics-surveys";
 
 /**
  * The CURRENT participant's Study ID and Qualtrics surveys (pilot 2026-11).
@@ -11,6 +16,7 @@ import { getParticipantSurveys, isStudyRunning, recordQualtricsAction } from "@/
  *
  * GET  → { enrolled, study_running, participant_code, waves: [{ wave, title, minutes, status, opens_at, url }] }
  *      study_running: any study is active (Settings hides the /debrief link then).
+ *      ?notify=1 also posts the bell item for any open survey not yet announced.
  * POST { wave, action: "launched" | "marked_done", platform?, app_version? }
  *      Records that a link was opened, or that the participant says they finished.
  */
@@ -30,6 +36,12 @@ export async function GET(request: NextRequest) {
 
     const [surveys, studyRunning] = await Promise.all([getParticipantSurveys(user.id), isStudyRunning()]);
     if (!surveys) return Response.json({ enrolled: false, study_running: studyRunning });
+    if (request.nextUrl.searchParams.get("notify") === "1") {
+      // The bell item for a survey that just opened; never blocks the answer.
+      await notifyOpenWavesForUser(user.id, surveys.waves).catch((e: unknown) =>
+        console.error("study_survey.notify_failed", e instanceof Error ? e.message : String(e))
+      );
+    }
     return Response.json({
       enrolled: true,
       study_running: studyRunning,
