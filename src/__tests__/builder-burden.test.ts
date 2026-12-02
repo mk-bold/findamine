@@ -37,6 +37,7 @@ vi.mock("@/lib/services/findbot", () => ({
   generateModule: h.module,
   generateContent: h.content,
   suggestPairings: h.pairings,
+  findbotModel: () => "test-model",
 }));
 
 import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
