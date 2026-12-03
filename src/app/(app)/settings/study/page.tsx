@@ -67,7 +67,7 @@ export default function StudyPage() {
                 {state.waves
                   .filter((w) => w.status !== "not_assigned")
                   .map((w) => (
-                    <WaveRow key={w.wave} wave={w} onOpen={openWave} onDone={markDone} />
+                    <WaveRow key={w.wave} wave={w} findGated={state.findGated} onOpen={openWave} onDone={markDone} />
                   ))}
               </ul>
             ) : (
@@ -136,10 +136,13 @@ function formatDate(iso: string | null): string {
 
 function WaveRow({
   wave,
+  findGated,
   onOpen,
   onDone,
 }: {
   wave: StudyWave;
+  /** Survey 2 and 3 open on finds for this participant (see notYetText). */
+  findGated: boolean;
   onOpen: (w: StudyWave) => void;
   onDone: (w: StudyWave) => Promise<boolean>;
 }) {
@@ -162,7 +165,7 @@ function WaveRow({
           <p className="text-xs text-gray-500">
             {wave.status === "done" && "Finished. Thank you!"}
             {wave.status === "open" && `About ${wave.minutes} min`}
-            {wave.status === "not_yet" && notYetText(wave, formatDate)}
+            {wave.status === "not_yet" && notYetText(wave, formatDate, findGated)}
           </p>
         </div>
         {wave.status === "open" && (
