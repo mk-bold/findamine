@@ -131,7 +131,9 @@ describe("enrollParticipant against the Supabase double", () => {
     const vis = user.profile_visibility as Record<string, string>;
     const expected = meta.privacy_default === "public" ? "everyone" : "nobody";
     expect(Object.keys(vis)).toHaveLength(8);
-    expect(new Set(Object.values(vis))).toEqual(new Set([expected]));
+    expect(vis.real_name).toBe("nobody"); // the full name starts hidden in every condition
+    const { real_name: _realName, ...rest } = vis;
+    expect(new Set(Object.values(rest))).toEqual(new Set([expected]));
 
     const snaps = db.where("privacy_index_snapshots", (s) => s.user_id === "u1");
     expect(snaps).toHaveLength(1);
@@ -141,7 +143,8 @@ describe("enrollParticipant against the Supabase double", () => {
       privacy_control_complexity: meta.privacy_treatment,
       privacy_default: meta.privacy_default,
     });
-    expect(snaps[0].index_value).toBe(meta.privacy_default === "public" ? 0 : 1);
+    // Public: 7 fields "everyone" (0) + the hidden full name (1) over 8 fields.
+    expect(snaps[0].index_value).toBeCloseTo(meta.privacy_default === "public" ? 1 / 8 : 1);
 
     expect(db.where("study_enrollments", (e) => e.user_id === "u1" && e.study_id === STUDY)).toHaveLength(1);
     const study = db.table("treatment_studies")[0];

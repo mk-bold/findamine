@@ -1,7 +1,9 @@
 /**
  * Who may use the AI building tools: "Build with AI" on the new-hunt page
  * (POST /api/v1/ai/recommend-hunt) and the stop editor's "Generate clue with AI"
- * and "Generate with AI" (POST /api/v1/ai/generate-clue, /api/v1/ai/generate-module).
+ * and "Generate with AI" (POST /api/v1/ai/generate-clue, /api/v1/ai/generate-module),
+ * plus the builder-side content and pairing endpoints (POST /api/v1/ai/content,
+ * /api/v1/ai/suggest-pairings). Player-side AI (hints, answer feedback) is not gated.
  *
  * Platform admins and researchers only. Hunt creators, teachers and players do
  * not get it: in the two-week study participants build hunts by hand, so an AI

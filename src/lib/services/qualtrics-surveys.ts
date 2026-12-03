@@ -7,7 +7,10 @@
 
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { fetchAllByIds, fetchAllRows } from "@/lib/utils/paginate";
+import { isSecondHunt } from "@/lib/hunts/second-hunt";
 import {
+  findGatedSurveys,
+  participantVisibleWaves,
   surveyWaves,
   isQualtricsWave,
   type QualtricsWave,
@@ -31,6 +34,8 @@ export interface EnrollmentRow {
 export interface ParticipantSurveys {
   studyId: string;
   participantCode: string;
+  /** Survey 2 and 3 open on finds (enrolled on or after FIND_GATED_FROM). */
+  findGated: boolean;
   waves: WaveView[];
 }
 
@@ -80,7 +85,25 @@ export interface LaunchRow {
 }
 
 /**
- * Survey state for many enrollments in three paginated reads (not three per
+ * When each distinct find was first completed at or after enrolling, ascending.
+ * A replayed find counts once. Exported for tests.
+ */
+export function distinctFindTimes(
+  rows: readonly { find_id: string; completed_at: string }[],
+  enrolledMs: number
+): string[] {
+  const firstByFind = new Map<string, number>();
+  for (const r of rows) {
+    const ms = Date.parse(r.completed_at);
+    if (!Number.isFinite(ms) || ms < enrolledMs) continue;
+    const prev = firstByFind.get(r.find_id);
+    if (prev === undefined || ms < prev) firstByFind.set(r.find_id, ms);
+  }
+  return [...firstByFind.values()].sort((a, b) => a - b).map((ms) => new Date(ms).toISOString());
+}
+
+/**
+ * Survey state for many enrollments in a few paginated reads (not several per
  * participant), so the daily cron and the export stay inside their time limit
  * at full cohort size. The first privacy_view counts any reason, including
  * the welcome tour: the tour shows the settings page too.
@@ -91,7 +114,7 @@ export async function loadSurveyStates(
 ): Promise<{ states: Map<string, ParticipantSurveyState>; launches: LaunchRow[] }> {
   const userIds = enrollments.map((e) => e.user_id);
   const studyIds = [...new Set(enrollments.map((e) => e.study_id))];
-  const [views, launches] = await Promise.all([
+  const [views, launches, sessions] = await Promise.all([
     fetchAllByIds<{ user_id: string; created_at: string }>(userIds, (ids, from, to) =>
       supabase
         .from("privacy_events")
@@ -112,7 +135,44 @@ export async function loadSurveyStates(
         .order("id", { ascending: true })
         .range(from, to)
     ),
+    fetchAllByIds<{ id: string; user_id: string; hunt_id: string }>(userIds, (ids, from, to) =>
+      supabase
+        .from("play_sessions")
+        .select("id, user_id, hunt_id")
+        .in("user_id", ids)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
   ]);
+
+  // Completed finds open MID and T2 (see MID_OPEN_FINDS); T2 also counts
+  // the ones in The Getaway (T2_SECOND_HUNT_FINDS).
+  const userBySession = new Map(sessions.map((s) => [s.id, s.user_id]));
+  const secondHuntSessions = new Set(sessions.filter((s) => isSecondHunt(s.hunt_id)).map((s) => s.id));
+  const finds = await fetchAllByIds<{ play_session_id: string; find_id: string; completed_at: string }>(
+    [...userBySession.keys()],
+    (ids, from, to) =>
+      supabase
+        .from("find_completions")
+        .select("play_session_id, find_id, completed_at")
+        .in("play_session_id", ids)
+        .not("completed_at", "is", null)
+        .order("completed_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+  );
+  const findsByUser = new Map<string, { find_id: string; completed_at: string }[]>();
+  const secondHuntFindsByUser = new Map<string, { find_id: string; completed_at: string }[]>();
+  for (const f of finds) {
+    const userId = userBySession.get(f.play_session_id);
+    if (!userId) continue;
+    if (!findsByUser.has(userId)) findsByUser.set(userId, []);
+    findsByUser.get(userId)!.push(f);
+    if (secondHuntSessions.has(f.play_session_id)) {
+      if (!secondHuntFindsByUser.has(userId)) secondHuntFindsByUser.set(userId, []);
+      secondHuntFindsByUser.get(userId)!.push(f);
+    }
+  }
 
   const viewsByUser = groupByUser(views);
   const doneByUser = new Map<string, Set<QualtricsWave>>();
@@ -134,6 +194,8 @@ export async function loadSurveyStates(
       midSurvey: e.mid_survey,
       peouBlock: e.peou_block,
       firstPrivacyViewAt: firstView?.created_at ?? null,
+      findCompletedAts: distinctFindTimes(findsByUser.get(e.user_id) ?? [], enrolledMs),
+      secondHuntFindCompletedAts: distinctFindTimes(secondHuntFindsByUser.get(e.user_id) ?? [], enrolledMs),
       markedDone: done,
     });
   }
@@ -160,7 +222,9 @@ export async function getParticipantSurveys(userId: string): Promise<Participant
   return {
     studyId: enrollment.study_id,
     participantCode: enrollment.participant_code,
-    waves: surveyWaves(state),
+    findGated: findGatedSurveys(enrollment.enrolled_at),
+    // Waves with no survey set up yet are hidden: they would never open.
+    waves: participantVisibleWaves(surveyWaves(state)),
   };
 }
 
@@ -190,6 +254,33 @@ export function openWaveNotification(wave: WaveView): { title: string; body: str
     title: `${wave.title} is ready`,
     body: `It takes about ${wave.minutes} minute${wave.minutes === 1 ? "" : "s"}. Tap to start it.`,
   };
+}
+
+/**
+ * One participant, right away: post the bell item for each open, unfinished
+ * wave not yet announced (deduped on title, like the daily job). The play
+ * screen triggers this after a find, so Survey 2 is announced at the 3rd find
+ * rather than at the next daily run. Returns how many were posted.
+ */
+export async function notifyOpenWavesForUser(userId: string, waves: readonly WaveView[]): Promise<number> {
+  const open = waves.filter((w) => w.status === "open");
+  if (open.length === 0) return 0;
+  const supabase = await createSupabaseServiceClient();
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("title")
+    .eq("user_id", userId)
+    .eq("type", STUDY_SURVEY_NOTIFICATION_TYPE);
+  if (error) throw new Error(error.message);
+  const sent = new Set((data ?? []).map((n) => n.title as string));
+  const rows = open
+    .map(openWaveNotification)
+    .filter((n) => !sent.has(n.title))
+    .map((n) => ({ user_id: userId, type: STUDY_SURVEY_NOTIFICATION_TYPE, ...n }));
+  if (rows.length === 0) return 0;
+  const { error: insertError } = await supabase.from("notifications").insert(rows);
+  if (insertError) throw new Error(`study survey notifications: ${insertError.message}`);
+  return rows.length;
 }
 
 /**

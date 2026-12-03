@@ -5,6 +5,7 @@ import { ClipboardList, Copy, Check, ExternalLink } from "lucide-react";
 import { BackButton } from "@/components/ui/back-button";
 import { useStudySurveys, type StudyWave } from "@/components/study/use-study-surveys";
 import { CONTACT_EMAIL } from "@/lib/constants/legal";
+import { notYetText } from "@/lib/research/qualtrics";
 import WithdrawControl from "@/components/study/withdraw-control";
 
 /**
@@ -61,13 +62,18 @@ export default function StudyPage() {
               Surveys open in your browser. Your Study ID is filled in for you. When you’re done, come back
               and tap “I finished it”.
             </p>
-            <ul className="divide-y divide-gray-100">
-              {state.waves
-                .filter((w) => w.status !== "not_assigned")
-                .map((w) => (
-                  <WaveRow key={w.wave} wave={w} onOpen={openWave} onDone={markDone} />
-                ))}
-            </ul>
+            {state.waves.some((w) => w.status !== "not_assigned") ? (
+              <ul className="divide-y divide-gray-100">
+                {state.waves
+                  .filter((w) => w.status !== "not_assigned")
+                  .map((w) => (
+                    <WaveRow key={w.wave} wave={w} findGated={state.findGated} onOpen={openWave} onDone={markDone} />
+                  ))}
+              </ul>
+            ) : (
+              // The server leaves out surveys that are not set up yet.
+              <p className="text-sm text-gray-500">No surveys yet. You’ll get a notification when one opens.</p>
+            )}
           </section>
           <section
             aria-labelledby="leave-heading"
@@ -130,10 +136,13 @@ function formatDate(iso: string | null): string {
 
 function WaveRow({
   wave,
+  findGated,
   onOpen,
   onDone,
 }: {
   wave: StudyWave;
+  /** Survey 2 and 3 open on finds for this participant (see notYetText). */
+  findGated: boolean;
   onOpen: (w: StudyWave) => void;
   onDone: (w: StudyWave) => Promise<boolean>;
 }) {
@@ -156,7 +165,7 @@ function WaveRow({
           <p className="text-xs text-gray-500">
             {wave.status === "done" && "Finished. Thank you!"}
             {wave.status === "open" && `About ${wave.minutes} min`}
-            {wave.status === "not_yet" && (wave.opens_at ? `Opens ${formatDate(wave.opens_at)}` : "Opens later")}
+            {wave.status === "not_yet" && notYetText(wave, formatDate, findGated)}
           </p>
         </div>
         {wave.status === "open" && (

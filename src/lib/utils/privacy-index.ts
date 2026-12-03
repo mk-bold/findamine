@@ -5,14 +5,15 @@
  *   0 = fully public (every field "everyone")
  *   1 = fully private (every field "nobody")
  *
- * Unset fields are treated as "everyone" (0), matching the enforcement default in
- * privacy.ts (canView treats an unset field as visible to everyone). This keeps the
- * measured index consistent with the visibility a viewer actually experiences.
+ * Unset fields resolve exactly as enforcement resolves them (resolveFieldLevel in
+ * privacy.ts): "everyone" (0), except HIDDEN_WHEN_UNSET fields such as the full
+ * name, which are "nobody" (1). This keeps the measured index consistent with the
+ * visibility a viewer actually experiences.
  *
  * Pure + deterministic — unit tested without a database.
  */
 
-import { PROFILE_FIELD_KEYS, type VisibilityLevel } from "@/lib/utils/privacy";
+import { PROFILE_FIELD_KEYS, resolveFieldLevel, type VisibilityLevel } from "@/lib/utils/privacy";
 
 const RESTRICTIVENESS: Record<VisibilityLevel, number> = {
   everyone: 0,
@@ -25,7 +26,7 @@ export function computePrivacyIndex(visibility: Record<string, string> | undefin
   const vis = visibility || {};
   let sum = 0;
   for (const key of PROFILE_FIELD_KEYS) {
-    sum += RESTRICTIVENESS[vis[key] as VisibilityLevel] ?? 0;
+    sum += RESTRICTIVENESS[resolveFieldLevel(vis, null, undefined, key) as VisibilityLevel];
   }
   return sum / PROFILE_FIELD_KEYS.length;
 }

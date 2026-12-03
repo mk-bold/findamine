@@ -20,10 +20,20 @@ export type StudySurveysState =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "not_enrolled" }
-  | { kind: "enrolled"; participantCode: string; waves: StudyWave[] };
+  | {
+      kind: "enrolled";
+      participantCode: string;
+      /** Survey 2 and 3 open on finds (enrolled on or after 2026-12-01); earlier enrollees: by day. */
+      findGated: boolean;
+      waves: StudyWave[];
+    };
 
-/** The signed-in participant's Study ID and Qualtrics surveys. */
-export function useStudySurveys() {
+/**
+ * The signed-in participant's Study ID and Qualtrics surveys. With `notify`,
+ * each check also posts the bell item for any survey that just opened (the
+ * play screen uses this right after a find; the daily job is the backstop).
+ */
+export function useStudySurveys({ notify = false }: { notify?: boolean } = {}) {
   const [state, setState] = useState<StudySurveysState>({ kind: "loading" });
   const [envelope, setEnvelope] = useState<EventEnvelope | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -35,13 +45,18 @@ export function useStudySurveys() {
     void eventEnvelope().then((e) => {
       if (!cancelled) setEnvelope(e);
     });
-    fetch("/api/v1/research/qualtrics")
+    fetch(notify ? "/api/v1/research/qualtrics?notify=1" : "/api/v1/research/qualtrics")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: { enrolled: boolean; participant_code?: string; waves?: StudyWave[] }) => {
+      .then((data: { enrolled: boolean; participant_code?: string; find_gated?: boolean; waves?: StudyWave[] }) => {
         if (cancelled) return;
         setState(
           data.enrolled && data.participant_code
-            ? { kind: "enrolled", participantCode: data.participant_code, waves: data.waves ?? [] }
+            ? {
+                kind: "enrolled",
+                participantCode: data.participant_code,
+                findGated: data.find_gated === true,
+                waves: data.waves ?? [],
+              }
             : { kind: "not_enrolled" }
         );
       })
@@ -51,7 +66,7 @@ export function useStudySurveys() {
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, notify]);
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });

@@ -27,6 +27,8 @@ import {
   type HuntWindowSource,
 } from "@/lib/hunts/schedule";
 import { TERMS_VERSION } from "@/lib/constants/legal";
+import { NEEDS_FIRST_HUNT_DB_MESSAGE, NEEDS_FIRST_HUNT_MESSAGE, blockedFromSecondHunt, isSecondHunt } from "@/lib/hunts/second-hunt";
+import { completedSessionsFor } from "@/lib/services/second-hunt";
 import { recordSafetyAcknowledgement, type SafetyAckContext, type SafetyVariant } from "@/lib/legal/records";
 import { summarizeHazards, type StopSafetyFacts } from "@/lib/safety/hazards";
 import { StopHoldError, listHeldFindIds } from "@/lib/safety/stop-holds";
@@ -68,6 +70,8 @@ const ROUTE = "/api/v1/play/[huntId]/start";
  *   409 { error }                   not yet open, ended, no team
  *   409 { error, codename_taken: true }  the chosen explorer name is taken
  *   409 { error, daylight_only_after_dark: true }  see below
+ *   409 { error, needs_first_hunt: true }  The Getaway before a first hunt
+ *                                   is finished (lib/hunts/second-hunt)
  *   428 { needs_safety_ack: true, context, briefing, notice_version, terms_version, error }
  *
  * The safety briefing (plan section 8, decisions D4, D11, D14) is enforced
@@ -197,6 +201,17 @@ export async function POST(
       });
     }
 
+    // The Getaway is everyone's second hunt: it can't be started before the
+    // player has finished another hunt. Checked before the briefing, so
+    // nobody agrees to it and is then turned away. A resume (above) is never
+    // refused. Migration 094 enforces the same rule on the insert.
+    if (isSecondHunt(huntId)) {
+      const finished = await completedSessionsFor(supabase, user.id).catch((err: unknown) => {
+        throw internalError(ROUTE, { message: err instanceof Error ? err.message : String(err) });
+      });
+      if (blockedFromSecondHunt(huntId, user.role, finished)) return needsFirstHunt();
+    }
+
     // Scheduled hunts (issue #14): one window for everyone. A player can join
     // at any point while it is open, not before and not after. Someone who
     // already has a session (above) can always get back into it.
@@ -305,6 +320,10 @@ export async function POST(
       .single();
 
     if (error) {
+      // Migration 094's backstop: the same rule as the check above.
+      if (error.code === "23514" && (error.message ?? "").includes(NEEDS_FIRST_HUNT_DB_MESSAGE)) {
+        return needsFirstHunt();
+      }
       // Two start requests raced (double tap, or the page mounting twice) and
       // the other one created the active session first: resume that one. It
       // recorded its own acknowledgement.
@@ -364,6 +383,11 @@ export async function POST(
     logger.error("play.start.error", { durationMs: Math.round(performance.now() - start), error: error instanceof Error ? error.message : String(error) });
     return errorResponse(error);
   }
+}
+
+/** `needs_first_hunt` tells the play page to say which hunt comes first. */
+function needsFirstHunt(): Response {
+  return Response.json({ error: NEEDS_FIRST_HUNT_MESSAGE, needs_first_hunt: true }, { status: 409 });
 }
 
 /** `needs_codename` tells the play page to show the name prompt. */

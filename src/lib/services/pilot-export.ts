@@ -73,13 +73,21 @@ export function qualtricsValues(
   enrollment: EnrollmentRow,
   firstPrivacyViewAt: string | null,
   launches: readonly LaunchRow[],
-  t2Day: number
+  t2Day: number,
+  findCompletedAts: readonly string[] = [],
+  secondHuntFindCompletedAts: readonly string[] = []
 ): string[] {
   const values = [flag(enrollment.mid_survey), flag(enrollment.peou_block)];
   for (const wave of QUALTRICS_WAVES) {
     const opens = waveOpensAt(
       wave,
-      { enrolledAt: enrollment.enrolled_at, midSurvey: enrollment.mid_survey, firstPrivacyViewAt },
+      {
+        enrolledAt: enrollment.enrolled_at,
+        midSurvey: enrollment.mid_survey,
+        firstPrivacyViewAt,
+        findCompletedAts,
+        secondHuntFindCompletedAts,
+      },
       t2Day
     );
     const mine = launches.filter((l) => l.wave === wave);
@@ -113,7 +121,15 @@ export async function loadQualtricsColumns(
     valuesFor: (userId) => {
       const e = byUser.get(userId);
       if (!e) return blank;
-      return qualtricsValues(e, states.get(userId)?.firstPrivacyViewAt ?? null, launchesByUser.get(userId) ?? [], t2Day);
+      const s = states.get(userId);
+      return qualtricsValues(
+        e,
+        s?.firstPrivacyViewAt ?? null,
+        launchesByUser.get(userId) ?? [],
+        t2Day,
+        s?.findCompletedAts ?? [],
+        s?.secondHuntFindCompletedAts ?? []
+      );
     },
   };
 }

@@ -56,9 +56,9 @@ describe("getAuthUser account status", () => {
     expect(await getAuthUser(bearerRequest())).toBeNull();
   });
 
-  it("still resolves pending_consent accounts (the proxy gates them)", async () => {
+  it("rejects pending_consent accounts: no API until a parent approves", async () => {
     h.profile = { ...base, role: "child", status: "pending_consent" };
-    expect(await getAuthUser(bearerRequest())).toEqual({ ...base, role: "child", effective_band: "adult" });
+    expect(await getAuthUser(bearerRequest())).toBeNull();
   });
 
   it("returns null when there is no profile", async () => {

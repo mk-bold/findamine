@@ -56,6 +56,23 @@ export async function isRosterStudentOf(
 }
 
 /**
+ * The teachers whose class rosters list this student (deleted rosters left
+ * out). Home uses it to list the hunts a student's classes can play.
+ */
+export async function rosterTeacherIdsOf(supabase: ServiceClient, studentId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("roster_entries")
+    .select("roster_id, rosters!inner(teacher_id, deleted_at)")
+    .eq("student_id", studentId)
+    .is("rosters.deleted_at", null);
+  if (error) return [];
+  type RosterRef = { teacher_id: string | null };
+  const rows = (data || []) as Array<{ rosters: RosterRef | RosterRef[] | null }>;
+  const ids = rows.flatMap((r) => (Array.isArray(r.rosters) ? r.rosters : r.rosters ? [r.rosters] : []).map((x) => x.teacher_id));
+  return [...new Set(ids.filter((id): id is string => !!id))];
+}
+
+/**
  * Whether `viewer` may open/play `hunt`. Drafts and rejected hunts: owner and
  * reviewers only. Published and waiting for review: also the creator's roster
  * students, so a teacher can run their own hunt with their class before it is

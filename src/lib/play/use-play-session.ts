@@ -8,6 +8,7 @@ import { readClueDelivery, type ClueDelivery } from "@/lib/play/clue-delivery";
 import { mergeStops, withStartedStop } from "@/lib/play/stop-state";
 import { isNavigationHelp, readNavigationHelp, type NavigationHelp } from "@/lib/play/navigation-help";
 import { TERMS_VERSION } from "@/lib/constants/legal";
+import { NEEDS_FIRST_HUNT_MESSAGE } from "@/lib/hunts/second-hunt";
 import {
   BRIEFING_COPY,
   SAFETY_NOTICE_VERSION,
@@ -72,6 +73,11 @@ export interface PlaySession {
   loadError: string | null;
   needsCodename: boolean;
   codenameError: string | null;
+  /**
+   * The Getaway before the player has finished another hunt (lib/hunts/second-hunt):
+   * the server's explanation. Null otherwise.
+   */
+  needsFirstHunt: string | null;
   huntComplete: boolean;
   huntSummary: HuntSummaryData | null;
   loadHunt: (startOptions?: StartOptions) => Promise<void>;
@@ -148,6 +154,7 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
   // a session can start.
   const [needsCodename, setNeedsCodename] = useState(false);
   const [codenameError, setCodenameError] = useState<string | null>(null);
+  const [needsFirstHunt, setNeedsFirstHunt] = useState<string | null>(null);
   const [huntComplete, setHuntComplete] = useState(false);
   const [huntSummary, setHuntSummary] = useState<HuntSummaryData | null>(null);
   const [safetyBriefing, setSafetyBriefing] = useState<SafetyBriefingRequest | null>(null);
@@ -190,6 +197,7 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
       setLoading(true);
       setLoadError(null);
       setCodenameError(null);
+      setNeedsFirstHunt(null);
       // A new explorer-name choice replaces the old one; the rest is kept.
       if (startOptions?.codename) startRequest.current = { codename: startOptions.codename };
       else if (startOptions?.assign_codename) startRequest.current = { assign_codename: true };
@@ -208,6 +216,13 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
           if (startBody.needs_codename) {
             setNeedsCodename(true);
             setSafetyBriefing(null);
+            return;
+          }
+          // The Getaway is a second hunt: say which hunt comes first.
+          if (startRes.status === 409 && startBody.needs_first_hunt) {
+            setNeedsCodename(false);
+            setSafetyBriefing(null);
+            setNeedsFirstHunt(typeof startBody.error === "string" && startBody.error ? startBody.error : NEEDS_FIRST_HUNT_MESSAGE);
             return;
           }
           // The chosen name is taken: stay on the prompt and say so.
@@ -406,6 +421,7 @@ export function usePlaySession(huntId: string | string[] | undefined, celebratio
     loadError,
     needsCodename,
     codenameError,
+    needsFirstHunt,
     huntComplete,
     huntSummary,
     loadHunt,

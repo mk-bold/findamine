@@ -9,7 +9,8 @@ import { StudySurveyCard } from "@/components/home/study-survey-card";
 import { NearYou, NearYouSkeleton } from "@/components/home/near-you";
 import { FriendsActivity } from "@/components/home/friends-activity";
 import { YourHunts } from "@/components/home/your-hunts";
-import { loadCreatorHunts, loadNearHunts } from "@/components/home/home-queries";
+import { ClassHunts } from "@/components/home/class-hunts";
+import { loadClassHunts, loadCreatorHunts, loadNearHunts } from "@/components/home/home-queries";
 import { bandForUser } from "@/lib/utils/age-band";
 import type { AgeBand } from "@/lib/themes/tokens";
 
@@ -19,7 +20,8 @@ import type { AgeBand } from "@/lib/themes/tokens";
  * sticky logo + bell bar. Every section here uses the same box (mx-4, with
  * SectionHeader px-1) so headings and cards share one left and right edge.
  *
- * Order: resume card → weekly ring → Near you → Friends → (creators) Your hunts.
+ * Order: resume card → weekly ring → From your classes (only for players in a
+ * class that has something to play) → Near you → Friends → (creators) Your hunts.
  * The old shortcut rows are gone: Badges, Teams and Social are in Profile;
  * My Hunts is a tab for creators.
  */
@@ -39,6 +41,9 @@ export default async function HomePage() {
       <ResumeCard />
       <StudySurveyCard />
       <WeeklyCard />
+      <Suspense fallback={null}>
+        <ClassHuntsSection userId={profile.id} />
+      </Suspense>
       <Suspense fallback={<NearYouSkeleton />}>
         <NearYouSection band={band} role={profile.role} />
       </Suspense>
@@ -50,6 +55,12 @@ export default async function HomePage() {
       )}
     </main>
   );
+}
+
+async function ClassHuntsSection({ userId }: { userId: string }) {
+  const db = await createSupabaseServiceClient();
+  const hunts = await loadClassHunts(db, userId);
+  return <ClassHunts hunts={hunts} />;
 }
 
 async function NearYouSection({ band, role }: { band: AgeBand; role: string }) {

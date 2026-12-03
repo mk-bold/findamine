@@ -194,12 +194,13 @@ describe("POST /api/v1/auth/register", () => {
     expect(res.status).toBe(201);
     const inserted = (queries.users[1].insert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Record<string, unknown>;
     expect(inserted.display_name).toBe("Ana");
-    expect(inserted.metadata).toEqual({ real_name: "Ana Lima" });
+    // The only other key is the privacy-defaults stamp (written at sign-up).
+    expect(inserted.metadata).toEqual({ real_name: "Ana Lima", non_participant_defaults_at: expect.any(String) });
   });
 
   it.each(["adult", "teacher", "parent"])("requires a full name for a %s account before creating anything", async (role) => {
     install();
-    for (const full_name of [undefined, "", "   "]) {
+    for (const full_name of [undefined, "", "   ", "​‌‍⁠﻿", " ​ "]) {
       const res = await register(post("/api/v1/auth/register", { ...ADULT, role, full_name }));
       expect(res.status).toBe(400);
       expect((await res.json()).error).toBe("Please enter your full name");
@@ -222,7 +223,7 @@ describe("POST /api/v1/auth/register", () => {
 
     expect(res.status).toBe(201);
     const inserted = (queries.users[1].insert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Record<string, unknown>;
-    expect(inserted).not.toHaveProperty("metadata");
+    expect(inserted.metadata).not.toHaveProperty("real_name");
   });
 
   it("re-sends the link for an existing unconfirmed account and never deletes it", async () => {

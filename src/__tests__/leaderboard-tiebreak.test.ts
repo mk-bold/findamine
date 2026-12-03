@@ -93,3 +93,22 @@ describe("hunt leaderboard ties (D9)", () => {
     expect((await board()).entries.map((e: Row) => e.user_id)).toEqual(first);
   });
 });
+
+describe("hunt leaderboard: one row per player", () => {
+  it("a player who finished twice is listed once, at their best run", async () => {
+    installDouble(
+      {
+        hunts: [{ id: HUNT, identity_mode: "codename_assigned", created_by: "owner", metadata: {} }],
+        play_sessions: [
+          { ...session("a", 0, 0, ago(30 * MIN)), id: "s-a-first" },
+          { ...session("a", 120, 200_000, ago(5 * MIN)), id: "s-a-second" },
+          session("b", 90, 300_000, ago(20 * MIN)),
+        ],
+        users: ["a", "b"].map((id) => ({ id, display_name: id, avatar_url: null, role: "adult", profile_visibility: {} })),
+      },
+      { embeds: { play_sessions: { users: { table: "users", localKey: "user_id" } } } }
+    );
+    const { entries } = await board();
+    expect(entries.map((e: Row) => [e.user_id, e.score])).toEqual([["a", 120], ["b", 90]]);
+  });
+});

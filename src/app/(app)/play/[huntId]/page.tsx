@@ -7,7 +7,8 @@ import { PrivacyNoticeToast } from "@/components/play/privacy-notice-toast";
 import { HuntSafetyBriefing } from "@/components/play/hunt-safety-briefing";
 import { SpeedGuard } from "@/components/play/speed-guard";
 import { SunsetBanner } from "@/components/play/sunset-banner";
-import { CodenameForm, PlayEmpty, PlayLoadError, PlayLoading } from "@/components/play/play-states";
+import { SurveyReadyPrompt } from "@/components/study/survey-ready-prompt";
+import { CodenameForm, PlayEmpty, PlayLoadError, PlayLoading, PlayNeedsFirstHunt } from "@/components/play/play-states";
 import { HuntSummary } from "@/components/play/hunt-summary";
 import { PlayScreen } from "@/components/play/play-screen";
 import { useCelebrationState } from "@/lib/play/use-celebration-state";
@@ -77,6 +78,8 @@ export default function PlayPage() {
     );
   }
 
+  if (session.needsFirstHunt) return <PlayNeedsFirstHunt message={session.needsFirstHunt} />;
+
   if (session.loadError) {
     return <PlayLoadError message={session.loadError} onRetry={() => session.loadHunt()} />;
   }
@@ -98,10 +101,13 @@ export default function PlayPage() {
       <main className="fixed inset-0 z-[51] overflow-hidden bg-juniper-deep">
         {celebrationOverlay}
         <HuntSummary
+          huntId={huntIdString}
           summary={session.huntSummary}
           totalStops={session.finds.length}
           hideScores={!!session.huntMeta.hide_scores}
         />
+        {/* The last find of a hunt can be the one that opens a survey. */}
+        <SurveyReadyPrompt findsDone={session.completedFinds.size} hold={celebration.show} />
       </main>
     );
   }
@@ -130,6 +136,12 @@ export default function PlayPage() {
             vehicle={flow.vehicle}
             huntId={huntIdString}
             sessionId={session.sessionId}
+          />
+          {/* Survey 2 after the 3rd find, Survey 3 after the 6th; waits while
+              the celebration or the privacy notice is up. */}
+          <SurveyReadyPrompt
+            findsDone={session.completedFinds.size}
+            hold={celebration.show || !!flow.privacyNotice}
           />
         </>
       }
