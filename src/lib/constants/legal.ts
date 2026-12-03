@@ -7,14 +7,24 @@
  */
 
 export const OPERATOR_NAME = "Findamine";
-/** The person legally responsible for the app (the data controller). */
-export const OPERATOR_LEGAL_NAME = "Mark Keith";
+/**
+ * The company legally responsible for the app (the data controller and the
+ * party to the Terms of Use), decision D1.
+ */
+export const OPERATOR_LEGAL_NAME = "Agentic Learning LLC";
+/** What OPERATOR_LEGAL_NAME is, in the words the legal pages use. */
+export const OPERATOR_LEGAL_FORM = "a Utah limited liability company";
 export const SITE_DOMAIN = "findamine.app";
 export const CONTACT_EMAIL = "mark.keith@gmail.com";
 /** The US state whose law governs the Terms of Use. */
 export const GOVERNING_STATE = "Utah";
-/** ISO date (YYYY-MM-DD) the policies were last changed. */
-export const LAST_UPDATED = "2026-11-14";
+/**
+ * ISO date (YYYY-MM-DD) the policies were last changed.
+ * DRAFT: set this to the go-live date when the attorney-reviewed terms ship
+ * (decision D20). It is also TERMS_VERSION, so it is the version every
+ * acceptance records.
+ */
+export const LAST_UPDATED = "2026-12-01";
 
 export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/terms";
@@ -34,22 +44,30 @@ export const CHILD_SUPERVISION_VERSION = "2026-12-01";
 /**
  * Re-acceptance (decision D3). When set, a signed-in user whose latest terms
  * acceptance is older than this version sees a blocking sheet with a checkbox
- * on their next visit. Null keeps the sheet off: it ships with the new terms,
- * after the attorney review (D20), and not before.
+ * on their next visit. Null keeps the sheet off. This branch carries the new
+ * terms, so it turns the sheet on: it ships only after the attorney review
+ * (D20).
  */
-export const TERMS_REACCEPT_REQUIRED_VERSION: string | null = null;
+export const TERMS_REACCEPT_REQUIRED_VERSION: string | null = TERMS_VERSION;
 /** The short "what changed" list on the re-acceptance sheet. */
-export const TERMS_CHANGE_SUMMARY: readonly string[] = [];
+export const TERMS_CHANGE_SUMMARY: readonly string[] = [
+  "Findamine is now run by Agentic Learning LLC, a Utah company.",
+  "A new section, \"Your safety and the risks you accept\", lists the risks of going to real places.",
+  "Adults agree not to sue us over injury or loss from playing, even if we were careless. This does not cover gross negligence, recklessness or harm we cause on purpose.",
+  "Our total liability to you is limited to $100, except where the law does not allow a limit.",
+  "Hunt creators have clear rules about where stops can go. Parents and teachers agree to supervise children.",
+  "Utah law applies. Before you sue, give us 30 days to try to fix the problem. Any lawsuit goes to a Utah court.",
+];
 
 /**
- * The terms section the per-hunt briefing and the publish checklist link to.
- * "#safety" (Play safely and lawfully) until the new terms add "#risk" (Your
- * safety and the risks you accept); change both in the legal-text PR.
+ * The terms sections the per-hunt briefing and the publish checklist link to.
+ * The terms page builds these sections' ids and titles from these constants,
+ * so a link can never point at a section that is not there.
  */
-export const TERMS_SAFETY_ANCHOR = "#safety";
-export const TERMS_SAFETY_SECTION_TITLE = "Play safely and lawfully";
-export const TERMS_CREATOR_ANCHOR = "#content";
-export const TERMS_CREATOR_SECTION_TITLE = "Your content";
+export const TERMS_SAFETY_ANCHOR = "#risk";
+export const TERMS_SAFETY_SECTION_TITLE = "Your safety and the risks you accept";
+export const TERMS_CREATOR_ANCHOR = "#creator-rules";
+export const TERMS_CREATOR_SECTION_TITLE = "Rules for hunt creators";
 
 /** Public pages added with the safety work. */
 export const SAFETY_PATH = "/safety";
