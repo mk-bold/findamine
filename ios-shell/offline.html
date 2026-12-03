@@ -123,6 +123,16 @@
       color: var(--muted);
       min-height: 1.5em;
     }
+    .report {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      margin-top: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--sky-dark);
+    }
+    .report[hidden] { display: none; }
     @media (prefers-reduced-motion: reduce) {
       .needle, .spinner { animation: none; }
       button { transition: none; }
@@ -148,6 +158,9 @@
       <span id="retry-label">Try again</span>
     </button>
     <p class="hint" id="hint" role="status" aria-live="polite"></p>
+    <!-- Opens the feedback form on the site (it needs a connection). The
+         address is set below from app-url.js; hidden until it is. -->
+    <a class="report" id="report" hidden>Report a problem</a>
   </main>
 
   <script src="app-url.js"></script>
@@ -160,6 +173,12 @@
       var title = document.getElementById("title");
       var reason = document.getElementById("reason");
       var retrying = false;
+
+      var report = document.getElementById("report");
+      if (APP_URL) {
+        report.href = APP_URL + "/feedback?type=broken&from=%2Fapp-offline";
+        report.hidden = false;
+      }
 
       // Online but the site still failed (outage, captive Wi-Fi): say so.
       if (navigator.onLine) {

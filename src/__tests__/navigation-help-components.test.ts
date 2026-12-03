@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => "/test" }));
 vi.mock("@/components/maps/use-google-maps", () => ({
   useGoogleMaps: () => ({ isLoaded: true, unavailableReason: null }),
 }));

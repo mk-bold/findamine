@@ -356,3 +356,25 @@ export const publishLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000, // 20 per hour per user
   prefix: "hunt-publish",
 });
+
+/**
+ * App feedback from a signed-in person (/feedback and the end-of-hunt
+ * thumbs): 10 per hour per user. A "broken" report emails support, so this
+ * also caps that mail.
+ */
+export const appFeedbackLimiter = createRateLimiter({
+  max: 10,
+  windowMs: 60 * 60 * 1000,
+  prefix: "app-feedback",
+});
+
+/**
+ * App feedback with no sign-in: 5 per hashed IP per hour, its own bucket so
+ * it never uses up a sign-up's allowance. Use with `checkKey`.
+ */
+export const appFeedbackAnonLimiter = createRateLimiter({
+  max: 5,
+  windowMs: 60 * 60 * 1000,
+  prefix: "app-feedback-anon",
+  keyBy: "ip",
+});

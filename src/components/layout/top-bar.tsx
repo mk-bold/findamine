@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { MessageSquare } from "lucide-react";
 import { HomeGreeting } from "@/components/home/home-greeting";
 import { cn } from "@/lib/utils/cn";
 import NotificationBell from "./notification-bell";
@@ -10,6 +11,7 @@ import SurveyNudge from "./survey-nudge";
 import { activeTabHref, shellChromeFor, tabsFor, type NavUser } from "./nav-links";
 import { TAB_ICONS } from "./tab-icons";
 import { tabAnchor } from "@/lib/onboarding/steps";
+import { feedbackHref } from "@/lib/feedback/app-feedback";
 
 export interface ShellUser extends NavUser {
   id: string;
@@ -38,16 +40,31 @@ function Logo({ href }: { href: string }) {
 }
 
 /**
- * Top-right controls on every tab screen: survey nudge (only when a survey is
- * due) and the notification bell. Privacy settings live in the Profile tab
- * (see showPrivacyProfileRow).
+ * Top-right controls on every screen with the top bar: survey nudge (only when
+ * a survey is due), Send feedback and the notification bell. Privacy settings
+ * live in the Profile tab (see showPrivacyProfileRow).
  */
-function HeaderActions() {
+function HeaderActions({ pathname }: { pathname: string }) {
   return (
     <div className="flex shrink-0 items-center gap-2">
       <SurveyNudge />
+      <FeedbackButton pathname={pathname} />
       <NotificationBell />
     </div>
+  );
+}
+
+/** Opens the feedback form with this page attached. */
+export function FeedbackButton({ pathname }: { pathname: string }) {
+  return (
+    <Link
+      href={feedbackHref({ from: pathname })}
+      aria-label="Send feedback"
+      title="Send feedback"
+      className="flex h-12 w-12 items-center justify-center rounded-full border border-themed-border bg-surface text-themed-text transition-colors duration-150 hover:bg-themed-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+    >
+      <MessageSquare className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden="true" />
+    </Link>
   );
 }
 
@@ -124,7 +141,7 @@ export default function TopBar({ user }: TopBarProps) {
             <Logo href="/dashboard" />
             <DesktopNav user={user} pathname={pathname} />
           </div>
-          <HeaderActions />
+          <HeaderActions pathname={pathname} />
         </div>
       </header>
       {isHome && (

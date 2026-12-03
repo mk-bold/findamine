@@ -13,7 +13,7 @@ vi.mock("@/lib/social/use-live-board", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/social/use-live-board")>();
   return { ...actual, useLiveBoard: () => board.state };
 });
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => "/test" }));
 
 import Leaderboard from "@/components/social/leaderboard";
 import { liveBoardView } from "@/lib/social/use-live-board";
