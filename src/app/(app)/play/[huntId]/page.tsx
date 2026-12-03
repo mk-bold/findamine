@@ -8,7 +8,7 @@ import { HuntSafetyBriefing } from "@/components/play/hunt-safety-briefing";
 import { SpeedGuard } from "@/components/play/speed-guard";
 import { SunsetBanner } from "@/components/play/sunset-banner";
 import { SurveyReadyPrompt } from "@/components/study/survey-ready-prompt";
-import { CodenameForm, PlayEmpty, PlayLoadError, PlayLoading } from "@/components/play/play-states";
+import { CodenameForm, PlayEmpty, PlayLoadError, PlayLoading, PlayNeedsFirstHunt } from "@/components/play/play-states";
 import { HuntSummary } from "@/components/play/hunt-summary";
 import { PlayScreen } from "@/components/play/play-screen";
 import { useCelebrationState } from "@/lib/play/use-celebration-state";
@@ -78,6 +78,8 @@ export default function PlayPage() {
     );
   }
 
+  if (session.needsFirstHunt) return <PlayNeedsFirstHunt message={session.needsFirstHunt} />;
+
   if (session.loadError) {
     return <PlayLoadError message={session.loadError} onRetry={() => session.loadHunt()} />;
   }
@@ -99,6 +101,7 @@ export default function PlayPage() {
       <main className="fixed inset-0 z-[51] overflow-hidden bg-juniper-deep">
         {celebrationOverlay}
         <HuntSummary
+          huntId={huntIdString}
           summary={session.huntSummary}
           totalStops={session.finds.length}
           hideScores={!!session.huntMeta.hide_scores}

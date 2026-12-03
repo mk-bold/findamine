@@ -28,7 +28,9 @@ import { audienceLabel, shortPlayMode } from "@/lib/hunts/card-data";
 import { isCampusHunt } from "@/lib/hunts/explore-filters";
 import { canViewRealNames } from "@/lib/social/real-names";
 import { formatPlayMode } from "../hunt-meta";
-import { getBrowseViewer } from "../viewer";
+import { getBrowseViewer, type BrowseViewer } from "../viewer";
+import { NEEDS_FIRST_HUNT_MESSAGE, blockedFromSecondHunt, isSecondHunt } from "@/lib/hunts/second-hunt";
+import { completedSessionsFor } from "@/lib/services/second-hunt";
 import { DetailCtaBar } from "./detail-cta-bar";
 import {
   canViewDetailHunt,
@@ -69,10 +71,11 @@ export default async function HuntDetailPage({ params }: HuntDetailProps) {
   const isPublic = isPubliclyAvailable(hunt);
   // Social proof and the owner-preview check only need the hunt, so they run
   // alongside the access check. Nothing from them is rendered unless it passes.
-  const [hasAccess, social, ownerPreview] = await Promise.all([
+  const [hasAccess, social, ownerPreview, firstHuntNote] = await Promise.all([
     canViewDetailHunt(id),
     getHuntSocialProof(supabase, hunt.id, hunt.created_by),
     ownerPreviewFor(supabase, hunt, viewer),
+    secondHuntNote(supabase, hunt.id, viewer),
   ]);
   if (!hasAccess) notFound();
 
@@ -289,7 +292,7 @@ export default async function HuntDetailPage({ params }: HuntDetailProps) {
         </div>
       </div>
 
-      <DetailCtaBar huntId={hunt.id} status={hunt.status} playable={isPlayable} teamHunt={isTeamHunt} signedIn={!!viewer} ownerPreview={ownerPreview} scheduleNote={schedule?.blockNote ?? null} />
+      <DetailCtaBar huntId={hunt.id} status={hunt.status} playable={isPlayable} teamHunt={isTeamHunt} signedIn={!!viewer} ownerPreview={ownerPreview} scheduleNote={schedule?.blockNote ?? firstHuntNote} />
     </main>
   );
 }
@@ -306,4 +309,24 @@ function ReviewNote({ status, reviewStatus }: { status: string; reviewStatus: st
       {text}
     </p>
   );
+}
+
+/**
+ * The Getaway is a second hunt (lib/hunts/second-hunt): until the viewer has
+ * finished another hunt the bar says so instead of offering Start. The play
+ * API refuses the start too. On a failed read the bar offers Start and the
+ * play API decides.
+ */
+async function secondHuntNote(
+  supabase: Awaited<ReturnType<typeof createSupabaseServiceClient>>,
+  huntId: string,
+  viewer: BrowseViewer | null
+): Promise<string | null> {
+  if (!viewer || !isSecondHunt(huntId)) return null;
+  try {
+    const finished = await completedSessionsFor(supabase, viewer.id);
+    return blockedFromSecondHunt(huntId, viewer.role, finished) ? NEEDS_FIRST_HUNT_MESSAGE : null;
+  } catch {
+    return null;
+  }
 }

@@ -7,7 +7,9 @@
 
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { fetchAllByIds, fetchAllRows } from "@/lib/utils/paginate";
+import { isSecondHunt } from "@/lib/hunts/second-hunt";
 import {
+  findGatedSurveys,
   participantVisibleWaves,
   surveyWaves,
   isQualtricsWave,
@@ -32,6 +34,8 @@ export interface EnrollmentRow {
 export interface ParticipantSurveys {
   studyId: string;
   participantCode: string;
+  /** Survey 2 and 3 open on finds (enrolled on or after FIND_GATED_FROM). */
+  findGated: boolean;
   waves: WaveView[];
 }
 
@@ -131,13 +135,20 @@ export async function loadSurveyStates(
         .order("id", { ascending: true })
         .range(from, to)
     ),
-    fetchAllByIds<{ id: string; user_id: string }>(userIds, (ids, from, to) =>
-      supabase.from("play_sessions").select("id, user_id").in("user_id", ids).order("id", { ascending: true }).range(from, to)
+    fetchAllByIds<{ id: string; user_id: string; hunt_id: string }>(userIds, (ids, from, to) =>
+      supabase
+        .from("play_sessions")
+        .select("id, user_id, hunt_id")
+        .in("user_id", ids)
+        .order("id", { ascending: true })
+        .range(from, to)
     ),
   ]);
 
-  // Completed finds open MID and T2 (see MID_OPEN_FINDS).
+  // Completed finds open MID and T2 (see MID_OPEN_FINDS); T2 also counts
+  // the ones in The Getaway (T2_SECOND_HUNT_FINDS).
   const userBySession = new Map(sessions.map((s) => [s.id, s.user_id]));
+  const secondHuntSessions = new Set(sessions.filter((s) => isSecondHunt(s.hunt_id)).map((s) => s.id));
   const finds = await fetchAllByIds<{ play_session_id: string; find_id: string; completed_at: string }>(
     [...userBySession.keys()],
     (ids, from, to) =>
@@ -151,11 +162,16 @@ export async function loadSurveyStates(
         .range(from, to)
   );
   const findsByUser = new Map<string, { find_id: string; completed_at: string }[]>();
+  const secondHuntFindsByUser = new Map<string, { find_id: string; completed_at: string }[]>();
   for (const f of finds) {
     const userId = userBySession.get(f.play_session_id);
     if (!userId) continue;
     if (!findsByUser.has(userId)) findsByUser.set(userId, []);
     findsByUser.get(userId)!.push(f);
+    if (secondHuntSessions.has(f.play_session_id)) {
+      if (!secondHuntFindsByUser.has(userId)) secondHuntFindsByUser.set(userId, []);
+      secondHuntFindsByUser.get(userId)!.push(f);
+    }
   }
 
   const viewsByUser = groupByUser(views);
@@ -179,6 +195,7 @@ export async function loadSurveyStates(
       peouBlock: e.peou_block,
       firstPrivacyViewAt: firstView?.created_at ?? null,
       findCompletedAts: distinctFindTimes(findsByUser.get(e.user_id) ?? [], enrolledMs),
+      secondHuntFindCompletedAts: distinctFindTimes(secondHuntFindsByUser.get(e.user_id) ?? [], enrolledMs),
       markedDone: done,
     });
   }
@@ -205,6 +222,7 @@ export async function getParticipantSurveys(userId: string): Promise<Participant
   return {
     studyId: enrollment.study_id,
     participantCode: enrollment.participant_code,
+    findGated: findGatedSurveys(enrollment.enrolled_at),
     // Waves with no survey set up yet are hidden: they would never open.
     waves: participantVisibleWaves(surveyWaves(state)),
   };

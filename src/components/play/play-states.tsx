@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { MapPinOff, RotateCcw } from "lucide-react";
+import { Compass, MapPinOff, RotateCcw } from "lucide-react";
 import { BackButton } from "@/components/ui/back-button";
 import { Button, ButtonLink } from "@/components/ui/button";
 import type { StartOptions } from "@/lib/play/play-types";
@@ -113,6 +113,27 @@ export function PlayLoadError({ message, onRetry }: PlayLoadErrorProps) {
             Find another hunt
           </ButtonLink>
         </div>
+      </div>
+    </PlayFrame>
+  );
+}
+
+/**
+ * The Getaway before the player has finished another hunt (lib/hunts/second-hunt).
+ * Not an error: it says what to do first and links to the hunt list.
+ */
+export function PlayNeedsFirstHunt({ message }: { message: string }) {
+  return (
+    <PlayFrame>
+      <div role="status" className={`${CARD} text-center`}>
+        <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-sky-tint text-link">
+          <Compass className="h-7 w-7" aria-hidden="true" />
+        </span>
+        <h1 className="mb-2 font-[family-name:var(--font-display)] text-[26px] font-semibold leading-tight">Play another hunt first</h1>
+        <p className="mb-6 text-base">{message}</p>
+        <ButtonLink href="/browse" size="lg" block>
+          Find a first hunt
+        </ButtonLink>
       </div>
     </PlayFrame>
   );

@@ -20,7 +20,13 @@ export type StudySurveysState =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "not_enrolled" }
-  | { kind: "enrolled"; participantCode: string; waves: StudyWave[] };
+  | {
+      kind: "enrolled";
+      participantCode: string;
+      /** Survey 2 and 3 open on finds (enrolled on or after 2026-12-01); earlier enrollees: by day. */
+      findGated: boolean;
+      waves: StudyWave[];
+    };
 
 /**
  * The signed-in participant's Study ID and Qualtrics surveys. With `notify`,
@@ -41,11 +47,16 @@ export function useStudySurveys({ notify = false }: { notify?: boolean } = {}) {
     });
     fetch(notify ? "/api/v1/research/qualtrics?notify=1" : "/api/v1/research/qualtrics")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: { enrolled: boolean; participant_code?: string; waves?: StudyWave[] }) => {
+      .then((data: { enrolled: boolean; participant_code?: string; find_gated?: boolean; waves?: StudyWave[] }) => {
         if (cancelled) return;
         setState(
           data.enrolled && data.participant_code
-            ? { kind: "enrolled", participantCode: data.participant_code, waves: data.waves ?? [] }
+            ? {
+                kind: "enrolled",
+                participantCode: data.participant_code,
+                findGated: data.find_gated === true,
+                waves: data.waves ?? [],
+              }
             : { kind: "not_enrolled" }
         );
       })

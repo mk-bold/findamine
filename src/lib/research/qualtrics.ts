@@ -35,37 +35,77 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
 /**
- * Four-wave surveys open on finds, not days (Mark, 2026-12-02). The consent
- * promises Survey 2 (MID) after 3 clues and Survey 3 (T2, which holds the
- * debrief) after 6. A find counts once per distinct find completed at or after
- * enrolling. MID is for every participant: the consent promises it, and its
- * credit, to all of them, so the mid_survey flag no longer gates it.
+ * Four-wave surveys open on finds, not days (Mark, 2026-12-02), for
+ * participants who enrolled on or after FIND_GATED_FROM (Mark, 2026-12-03).
+ * The consent promises Survey 2 (MID) after 3 clues and Survey 3 (T2, which
+ * holds the debrief) after 6. A find counts once per distinct find completed
+ * at or after enrolling. MID is for every one of these participants: the
+ * mid_survey flag does not gate it. T2 also needs 2 of the 6 finds to be in
+ * The Getaway, everyone's second hunt (lib/hunts/second-hunt), since most
+ * hunts have fewer than 6 stops.
  */
 export const MID_OPEN_FINDS = 3;
 export const T2_OPEN_FINDS = 6;
+export const T2_SECOND_HUNT_FINDS = 2;
+
+/**
+ * Midnight 2026-12-01 in America/Denver. Participants who enrolled before
+ * this keep the schedule they had before the find rule (PR #9): MID on day
+ * MID_OPEN_DAY for the mid_survey half only, T2 on the T2 day.
+ */
+export const FIND_GATED_FROM = "2026-12-01T00:00:00-07:00";
+const FIND_GATED_FROM_MS = Date.parse(FIND_GATED_FROM);
+
+/**
+ * Grandfather rule for the Getaway condition on T2 (Mark, 2026-12-03): a
+ * participant whose 6th find was completed before this instant keeps Survey 3
+ * at the 6th find, with no Getaway finds needed. It stands for "before the
+ * Getaway rule went live". The default is the end of 2026-12-03 in Denver,
+ * the day the rule was approved. If the rule deploys later, set
+ * QUALTRICS_T2_GETAWAY_FROM (an instant with an offset) to the deploy time so
+ * nobody who reached 6 finds before then loses an open survey. The rule only
+ * looks at when the 6th find happened, so the result never changes later.
+ */
+export const DEFAULT_T2_GETAWAY_FROM = "2026-12-04T00:00:00-07:00";
+
+export function t2GetawayFromMs(env: Env = process.env): number {
+  return instant(env.QUALTRICS_T2_GETAWAY_FROM) ?? Date.parse(DEFAULT_T2_GETAWAY_FROM);
+}
+
+/** Earlier enrollees: the week-2 check-in, for the mid_survey half only. */
+export const MID_OPEN_DAY = 14;
+
+/** True when Survey 2 and 3 open on finds for this participant (enrolled on or after FIND_GATED_FROM). */
+export function findGatedSurveys(enrolledAt: string): boolean {
+  const enrolled = Date.parse(enrolledAt);
+  return Number.isFinite(enrolled) && enrolled >= FIND_GATED_FROM_MS;
+}
 
 const nth = (n: number) => ({ 1: "1st", 2: "2nd", 3: "3rd" } as Record<number, string>)[n] ?? `${n}th`;
 
 /**
- * Study-page text for a survey that isn't open yet. Survey 2 and 3 open on
- * finds, so the text names the find; T2 also shows its fallback date. Pure.
+ * Study-page text for a survey that isn't open yet. For find-gated
+ * participants Survey 2 and 3 open on finds, so the text names the find; T2
+ * also shows its fallback date. Earlier enrollees see the date, as before.
+ * Pure.
  */
 export function notYetText(
   wave: { wave: QualtricsWave; opens_at: string | null },
-  formatDate: (iso: string) => string
+  formatDate: (iso: string) => string,
+  findGated: boolean = true
 ): string {
-  if (wave.wave === "MID") return `Opens after your ${nth(MID_OPEN_FINDS)} find`;
-  if (wave.wave === "T2") {
-    const byFinds = `Opens after your ${nth(T2_OPEN_FINDS)} find`;
+  if (findGated && wave.wave === "MID") return `Opens after your ${nth(MID_OPEN_FINDS)} find`;
+  if (findGated && wave.wave === "T2") {
+    const byFinds = `Opens after ${T2_OPEN_FINDS} finds, with ${T2_SECOND_HUNT_FINDS} of them in The Getaway`;
     return wave.opens_at ? `${byFinds}, or on ${formatDate(wave.opens_at)}` : byFinds;
   }
   return wave.opens_at ? `Opens ${formatDate(wave.opens_at)}` : "Opens later";
 }
 
 /**
- * Fallback for the end-of-study survey: it opens this many days after
- * enrolling even without 6 finds, so every participant still reaches the
- * debrief. Defaults to 28; set QUALTRICS_T2_DAY to change it without a code
+ * The end-of-study survey's day: earlier enrollees get it this many days
+ * after enrolling; for find-gated participants it is the fallback, so every
+ * participant still reaches the debrief without 6 finds. Defaults to 28; set QUALTRICS_T2_DAY to change it without a code
  * edit.
  */
 export const DEFAULT_T2_OPEN_DAY = 28;
@@ -179,6 +219,7 @@ interface WaveDefinition {
 export const WAVE_DEFINITIONS: Readonly<Record<QualtricsWave, WaveDefinition>> = {
   T0: { surveyId: "SV_1S8rDGSfWLNvAAC", title: "Start-of-study survey", minutes: 4 },
   T1: { surveyId: "SV_3gDCnJc7b5BRa50", title: "First check-in", minutes: 3 },
+  // Earlier enrollees keep the title they had before the find rule: see waveTitle.
   MID: { surveyId: "SV_2ueC01ALd6ulahE", title: "Check-in survey", minutes: 1 },
   T2: { surveyId: "SV_54maen9G7fb4g3Y", title: "End-of-study survey", minutes: 4 },
   START: { surveyId: "", title: "Start-of-study survey", minutes: 8 },
@@ -187,6 +228,19 @@ export const WAVE_DEFINITIONS: Readonly<Record<QualtricsWave, WaveDefinition>> =
   MIDWEEK: { surveyId: "", title: "Mid-study check-in", minutes: 3 },
   END: { surveyId: "", title: "End-of-study survey", minutes: 9 },
 };
+
+/** MID's title before the find rule (PR #9), kept for earlier enrollees. */
+export const MID_WEEK2_TITLE = "Week 2 check-in";
+
+/**
+ * A wave's participant-facing title. Earlier enrollees keep "Week 2 check-in"
+ * for MID: it opens on day 14 for them, and the bell items already sent use
+ * it (bell items are deduped on title).
+ */
+export function waveTitle(wave: QualtricsWave, enrolledAt: string): string {
+  if (wave === "MID" && !findGatedSurveys(enrolledAt)) return MID_WEEK2_TITLE;
+  return WAVE_DEFINITIONS[wave].title;
+}
 
 /** The Qualtrics survey behind a wave, or null when it has not been set up. */
 export function surveyIdFor(wave: QualtricsWave, config: TwoWaveConfig | null): string | null {
@@ -209,6 +263,11 @@ export interface ParticipantSurveyState {
    * at its day fallback).
    */
   findCompletedAts?: readonly string[];
+  /**
+   * The same, for finds in The Getaway only (lib/hunts/second-hunt). T2 needs
+   * T2_SECOND_HUNT_FINDS of them.
+   */
+  secondHuntFindCompletedAts?: readonly string[];
   /** Waves the participant marked as finished in the app. */
   markedDone: ReadonlySet<QualtricsWave>;
 }
@@ -237,9 +296,13 @@ function nthFindAt(completedAts: readonly string[] | undefined, n: number): stri
  */
 export function waveOpensAt(
   wave: QualtricsWave,
-  state: Pick<ParticipantSurveyState, "enrolledAt" | "midSurvey" | "firstPrivacyViewAt" | "findCompletedAts">,
+  state: Pick<
+    ParticipantSurveyState,
+    "enrolledAt" | "midSurvey" | "firstPrivacyViewAt" | "findCompletedAts" | "secondHuntFindCompletedAts"
+  >,
   t2Day: number = t2OpenDay(),
-  config: TwoWaveConfig | null = twoWaveConfig()
+  config: TwoWaveConfig | null = twoWaveConfig(),
+  getawayFromMs: number = t2GetawayFromMs()
 ): string | null {
   const enrolled = new Date(state.enrolledAt).getTime();
   if (!Number.isFinite(enrolled)) return null;
@@ -250,11 +313,23 @@ export function waveOpensAt(
     case "T1":
       return state.firstPrivacyViewAt;
     case "MID":
+      if (!findGatedSurveys(state.enrolledAt)) {
+        // Before the find rule: day 14, for the mid_survey half only.
+        return state.midSurvey ? new Date(enrolled + MID_OPEN_DAY * DAY_MS).toISOString() : null;
+      }
       return nthFindAt(state.findCompletedAts, MID_OPEN_FINDS);
     case "T2": {
       const fallback = enrolled + t2Day * DAY_MS;
+      if (!findGatedSurveys(state.enrolledAt)) return new Date(fallback).toISOString();
+      // Both counts only grow, so T2 opens at the later of the 6th find and
+      // the 2nd find in The Getaway.
       const sixth = nthFindAt(state.findCompletedAts, T2_OPEN_FINDS);
-      const byFinds = sixth ? Date.parse(sixth) : Number.NaN;
+      // Grandfathered: 6 finds before the Getaway rule went live.
+      if (sixth && Date.parse(sixth) < getawayFromMs) {
+        return new Date(Math.min(Date.parse(sixth), fallback)).toISOString();
+      }
+      const secondHunt = nthFindAt(state.secondHuntFindCompletedAts, T2_SECOND_HUNT_FINDS);
+      const byFinds = sixth && secondHunt ? Math.max(Date.parse(sixth), Date.parse(secondHunt)) : Number.NaN;
       return new Date(Number.isFinite(byFinds) ? Math.min(byFinds, fallback) : fallback).toISOString();
     }
     case "START": {
@@ -299,7 +374,11 @@ export function surveyWaves(
 ): WaveView[] {
   return surveyPlanFor(state.enrolledAt, config).map((wave) => {
     const def = WAVE_DEFINITIONS[wave];
-    const base = { wave, title: def.title, minutes: def.minutes };
+    const base = { wave, title: waveTitle(wave, state.enrolledAt), minutes: def.minutes };
+    // Earlier enrollees: MID is for the mid_survey half only, as before the find rule.
+    if (wave === "MID" && !findGatedSurveys(state.enrolledAt) && state.midSurvey !== true) {
+      return { ...base, status: "not_assigned" as const, opensAt: null, url: null };
+    }
     const opensAt = waveOpensAt(wave, state, t2Day, config);
     if (state.markedDone.has(wave)) {
       return { ...base, status: "done" as const, opensAt, url: null };
