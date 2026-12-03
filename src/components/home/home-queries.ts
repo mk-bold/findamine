@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { toHuntCardData, type HuntCardData, type HuntListRow } from "@/lib/hunts/card-data";
 import type { AgeBand } from "@/lib/themes/tokens";
 import { logger } from "@/lib/utils/logger";
+import { rosterTeacherIdsOf } from "@/lib/hunts/review";
 import { audiencesForBand } from "./home-data";
 import type { CreatorHuntSummary } from "./your-hunts";
 
@@ -45,6 +46,41 @@ export async function loadNearHunts(db: Db, band: AgeBand, role: string): Promis
   if (error) ({ data, error } = await run(CARD_COLUMNS));
   if (error) {
     logger.error("home: near hunts query failed", { code: error.code });
+    return [];
+  }
+  return ((data ?? []) as unknown as HuntListRow[]).map(toHuntCardData);
+}
+
+const CLASS_LIMIT = 12;
+/** Same list as the play start route: a class can start these. */
+const CLASS_PLAYABLE_STATUSES = ["published", "enrollment_open", "in_progress"];
+
+/**
+ * Hunts by the teachers of the classes this student joined, the ones the class
+ * may play now: out of draft, not turned down by reviewers, still running.
+ * These include hunts waiting for review, which Discover never lists, so this
+ * is the student's way back to a class hunt without its link. Same rule as
+ * canAccessHunt in src/lib/hunts/review.ts.
+ */
+export async function loadClassHunts(db: Db, studentId: string): Promise<HuntCardData[]> {
+  const teacherIds = (await rosterTeacherIdsOf(db, studentId)).filter((id) => id !== studentId);
+  if (teacherIds.length === 0) return [];
+  const run = (columns: string) =>
+    db
+      .from("hunts")
+      .select(columns)
+      .in("created_by", teacherIds)
+      .is("deleted_at", null)
+      .is(LIVE_STOPS_ONLY, null)
+      .in("status", CLASS_PLAYABLE_STATUSES)
+      .neq("review_status", "rejected")
+      .order("created_at", { ascending: false })
+      .limit(CLASS_LIMIT);
+
+  let { data, error } = await run(`${CARD_COLUMNS}, cover_image_url`);
+  if (error) ({ data, error } = await run(CARD_COLUMNS));
+  if (error) {
+    logger.error("home: class hunts query failed", { code: error.code });
     return [];
   }
   return ((data ?? []) as unknown as HuntListRow[]).map(toHuntCardData);

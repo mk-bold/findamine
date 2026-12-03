@@ -230,7 +230,7 @@ export async function GET(request: NextRequest) {
           .order("total_solve_ms", { ascending: true, nullsFirst: false })
           .order("user_id", { ascending: true })
           // Room for a player's second session (a replay) to be dropped below.
-          .limit(runningTotal ? limit * 2 : limit),
+          .limit(limit * 2),
         authPromise.then((u) =>
           u
             ? supabase
@@ -247,9 +247,9 @@ export async function GET(request: NextRequest) {
         ),
       ]);
       currentUser = user;
-      // A running total can hold two sessions for one player (a finished run
-      // and a replay in progress): the best one stands, once.
-      const data = runningTotal ? bestPerPlayer(boardRows ?? [], limit) : boardRows;
+      // Any board can hold two sessions for one player: two finished runs, or
+      // a finished run and a replay in progress. The best one stands, once.
+      const data = bestPerPlayer(boardRows ?? [], limit);
 
       const identityMode = hunt?.identity_mode || "codename_assigned";
       // Version 2 hunts break ties, so equal scores get separate ranks.
