@@ -15,7 +15,7 @@ export const OPERATOR_LEGAL_NAME = "Agentic Learning LLC";
 /** What OPERATOR_LEGAL_NAME is, in the words the legal pages use. */
 export const OPERATOR_LEGAL_FORM = "a Utah limited liability company";
 export const SITE_DOMAIN = "findamine.app";
-export const CONTACT_EMAIL = "mark.keith@gmail.com";
+export const CONTACT_EMAIL = "support@findamine.app";
 /** The US state whose law governs the Terms of Use. */
 export const GOVERNING_STATE = "Utah";
 /**
