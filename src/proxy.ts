@@ -7,6 +7,8 @@ import { authCookieOptions, isHttpsRequest, launchRedirect } from "@/lib/auth/se
 // Pages that pending_consent users CAN access
 const CONSENT_ALLOWED_PATHS = [
   "/consent-pending",
+  // API routes refuse pending accounts themselves (getAuthUser in
+  // src/lib/utils/api-auth.ts), so a JSON caller never gets an HTML redirect.
   "/api/",
   "/login",
   "/register",

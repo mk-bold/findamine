@@ -17,6 +17,30 @@ import { CHILD_SUPERVISION_STATEMENT } from "@/lib/utils/registration";
 import { recordLegalAcceptances } from "@/lib/legal/records";
 import { CHILD_SUPERVISION_VERSION } from "@/lib/constants/legal";
 import { logger } from "@/lib/utils/logger";
+import { bandForUser } from "@/lib/utils/age-band";
+import {
+  NON_PARTICIPANT_DEFAULTS_KEY,
+  nonParticipantDefaults,
+} from "@/lib/utils/non-participant-defaults";
+
+type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
+
+/**
+ * Remove everything this request wrote for a new account, newest first, so a
+ * failed step never leaves a half-made child account behind. Each delete is a
+ * no-op when that step never ran.
+ */
+async function undoChildAccount(supabase: ServiceClient, childId: string, authUserId: string) {
+  await supabase.from("consent_records").delete().eq("child_id", childId);
+  await supabase.from("parent_child_links").delete().eq("child_id", childId);
+  await supabase
+    .from("legal_acceptances")
+    .delete()
+    .eq("subject_user_id", childId)
+    .eq("document", "child_supervision");
+  await supabase.from("users").delete().eq("id", childId);
+  await supabase.auth.admin.deleteUser(authUserId);
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -78,6 +102,10 @@ export async function POST(request: NextRequest) {
 
     // Create app user row — children start as pending_consent (COPPA)
     const childStatus = role === "child" ? "pending_consent" : "active";
+    // Start with the private-leaning privacy map, not an empty one: an empty
+    // map is enforced as "everyone", and this account may not open an app page
+    // (where the (app) layout would write the same map) for days. Stamped the
+    // same way, so it stays a default rather than a choice the child made.
 
     const { data: child, error: userError } = await supabase
       .from("users")
@@ -89,6 +117,8 @@ export async function POST(request: NextRequest) {
         status: childStatus,
         date_of_birth: date_of_birth || null,
         parent_id: user.id,
+        profile_visibility: nonParticipantDefaults(bandForUser(null, role)),
+        metadata: { [NON_PARTICIPANT_DEFAULTS_KEY]: new Date().toISOString() },
       })
       .select()
       .single();
@@ -119,18 +149,28 @@ export async function POST(request: NextRequest) {
         rolledBack: true,
         error: err instanceof Error ? err.message : String(err),
       });
-      await supabase.from("users").delete().eq("id", child.id);
-      await supabase.auth.admin.deleteUser(authData.user.id);
+      await undoChildAccount(supabase, child.id, authData.user.id);
       throw new ApiError(500, "We couldn't save your agreement, so the account was not created. Please try again.");
     }
 
-    // Create parent_child_links row
-    await supabase.from("parent_child_links").insert({
+    // The link between the adult and the account. The consent link verifies
+    // it, and private.oversees_user reads it. A child account must never exist
+    // without it, so a failed insert undoes the account and says so.
+    const { error: linkError } = await supabase.from("parent_child_links").insert({
       parent_id: user.id,
       child_id: child.id,
-      relationship_type: user.role === "teacher" ? "teacher" : "parent",
+      relationship: user.role === "teacher" ? "teacher" : "parent",
       verified: false,
     });
+    if (linkError) {
+      logger.error("register_child.link_failed", {
+        userId: user.id,
+        rolledBack: true,
+        error: linkError.message,
+      });
+      await undoChildAccount(supabase, child.id, authData.user.id);
+      throw new ApiError(500, "We couldn't link the account to you, so it was not created. Please try again.");
+    }
 
     // For children (under 13): create consent record with verification token
     let verificationToken: string | null = null;
@@ -138,7 +178,7 @@ export async function POST(request: NextRequest) {
     if (role === "child") {
       verificationToken = crypto.randomBytes(32).toString("hex");
 
-      await supabase.from("consent_records").insert({
+      const { error: consentError } = await supabase.from("consent_records").insert({
         user_id: user.id, // The parent granting consent
         child_id: child.id,
         consent_type: "parental",
@@ -155,6 +195,17 @@ export async function POST(request: NextRequest) {
             : {}),
         },
       });
+      // Without this row the consent email's link can never activate the
+      // account, so the child would wait forever. Undo and say so instead.
+      if (consentError) {
+        logger.error("register_child.consent_record_failed", {
+          userId: user.id,
+          rolledBack: true,
+          error: consentError.message,
+        });
+        await undoChildAccount(supabase, child.id, authData.user.id);
+        throw new ApiError(500, "We couldn't set up the consent request, so the account was not created. Please try again.");
+      }
 
       // Send verification email to parent
       // Get parent's email for the consent email

@@ -12,6 +12,12 @@
  * "everyone"; real name and personality scores are "nobody". Children use the
  * kids column of PROFILE_FIELDS, everyone else the teen column.
  *
+ * Written when the account is created (POST /api/v1/auth/register and
+ * /register-child), and again by the (app) layout for any older account whose
+ * map is still empty. The resolver itself still reads an unset field as
+ * "everyone" on purpose: the study's neutral condition is an empty map, and
+ * changing what that arm shows is a study decision, not a code fix.
+ *
  * Study participants are untouched: enrollment still writes the randomized
  * assigned default. A map written here is stamped in metadata so that an adult
  * who consents later still receives their assigned condition (enrollment treats
