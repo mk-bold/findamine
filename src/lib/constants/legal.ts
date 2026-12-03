@@ -16,6 +16,9 @@ export const OPERATOR_LEGAL_NAME = "Agentic Learning LLC";
 export const OPERATOR_LEGAL_FORM = "a Utah limited liability company";
 export const SITE_DOMAIN = "findamine.app";
 export const CONTACT_EMAIL = "support@findamine.app";
+/** Postal address and phone for COPPA contact (owner decision 2026-12-03). */
+export const MAILING_ADDRESS = "292 W Isabel Ln, Provo, UT 84604";
+export const CONTACT_PHONE = "801-674-5159";
 /** The US state whose law governs the Terms of Use. */
 export const GOVERNING_STATE = "Utah";
 /**

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage, { ContactEmail, LegalSection } from "@/components/legal/legal-page";
 import {
+  MAILING_ADDRESS,
+  CONTACT_PHONE,
   OPERATOR_LEGAL_FORM,
   OPERATOR_LEGAL_NAME,
   OPERATOR_NAME,
@@ -295,7 +297,8 @@ export default function PrivacyPolicyPage() {
           safety reminder was shown, that &quot;A grown-up is with me. Let&apos;s go!&quot; was
           tapped, and when. We do not store the child&apos;s location with it.</p>
         <p>{OPERATOR_LEGAL_NAME} is the operator responsible for children&apos;s information in
-          {" "}{OPERATOR_NAME}. You can reach us at <ContactEmail />.</p>
+          {" "}{OPERATOR_NAME}. You can reach us at <ContactEmail />, by mail at {MAILING_ADDRESS},
+          or by phone at {CONTACT_PHONE}.</p>
         <p><strong>Teens (13 to 17)</strong>{" "}can create their own accounts. They are not eligible
           for the research study.</p>
       </LegalSection>
