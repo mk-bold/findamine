@@ -140,7 +140,7 @@ export const BRIEFING_COPY = {
     "Look up. Stop walking before you look at your screen.",
     "Never play while driving, biking, scooting or skating.",
     "Stay on public paths. If a stop is fenced, private, closed or looks unsafe, skip it and report it.",
-    "No points are worth a risk. Watch for traffic, water, drop-offs and weather.",
+    "No points are worth a risk. Watch for traffic, water, drop-offs, construction and weather.",
     "Tell someone where you're going. In an emergency, call 911. Findamine can't call for help.",
   ] as readonly string[],
   teenParent: "Make sure a parent or guardian knows where you are going.",

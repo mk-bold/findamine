@@ -21,11 +21,10 @@ export const metadata: Metadata = {
  * the file each one comes from). If a feature changes what it collects or who
  * receives it, update this page and LAST_UPDATED in lib/constants/legal.ts.
  *
- * DRAFT for attorney review: the safety and agreement records (plan section
- * 6) and the operator name (D1) ship with the new Terms of Use, not before
- * (D20). Square brackets mark points the attorney still has to settle. The
- * research study wording (section 5) is tied to the IRB approval and is
- * unchanged.
+ * The safety and agreement records (plan section 6) and the operator name
+ * (D1) ship with the new Terms of Use. On 2026-12-03 the owner decided to
+ * ship both as our best effort without an attorney review. The research study
+ * wording (section 5) is tied to the IRB approval and is unchanged.
  */
 const SECTIONS = [
   { id: "collect", title: "What we collect" },
@@ -97,6 +96,13 @@ export default function PrivacyPolicyPage() {
           not uploaded. For photos from teen and adult accounts we record the time and the location
           where the photo was taken. For children&apos;s photos we record only that a photo was
           taken and when; where it was taken is not stored.</p>
+        <p><strong>AI photo check (adults, only if you say yes).</strong>{" "}Before your first stop
+          photo, an adult account may be asked whether an AI service (Anthropic) may check stop
+          photos for the stop&apos;s landmark. If you say yes, we shrink each photo and remove its
+          location and other hidden details before we send it, and we keep only the result (for
+          example &quot;match&quot;), not the AI&apos;s full reply. If you say no, a {OPERATOR_NAME}{" "}
+          administrator may look at the photo instead. Teen and children&apos;s photos are never
+          sent.</p>
         <p><strong>Audio.</strong>{" "}Some challenges let you record a short spoken answer using your
           microphone (with your permission), up to two minutes long. Recordings from teen and adult
           accounts are uploaded to private storage that is not publicly accessible, along with how
@@ -117,8 +123,8 @@ export default function PrivacyPolicyPage() {
           a moderator can review it even if the original is later changed or deleted. Reports about you are handled the same way. Only Findamine
           administrators can see reports. When a report comes in, they get an email alert that
           says only what kind of item was reported and why; it contains no reported content and
-          no names. If you report a stop as unsafe, private or closed, we may tell the hunt&apos;s
-          creator what was reported about their stop, but not who reported it.</p>
+          no names. If reports cause a stop to be hidden, we tell the hunt&apos;s creator which
+          stop was hidden, but not who reported it or what they wrote.</p>
         <p><strong>Gameplay.</strong>{" "}Hunts started and finished, answers to challenges, hints used,
           points, badges, leaderboard standing, and team membership.</p>
         <p><strong>How you use the app.</strong>{" "}We record events inside the app, such as pages
@@ -222,9 +228,14 @@ export default function PrivacyPolicyPage() {
           <li><strong>Resend</strong>: sending account and consent emails.</li>
           <li><strong>Google Maps</strong>: displaying maps. When a map loads, Google receives the
             map area being shown and standard connection information such as your IP address.</li>
-          <li><strong>Anthropic and OpenAI</strong>: AI features that help hunt creators write
-            hunt content, clues and hints. These receive hunt and challenge text. We do not send
-            them your location, photos, audio, email address or contact details.</li>
+          <li><strong>OpenRouter</strong>, and the AI companies it routes to (such as OpenAI and
+            Anthropic): FindBot, the AI helper that helps hunt creators write hunt content, clues
+            and hints. These receive hunt and challenge text. We use only providers that do not
+            keep a copy or train on it. We do not send them your location, photos, audio, email
+            address or contact details.</li>
+          <li><strong>Anthropic</strong>: the AI photo check, only for adults who say yes to it
+            (section 1). It receives the shrunken photo with its location and hidden details
+            removed, and nothing that identifies you.</li>
           <li><strong>Video hosts</strong>: some hunts include videos embedded from services such
             as YouTube or Vimeo. When you play one, that service receives standard connection
             information under its own privacy policy.</li>
@@ -284,8 +295,7 @@ export default function PrivacyPolicyPage() {
           safety reminder was shown, that &quot;A grown-up is with me. Let&apos;s go!&quot; was
           tapped, and when. We do not store the child&apos;s location with it.</p>
         <p>{OPERATOR_LEGAL_NAME} is the operator responsible for children&apos;s information in
-          {" "}{OPERATOR_NAME}. You can reach us at <ContactEmail />. [Mailing address and phone
-          number to be added.]</p>
+          {" "}{OPERATOR_NAME}. You can reach us at <ContactEmail />.</p>
         <p><strong>Teens (13 to 17)</strong>{" "}can create their own accounts. They are not eligible
           for the research study.</p>
       </LegalSection>
@@ -348,8 +358,8 @@ export default function PrivacyPolicyPage() {
           linked back to you. If you have a question about a specific piece of data, contact
           us.</p>
         <p>We keep requests from property owners, including the sender&apos;s name and email
-          address, for [period] after we have dealt with them, as a record of what was asked and
-          what we did.</p>
+          address, after we have dealt with them, as a record of what was asked and what we did.
+          If you sent one and want it deleted once it is resolved, email us.</p>
       </LegalSection>
 
       <LegalSection id="security" title="9. Security">

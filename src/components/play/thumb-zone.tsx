@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PermissionPrimer } from "@/components/permissions/permission-primer";
 import { StopSafetyNote } from "@/components/play/safety-tips";
 import { ClueCard } from "@/components/play/clue-card";
+import { ReportProblem } from "@/components/play/report-problem";
 import { PhotoPicker } from "@/components/native/photo-picker";
 import { AiPhotoCheckGate } from "@/components/play/ai-photo-check-gate";
 import { PHOTO_CHECK_IN_COPY } from "@/lib/play/check-in";
@@ -19,7 +20,8 @@ interface ThumbZoneProps {
 
 /**
  * Bottom of the map screen, where the thumb rests: location primer (first
- * time only), the creator's safety note, the ink clue card, and one primary
+ * time only), the creator's safety note, the ink clue card, the "Report
+ * unsafe spot" control, and one primary
  * action that maps onto the existing step machine:
  *   clue     → "Start navigating" (handleClueRead: clue → navigate)
  *   navigate → "I'm here"         (handleCheckIn: fresh GPS fix, checked by the server)
@@ -102,6 +104,8 @@ export function ThumbZone({ find, flow }: ThumbZoneProps) {
           hints={hints}
           showSafetyReminder={navigating}
         />
+        {/* Every stop: flag a dangerous spot in two taps (button, then reason). */}
+        {find?.id && <ReportProblem key={find.id} targetId={find.id} variant="unsafe" />}
       </div>
 
       {step === "clue" && (

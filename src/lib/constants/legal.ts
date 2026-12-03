@@ -19,12 +19,12 @@ export const CONTACT_EMAIL = "mark.keith@gmail.com";
 /** The US state whose law governs the Terms of Use. */
 export const GOVERNING_STATE = "Utah";
 /**
- * ISO date (YYYY-MM-DD) the policies were last changed.
- * DRAFT: set this to the go-live date when the attorney-reviewed terms ship
- * (decision D20). It is also TERMS_VERSION, so it is the version every
- * acceptance records.
+ * ISO date (YYYY-MM-DD) the policies were last changed. It is also
+ * TERMS_VERSION, so it is the version every acceptance records. The owner
+ * decided on 2026-12-03 to ship these terms without an attorney review (D20
+ * changed).
  */
-export const LAST_UPDATED = "2026-12-01";
+export const LAST_UPDATED = "2026-12-03";
 
 export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/terms";
@@ -43,10 +43,10 @@ export const CHILD_SUPERVISION_VERSION = "2026-12-01";
 
 /**
  * Re-acceptance (decision D3). When set, a signed-in user whose latest terms
- * acceptance is older than this version sees a blocking sheet with a checkbox
- * on their next visit. Null keeps the sheet off. This branch carries the new
- * terms, so it turns the sheet on: it ships only after the attorney review
- * (D20).
+ * acceptance is older than this version sees one sheet with a short "what
+ * changed" list and a checkbox on their next visit. Child accounts never see
+ * it. Null keeps the sheet off. The new terms turn it on for their own
+ * version.
  */
 export const TERMS_REACCEPT_REQUIRED_VERSION: string | null = TERMS_VERSION;
 /** The short "what changed" list on the re-acceptance sheet. */

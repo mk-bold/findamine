@@ -268,7 +268,7 @@ describe("terms of use: safety and liability rewrite", () => {
     const disputes = textOf(sectionBody(termsHtml, "disputes"));
     expect(disputes).toMatch(/give us 30 days to try to resolve it/);
     expect(disputes).toMatch(/Utah law governs these terms/);
-    expect(disputes).toMatch(/state or federal courts located in \[Utah County\], Utah/);
+    expect(disputes).toMatch(/state or federal courts located in Utah County, Utah/);
     expect(disputes).toMatch(/small claims court/);
     expect(termsText).not.toMatch(/arbitrat/i);
     expect(termsText).not.toMatch(/class action/i);
@@ -341,23 +341,16 @@ describe("re-acceptance sheet", () => {
 });
 
 describe("draft placeholders", () => {
-  // Every [bracket] is a point the attorney or Mark must settle (plan
-  // section 10). Before this text goes live, both lists must be empty.
+  // The owner decided on 2026-12-03 to ship this text without an attorney
+  // review. Every open [bracket] point was settled, so none may remain.
   const brackets = (text: string) => [...text.matchAll(/\[[^\]]+\]/g)].map((m) => m[0]);
 
-  it("lists the open points in the terms", () => {
-    expect(brackets(termsText)).toEqual([
-      "[Utah County]",
-      "[Time limit. Attorney question Q8: whether to shorten the time to bring a claim, and to what.]",
-      "[14]",
-    ]);
+  it("leaves no open points in the terms", () => {
+    expect(brackets(termsText)).toEqual([]);
   });
 
-  it("lists the open points in the privacy policy", () => {
-    expect(brackets(privacyText)).toEqual([
-      "[Mailing address and phone number to be added.]",
-      "[period]",
-    ]);
+  it("leaves no open points in the privacy policy", () => {
+    expect(brackets(privacyText)).toEqual([]);
   });
 });
 

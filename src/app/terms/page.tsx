@@ -22,10 +22,11 @@ export const metadata: Metadata = {
 };
 
 /**
- * DRAFT for attorney review (docs/SAFETY_LIABILITY_PLAN.md, section 5.3, and
- * decisions D1 and D5 to D8). It must not go live before a Utah attorney has
- * reviewed it (D20). Square brackets mark points the attorney still has to
- * settle.
+ * Plan: docs/SAFETY_LIABILITY_PLAN.md, section 5.3, and decisions D1 and D5
+ * to D8. On 2026-12-03 the owner decided to ship this text as our best effort
+ * without an attorney review (D20 changed). Every statement about what the
+ * app does was checked against the code. If a feature changes, change this
+ * page and LAST_UPDATED in lib/constants/legal.ts together.
  *
  * The research section is tied to the IRB-approved consent. Its wording must
  * not change. Only its number may.
@@ -144,10 +145,12 @@ export default function TermsOfUsePage() {
           no app can remove. They include:</p>
         <ul>
           <li>traffic, bikes, scooters and parked cars,</li>
-          <li>uneven ground, curbs, stairs, slopes, ice, mud, water and drop-offs,</li>
+          <li>uneven ground, curbs, stairs, slopes, ice and mud,</li>
+          <li>water, cliffs, ledges, roofs and other heights,</li>
+          <li>construction sites, railways and other work areas,</li>
           <li>heat, cold, sun, storms and darkness,</li>
           <li>animals, plants and insects,</li>
-          <li>getting lost, tired, or separated from your group,</li>
+          <li>going alone, getting lost or tired, or getting separated from your group,</li>
           <li>other people in public places, and</li>
           <li>places that have changed since the hunt was made, such as construction, closures, new
             fences or new owners.</li>
@@ -192,7 +195,10 @@ export default function TermsOfUsePage() {
             property owners, staff and police.</li>
           <li>Follow park hours, curfews and posted closures.</li>
           <li><strong>Avoid danger.</strong>{" "}Skip any stop that is unsafe, for example because of
-            weather, darkness, water, cliffs, construction or traffic.</li>
+            weather, darkness, water, cliffs, construction or traffic. Never climb fences, walls,
+            trees or roofs, and never go into water, for a stop.</li>
+          <li>Play with a friend when you can, and tell someone where you are going, especially
+            at night.</li>
           <li><strong>Children</strong>{" "}should play with a parent, teacher or other responsible
             adult.</li>
           <li>In a team, each player is responsible for their own safety. Don&apos;t pressure a
@@ -290,9 +296,12 @@ export default function TermsOfUsePage() {
             hunt stops, or email us at <ContactEmail />. A report keeps a copy of the reported
             text where it can, so it can be reviewed even if the original is changed or
             deleted.</li>
-          <li>To report a stop that is unsafe, on private property, or closed, use Report on the
-            stop and choose the reason that fits. Reports of unsafe places go to an administrator
-            straight away.</li>
+          <li>To report a stop that is unsafe, on private property, or closed, tap{" "}
+            <strong>Report unsafe spot</strong>{" "}on the stop and choose the reason that fits. To
+            skip the stop as well, choose <strong>This stop isn&apos;t safe or I can&apos;t get
+            in</strong>{" "}in the More menu. Reports of unsafe places go to an administrator
+            straight away. When two different players report a stop as unsafe or private, we hide
+            it from players until we have looked at it.</li>
           <li>You can <strong>block</strong>{" "}any player from their profile and manage your blocks
             in <strong>Settings → Blocked players</strong>. Blocking works both ways: neither of
             you sees the other&apos;s chat messages, kudos, wall posts or shoutouts, neither can
@@ -405,19 +414,16 @@ export default function TermsOfUsePage() {
           <li><strong>{GOVERNING_STATE} law.</strong>{" "}{GOVERNING_STATE} law governs these terms
             and any dispute about {OPERATOR_NAME}, without regard to conflict-of-law rules.</li>
           <li><strong>Where.</strong>{" "}Any lawsuit must be brought in the state or federal courts
-            located in [Utah County], {GOVERNING_STATE}, and you and we agree to those courts&apos;
+            located in Utah County, {GOVERNING_STATE}, and you and we agree to those courts&apos;
             jurisdiction. Either of us may use small claims court instead if the claim
             qualifies.</li>
-          <li>[<strong>Time limit.</strong>{" "}Attorney question Q8: whether to shorten the time to
-            bring a claim, and to what.]</li>
         </ul>
       </LegalSection>
 
       <LegalSection id="changes" title={numbered("changes")}>
-        <p>We may change these terms as {OPERATOR_NAME} changes. For a material change, we will tell
-          you in the app at least [14] days before it takes effect, unless the change is needed
-          sooner for safety or by law, and we will ask you to accept the new version before you play
-          again. If you do not accept it, you can delete your account. The date at the top of this
+        <p>We may change these terms as {OPERATOR_NAME} changes. For a material change, we will
+          show you a short summary of what changed in the app and ask you to accept the new version
+          before you play again. If you do not accept it, you can delete your account. The date at the top of this
           page shows which version this is.</p>
       </LegalSection>
 
