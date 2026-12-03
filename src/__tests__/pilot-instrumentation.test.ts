@@ -12,6 +12,8 @@ import {
   FIND_GATED_FROM,
   MID_OPEN_DAY,
   findGatedSurveys,
+  DEFAULT_T2_GETAWAY_FROM,
+  t2GetawayFromMs,
   notYetText,
   type ParticipantSurveyState,
   type QualtricsWave,
@@ -146,6 +148,31 @@ describe("Qualtrics schedule", () => {
     // Getaway finds came first: T2 opens at the 6th find.
     const early = { ...base, secondHuntFindCompletedAts: [at(1), at(2)].map((d) => d.toISOString()) };
     expect(waveOpensAt("T2", early, 28)).toBe(at(6).toISOString());
+  });
+
+  it("grandfathers 6 finds made before the Getaway rule went live: T2 opens at the 6th find", () => {
+    expect(DEFAULT_T2_GETAWAY_FROM).toBe("2026-12-04T00:00:00-07:00");
+    const cutoff = Date.parse(DEFAULT_T2_GETAWAY_FROM);
+    expect(t2GetawayFromMs({})).toBe(cutoff);
+    expect(t2GetawayFromMs({ QUALTRICS_T2_GETAWAY_FROM: " 2026-12-05T12:00:00-07:00 " })).toBe(
+      Date.parse("2026-12-05T19:00:00.000Z")
+    );
+    expect(t2GetawayFromMs({ QUALTRICS_T2_GETAWAY_FROM: "2026-12-05T12:00:00" })).toBe(cutoff); // no offset: ignored
+
+    // Enrolled 2026-12-01; 6th find on 2026-12-03 (before the cutoff), none in The Getaway.
+    const early = [1, 2, 3, 4, 5].map((h) => `2026-12-02T1${h}:00:00.000Z`).concat("2026-12-03T20:00:00.000Z");
+    const s = { enrolledAt: ENROLLED, midSurvey: true, firstPrivacyViewAt: null, findCompletedAts: early };
+    expect(waveOpensAt("T2", s, 28, null, cutoff)).toBe("2026-12-03T20:00:00.000Z");
+    // A 6th find at or after the cutoff needs 2 in The Getaway.
+    const late = [...early.slice(0, 5), new Date(cutoff).toISOString()];
+    expect(waveOpensAt("T2", { ...s, findCompletedAts: late }, 28, null, cutoff)).toBe(at(28).toISOString());
+    // Fixed by when the 6th find happened, so later finds never change it.
+    const more = [...early, "2026-12-09T18:00:00.000Z"];
+    expect(waveOpensAt("T2", { ...s, findCompletedAts: more }, 28, null, cutoff)).toBe("2026-12-03T20:00:00.000Z");
+    // Earlier enrollees are unaffected: still the day schedule.
+    expect(waveOpensAt("T2", { ...s, enrolledAt: EARLY }, 28, null, cutoff)).toBe(
+      new Date(Date.parse(EARLY) + 28 * DAY).toISOString()
+    );
   });
 
   it("keeps earlier enrollees on the day schedule: MID on day 14 for the mid_survey half, T2 on the T2 day", () => {

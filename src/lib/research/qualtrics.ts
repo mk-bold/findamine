@@ -56,6 +56,22 @@ export const T2_SECOND_HUNT_FINDS = 2;
 export const FIND_GATED_FROM = "2026-12-01T00:00:00-07:00";
 const FIND_GATED_FROM_MS = Date.parse(FIND_GATED_FROM);
 
+/**
+ * Grandfather rule for the Getaway condition on T2 (Mark, 2026-12-03): a
+ * participant whose 6th find was completed before this instant keeps Survey 3
+ * at the 6th find, with no Getaway finds needed. It stands for "before the
+ * Getaway rule went live". The default is the end of 2026-12-03 in Denver,
+ * the day the rule was approved. If the rule deploys later, set
+ * QUALTRICS_T2_GETAWAY_FROM (an instant with an offset) to the deploy time so
+ * nobody who reached 6 finds before then loses an open survey. The rule only
+ * looks at when the 6th find happened, so the result never changes later.
+ */
+export const DEFAULT_T2_GETAWAY_FROM = "2026-12-04T00:00:00-07:00";
+
+export function t2GetawayFromMs(env: Env = process.env): number {
+  return instant(env.QUALTRICS_T2_GETAWAY_FROM) ?? Date.parse(DEFAULT_T2_GETAWAY_FROM);
+}
+
 /** Earlier enrollees: the week-2 check-in, for the mid_survey half only. */
 export const MID_OPEN_DAY = 14;
 
@@ -285,7 +301,8 @@ export function waveOpensAt(
     "enrolledAt" | "midSurvey" | "firstPrivacyViewAt" | "findCompletedAts" | "secondHuntFindCompletedAts"
   >,
   t2Day: number = t2OpenDay(),
-  config: TwoWaveConfig | null = twoWaveConfig()
+  config: TwoWaveConfig | null = twoWaveConfig(),
+  getawayFromMs: number = t2GetawayFromMs()
 ): string | null {
   const enrolled = new Date(state.enrolledAt).getTime();
   if (!Number.isFinite(enrolled)) return null;
@@ -307,6 +324,10 @@ export function waveOpensAt(
       // Both counts only grow, so T2 opens at the later of the 6th find and
       // the 2nd find in The Getaway.
       const sixth = nthFindAt(state.findCompletedAts, T2_OPEN_FINDS);
+      // Grandfathered: 6 finds before the Getaway rule went live.
+      if (sixth && Date.parse(sixth) < getawayFromMs) {
+        return new Date(Math.min(Date.parse(sixth), fallback)).toISOString();
+      }
       const secondHunt = nthFindAt(state.secondHuntFindCompletedAts, T2_SECOND_HUNT_FINDS);
       const byFinds = sixth && secondHunt ? Math.max(Date.parse(sixth), Date.parse(secondHunt)) : Number.NaN;
       return new Date(Number.isFinite(byFinds) ? Math.min(byFinds, fallback) : fallback).toISOString();
