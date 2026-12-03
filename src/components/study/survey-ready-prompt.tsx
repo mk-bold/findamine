@@ -55,7 +55,9 @@ export function SurveyReadyPrompt({ findsDone, hold }: { findsDone: number; hold
     [code, launchTick]
   );
 
-  if (state.kind !== "enrolled" || hold) return null;
+  // Only participants whose surveys open on finds; earlier enrollees keep the
+  // day schedule and the study page, as before the find rule.
+  if (state.kind !== "enrolled" || !state.findGated || hold) return null;
   const wave = pickPromptWave(state.waves, launched, dismissedAt, findsDone);
   if (!wave || !code) return null;
 

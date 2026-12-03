@@ -14,7 +14,9 @@ import {
  * Self-scoped: there is no user parameter. Non-participants get
  * `{ enrolled: false }` and never see a Study ID.
  *
- * GET  → { enrolled, study_running, participant_code, waves: [{ wave, title, minutes, status, opens_at, url }] }
+ * GET  → { enrolled, study_running, participant_code, find_gated, waves: [{ wave, title, minutes, status, opens_at, url }] }
+ *      find_gated: Survey 2 and 3 open on finds for this participant (enrolled
+ *      on or after FIND_GATED_FROM); earlier enrollees keep the day schedule.
  *      study_running: any study is active (Settings hides the /debrief link then).
  *      ?notify=1 also posts the bell item for any open survey not yet announced.
  * POST { wave, action: "launched" | "marked_done", platform?, app_version? }
@@ -46,6 +48,7 @@ export async function GET(request: NextRequest) {
       enrolled: true,
       study_running: studyRunning,
       participant_code: surveys.participantCode,
+      find_gated: surveys.findGated,
       waves: surveys.waves.map((w) => ({
         wave: w.wave,
         title: w.title,

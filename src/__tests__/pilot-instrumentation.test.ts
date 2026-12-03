@@ -8,6 +8,10 @@ import {
   DEFAULT_T2_OPEN_DAY,
   MID_OPEN_FINDS,
   T2_OPEN_FINDS,
+  T2_SECOND_HUNT_FINDS,
+  FIND_GATED_FROM,
+  MID_OPEN_DAY,
+  findGatedSurveys,
   notYetText,
   type ParticipantSurveyState,
   type QualtricsWave,
@@ -20,7 +24,10 @@ import { daysBetween, qualtricsValues, QUALTRICS_COLUMN_HEADERS } from "@/lib/se
 import { escapeField } from "@/lib/services/research-export";
 import { distinctFindTimes } from "@/lib/services/qualtrics-surveys";
 
-const ENROLLED = "2026-11-16T15:00:00.000Z";
+// On the find rule (enrolled on or after FIND_GATED_FROM, 2026-12-01 Denver).
+const ENROLLED = "2026-12-01T15:00:00.000Z";
+// Before it: the day schedule from before PR #9.
+const EARLY = "2026-11-16T15:00:00.000Z";
 const DAY = 86_400_000;
 const at = (days: number) => new Date(new Date(ENROLLED).getTime() + days * DAY);
 
@@ -78,9 +85,15 @@ describe("study page text for surveys not open yet", () => {
   it("names the find that opens Survey 2 and 3, not a date", () => {
     expect(notYetText({ wave: "MID", opens_at: null }, fmt)).toBe("Opens after your 3rd find");
     expect(notYetText({ wave: "T2", opens_at: "2026-12-30T00:00:00.000Z" }, fmt)).toBe(
-      "Opens after your 6th find, or on 2026-12-30"
+      "Opens after 6 finds, with 2 of them in The Getaway, or on 2026-12-30"
     );
     expect(notYetText({ wave: "T1", opens_at: null }, fmt)).toBe("Opens later");
+  });
+
+  it("shows earlier enrollees the date, as before the find rule", () => {
+    expect(notYetText({ wave: "MID", opens_at: "2026-11-30T15:00:00.000Z" }, fmt, false)).toBe("Opens 2026-11-30");
+    expect(notYetText({ wave: "T2", opens_at: "2026-12-14T15:00:00.000Z" }, fmt, false)).toBe("Opens 2026-12-14");
+    expect(notYetText({ wave: "T2", opens_at: null }, fmt, false)).toBe("Opens later");
   });
 });
 
@@ -92,17 +105,65 @@ describe("Qualtrics schedule", () => {
     expect(t2OpenDay({ QUALTRICS_T2_DAY: "0" })).toBe(28);
   });
 
+  it("puts the find rule's line at midnight 2026-12-01 in Denver", () => {
+    expect(FIND_GATED_FROM).toBe("2026-12-01T00:00:00-07:00");
+    expect(findGatedSurveys("2026-12-01T07:00:00.000Z")).toBe(true);
+    expect(findGatedSurveys("2026-12-01T06:59:59.999Z")).toBe(false);
+    expect(findGatedSurveys("not a date")).toBe(false);
+  });
+
   it("opens T0 at enrollment, T1 at the first privacy view, MID at the 3rd find, T2 at the 6th find", () => {
     const finds = [1, 2, 3, 4, 5, 6].map((d) => at(d).toISOString());
-    const s = { enrolledAt: ENROLLED, midSurvey: true, firstPrivacyViewAt: "2026-11-16T16:00:00.000Z", findCompletedAts: finds };
+    const s = {
+      enrolledAt: ENROLLED,
+      midSurvey: true,
+      firstPrivacyViewAt: "2026-12-01T16:00:00.000Z",
+      findCompletedAts: finds,
+      secondHuntFindCompletedAts: finds.slice(4),
+    };
     expect(MID_OPEN_FINDS).toBe(3);
     expect(T2_OPEN_FINDS).toBe(6);
     expect(waveOpensAt("T0", s, 28)).toBe(ENROLLED);
-    expect(waveOpensAt("T1", s, 28)).toBe("2026-11-16T16:00:00.000Z");
+    expect(waveOpensAt("T1", s, 28)).toBe("2026-12-01T16:00:00.000Z");
     expect(waveOpensAt("MID", s, 28)).toBe(at(3).toISOString());
     expect(waveOpensAt("T2", s, 28)).toBe(at(6).toISOString());
     // The consent promises Survey 2 to everyone, so the mid_survey flag no longer gates it.
     expect(waveOpensAt("MID", { ...s, midSurvey: false }, 28)).toBe(at(3).toISOString());
+  });
+
+  it("opens T2 only once 2 of the 6 finds are in The Getaway", () => {
+    expect(T2_SECOND_HUNT_FINDS).toBe(2);
+    const six = [1, 2, 3, 4, 5, 6].map((d) => at(d).toISOString());
+    const base = { enrolledAt: ENROLLED, midSurvey: true, firstPrivacyViewAt: null, findCompletedAts: six };
+    // None in The Getaway: the day fallback.
+    expect(waveOpensAt("T2", base, 28)).toBe(at(28).toISOString());
+    expect(waveOpensAt("T2", { ...base, secondHuntFindCompletedAts: [at(6).toISOString()] }, 28)).toBe(
+      at(28).toISOString()
+    );
+    // The 2nd Getaway find came after the 6th find overall: T2 opens with it.
+    const later = { ...base, findCompletedAts: [...six, at(7).toISOString()], secondHuntFindCompletedAts: [at(6), at(7)].map((d) => d.toISOString()) };
+    expect(waveOpensAt("T2", later, 28)).toBe(at(7).toISOString());
+    // Getaway finds came first: T2 opens at the 6th find.
+    const early = { ...base, secondHuntFindCompletedAts: [at(1), at(2)].map((d) => d.toISOString()) };
+    expect(waveOpensAt("T2", early, 28)).toBe(at(6).toISOString());
+  });
+
+  it("keeps earlier enrollees on the day schedule: MID on day 14 for the mid_survey half, T2 on the T2 day", () => {
+    const day = (n: number) => new Date(Date.parse(EARLY) + n * DAY).toISOString();
+    const finds = [1, 2, 3, 4, 5, 6].map(day);
+    const s = { enrolledAt: EARLY, midSurvey: true, firstPrivacyViewAt: null, findCompletedAts: finds, secondHuntFindCompletedAts: finds };
+    expect(MID_OPEN_DAY).toBe(14);
+    expect(waveOpensAt("MID", s, 28)).toBe(day(14));
+    expect(waveOpensAt("MID", { ...s, midSurvey: false }, 28)).toBeNull();
+    expect(waveOpensAt("T2", s, 28)).toBe(day(28));
+
+    const waves = surveyWaves(state({ enrolledAt: EARLY, findCompletedAts: finds }), new Date(day(15)), 28);
+    const by = Object.fromEntries(waves.map((w) => [w.wave, w]));
+    expect(by.MID.title).toBe("Week 2 check-in");
+    expect(by.MID.status).toBe("open");
+    expect(by.T2.status).toBe("not_yet");
+    const otherHalf = surveyWaves(state({ enrolledAt: EARLY, midSurvey: false, findCompletedAts: finds }), new Date(day(15)), 28);
+    expect(otherHalf.find((w) => w.wave === "MID")).toMatchObject({ status: "not_assigned", url: null });
   });
 
   it("waits for finds: MID never opens below 3, T2 falls back to the T2 day so everyone reaches the debrief", () => {
