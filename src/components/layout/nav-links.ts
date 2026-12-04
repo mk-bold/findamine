@@ -175,7 +175,7 @@ export function shellChromeFor(pathname: string): ShellChrome {
   return { topBar: true, tabBar: true, miniBar: pathname !== "/dashboard" };
 }
 
-export type ProfileLinkIcon = "settings" | "privacy" | "social" | "teams" | "rosters" | "admin" | "policy" | "terms";
+export type ProfileLinkIcon = "settings" | "privacy" | "social" | "teams" | "rosters" | "admin" | "feedback" | "policy" | "terms";
 
 export interface ProfileLink {
   href: string;
@@ -224,6 +224,7 @@ export function profileLinksFor(
     ...(ADMIN_ROLES.includes(role)
       ? [{ href: "/admin", label: "Admin", description: "Research and moderation tools", icon: "admin" as const }]
       : []),
+    { href: "/feedback", label: "Send feedback", description: "Something broken? An idea? Tell us", icon: "feedback" },
     { href: "/privacy", label: "Privacy Policy", icon: "policy" },
     { href: "/terms", label: "Terms of Use", icon: "terms" },
   ];

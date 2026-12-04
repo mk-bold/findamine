@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { CountUp } from "@/components/ui/count-up";
 import type { HuntSummaryData } from "@/lib/play/play-types";
 import { NextHuntLink } from "@/components/play/next-hunt-link";
+import { HuntRatingPrompt } from "@/components/play/hunt-rating-prompt";
 
 interface HuntSummaryProps {
   /** The finished hunt: after a first hunt the screen points to The Getaway. */
@@ -83,6 +84,9 @@ export function HuntSummary({ huntId, summary, totalStops, hideScores }: HuntSum
           </dl>
         </>
       )}
+
+      {/* Gentle and skippable: never blocks the buttons below. */}
+      {huntId && <HuntRatingPrompt huntId={huntId} />}
 
       <div className="min-h-8 flex-1" />
 

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { logger } from "@/lib/utils/logger";
+import { ReportProblemLink } from "@/components/feedback/report-problem-link";
 
 // Root-segment boundary: catches errors on pages outside the (app) group
 // (landing, login, register…). Signed-in pages have their own boundary in
@@ -46,6 +47,7 @@ export default function RootError({
           Go home
         </Link>
       </div>
+      <ReportProblemLink className="mt-4" />
     </main>
   );
 }

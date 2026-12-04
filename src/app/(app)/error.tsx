@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Compass } from "lucide-react";
 import { logger } from "@/lib/utils/logger";
 import { logClientError } from "@/lib/telemetry/client-events";
+import { ReportProblemLink } from "@/components/feedback/report-problem-link";
 
 // Boundary for every signed-in page. It sits inside (app)/layout.tsx, so the
 // navbar (and with it the way to Privacy, Settings and Sign out) stays on
@@ -55,6 +56,7 @@ export default function AppError({
           Back to dashboard
         </Link>
       </div>
+      <ReportProblemLink className="mt-4" />
     </main>
   );
 }

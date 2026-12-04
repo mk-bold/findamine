@@ -3,6 +3,7 @@ import Image from "next/image";
 import { Compass } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import LegalLinks from "@/components/legal/legal-links";
+import { ReportProblemLink } from "@/components/feedback/report-problem-link";
 
 export default function NotFound() {
   return (
@@ -44,6 +45,7 @@ export default function NotFound() {
               Browse hunts
             </ButtonLink>
           </div>
+          <ReportProblemLink className="mt-3" label="Think this page should be here? Tell us" />
         </div>
 
         <LegalLinks className="mt-5" />
