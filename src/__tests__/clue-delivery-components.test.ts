@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => "/test" }));
 
 import { ClueBoard } from "@/components/play/clue-board";
 import { PlayHud } from "@/components/play/play-hud";

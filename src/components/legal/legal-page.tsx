@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FEEDBACK_PATH } from "@/lib/feedback/app-feedback";
 import Image from "next/image";
 import { BackButton } from "@/components/ui/back-button";
 import {
@@ -119,6 +120,7 @@ export default function LegalPage({ title, intro, sections, children, lastUpdate
             <Link href={SAFETY_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">How to play safely</Link>
             <Link href={CREATOR_GUIDELINES_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Creator guidelines</Link>
             <Link href={REMOVAL_REQUEST_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Ask to move a stop</Link>
+            <Link href={FEEDBACK_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Send feedback</Link>
           </nav>
         </footer>
       </div>

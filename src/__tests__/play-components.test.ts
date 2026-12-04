@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => "/test" }));
 
 import HotColdMeter from "@/components/play/hot-cold-meter";
 import { ProximityPanel } from "@/components/play/proximity-panel";

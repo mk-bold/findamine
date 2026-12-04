@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, FileText, Heart, Lock, LogOut, ScrollText, Settings, ShieldCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, Heart, Lock, LogOut, MessageSquare, ScrollText, Settings, ShieldCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { profileLinksFor, type NavUser, type ProfileLinkIcon } from "@/components/layout/nav-links";
 import { useSignOut } from "@/components/layout/sign-out";
 import { cn } from "@/lib/utils/cn";
@@ -13,6 +13,7 @@ const ICONS: Record<ProfileLinkIcon, LucideIcon> = {
   teams: UsersRound,
   rosters: Users,
   admin: ShieldCheck,
+  feedback: MessageSquare,
   policy: FileText,
   terms: ScrollText,
 };

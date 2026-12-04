@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronLeft, MoreHorizontal, Phone, ShieldAlert } from "lucide-react";
+import { ChevronLeft, MessageSquare, MoreHorizontal, Phone, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { feedbackHref } from "@/lib/feedback/app-feedback";
 import { IconButton } from "@/components/ui/icon-button";
 import { ReportProblem } from "@/components/play/report-problem";
 import { HttpError, postJsonStrict } from "@/lib/play/play-api";
@@ -44,6 +47,7 @@ function huntIdFromLocation(): string | null {
  */
 export function PlayMoreMenu({ onPrevious, reportTargetId, huntId, onSkipped }: PlayMoreMenuProps) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
   const [skip, setSkip] = useState<SkipState>("closed");
   const [skipCategory, setSkipCategory] = useState<StopSafetyCategory | null>(null);
   const [skipNote, setSkipNote] = useState("");
@@ -232,6 +236,12 @@ export function PlayMoreMenu({ onPrevious, reportTargetId, huntId, onSkipped }: 
           <div className="border-t border-themed-border pt-1">
             <ReportProblem key={reportTargetId} targetId={reportTargetId} isStop={onStop} />
           </div>
+
+          {/* The app itself misbehaving (not this stop): the general feedback form. */}
+          <Link href={feedbackHref({ type: "broken", from: pathname })} className={cn(rowClass, "border-t border-themed-border")}>
+            <MessageSquare className="h-5 w-5 shrink-0" aria-hidden="true" />
+            App not working right? Tell us
+          </Link>
 
           <a href="tel:911" className={cn(rowClass, "border-t border-themed-border font-semibold text-[#B42318]")}>
             <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />

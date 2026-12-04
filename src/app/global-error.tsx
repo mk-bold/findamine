@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import "./globals.css";
 import { logger } from "@/lib/utils/logger";
+import { feedbackHref } from "@/lib/feedback/app-feedback";
 
 // Last-resort boundary: replaces the root layout when it (or anything no other
 // boundary caught) throws, so it must render its own <html> and <body>.
@@ -50,6 +51,13 @@ export default function GlobalError({
               Go home
             </a>
           </div>
+          {/* Plain <a> for the same reason as Go home. */}
+          <a
+            href={feedbackHref({ type: "broken" })}
+            className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline"
+          >
+            Report a problem
+          </a>
         </main>
       </body>
     </html>

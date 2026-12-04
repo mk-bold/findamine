@@ -73,6 +73,9 @@ export default async function AdminPage() {
             desc="Unsafe stop reports, hidden stops and removal requests"
           />
         )}
+        {isAdmin && (
+          <AdminLink href="/admin/feedback" title="App Feedback" desc="Bug reports, ideas, questions and hunt ratings" />
+        )}
         <AdminLink href="/admin/moderation/hunts" title="Hunt Review" desc="Approve hunts before they are listed in Discover" />
         <AdminLink href="/admin/research" title="Research Studies" desc="Manage treatment studies and dimensions" />
         <AdminLink href="/admin/surveys" title="Surveys" desc="Create and manage surveys" />
