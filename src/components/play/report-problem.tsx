@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { X } from "lucide-react";
+import { ShieldAlert, X } from "lucide-react";
 import { HttpError, safeFetch } from "@/lib/play/play-api";
 import { cn } from "@/lib/utils/cn";
 import { STOP_SAFETY_CATEGORIES, STOP_SAFETY_LABELS, isStopSafetyCategory } from "@/lib/safety/stop-reports";
@@ -44,13 +44,27 @@ interface ReportProblemProps {
    * are offered too. Default true: every caller but the HUD menu passes a stop.
    */
   isStop?: boolean;
+  /**
+   * "unsafe": the always-visible "Report unsafe spot" control on the map
+   * screen. It offers only the three place reasons, so flagging a stop takes
+   * two taps: the button, then the reason.
+   */
+  variant?: "problem" | "unsafe";
 }
+
+/** Label of the always-visible stop control. */
+export const REPORT_UNSAFE_LABEL = "Report unsafe spot";
+/** Shown after a stop safety report. */
+export const STOP_SAFETY_THANKS = "Thanks for telling us. Our team will check this stop. If anyone is in danger, call 911.";
+/** Added after a report from the map screen: how to skip the stop too. */
+export const SKIP_HINT = "To skip it, tap More, then \"This stop isn't safe\".";
 
 /**
  * "Report a problem": accessible inline disclosure (no prompt/alert). Key it
  * on the stop so it starts closed at every stop.
  */
-export function ReportProblem({ targetId, tone = "light", isStop = true }: ReportProblemProps) {
+export function ReportProblem({ targetId, tone = "light", isStop = true, variant = "problem" }: ReportProblemProps) {
+  const unsafeOnly = variant === "unsafe";
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<"report" | "safety" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,13 +96,28 @@ export function ReportProblem({ targetId, tone = "light", isStop = true }: Repor
 
   if (done === "safety") {
     return (
-      <p role="status" className={cn("text-center text-base", t.muted)}>
-        Thanks for telling us. Our team will check this stop. If anyone is in danger, call 911.
+      <p role="status" className={cn("text-center text-base", unsafeOnly ? "rounded-2xl bg-white p-3 text-ink" : t.muted)}>
+        {STOP_SAFETY_THANKS}
+        {unsafeOnly && ` ${SKIP_HINT}`}
       </p>
     );
   }
   if (done) {
     return <p role="status" className={cn("text-center text-base", t.muted)}>Thanks for reporting. A teacher will review this.</p>;
+  }
+
+  if (!open && unsafeOnly) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+        className="inline-flex min-h-12 items-center gap-2 self-center rounded-full bg-white px-4 text-base font-semibold text-ink shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        <ShieldAlert className="h-5 w-5 shrink-0 text-[#B42318]" aria-hidden="true" />
+        {REPORT_UNSAFE_LABEL}
+      </button>
+    );
   }
 
   if (!open) {
@@ -111,9 +140,11 @@ export function ReportProblem({ targetId, tone = "light", isStop = true }: Repor
 
   return (
     <div className={cn("rounded-2xl p-3 text-left", t.panel)}>
-      <p className="mb-2 text-base font-bold" id={labelId}>What&apos;s the issue?</p>
+      <p className="mb-2 text-base font-bold" id={labelId}>
+        {unsafeOnly ? "What's wrong with this spot?" : "What's the issue?"}
+      </p>
       <div className="flex flex-wrap gap-2" role="group" aria-labelledby={labelId}>
-        {[...(isStop ? SAFETY_CATEGORIES : []), ...CATEGORIES].map((c) => (
+        {(unsafeOnly ? SAFETY_CATEGORIES : [...(isStop ? SAFETY_CATEGORIES : []), ...CATEGORIES]).map((c) => (
           <button
             key={c.key}
             type="button"

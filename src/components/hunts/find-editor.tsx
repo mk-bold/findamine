@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import LocationPicker from "@/components/maps/location-picker";
+import { CREATOR_GUIDELINES_PATH } from "@/lib/constants/legal";
 import CurriculumBrowser from "./curriculum-browser";
 import StandardsBrowser from "./standards-browser";
 import AiPromptTemplates from "./ai-prompt-templates";
@@ -16,6 +18,7 @@ import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 import {
   HAZARD_FLAGS,
   HAZARD_LABELS,
+  STOP_PLACEMENT_REMINDER,
   NOTE_REQUIRED_FLAGS,
   flagsMissingNote,
   normalizeHazardFlags,
@@ -487,6 +490,12 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
       {/* ── Location ── */}
       <fieldset className="mb-5">
         <legend className="text-sm font-medium text-gray-700 mb-2">Location</legend>
+        <p className="mb-3 text-xs text-amber-800">
+          {STOP_PLACEMENT_REMINDER}{" "}
+          <Link href={CREATOR_GUIDELINES_PATH} target="_blank" className="font-medium underline">
+            Creator Guidelines
+          </Link>
+        </p>
         <div className="space-y-3">
           <input
             value={locationName}

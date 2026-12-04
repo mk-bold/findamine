@@ -63,10 +63,15 @@ afterEach(() => {
 });
 
 describe("gate decision", () => {
-  it("is off while no re-acceptance is required (today's setting)", () => {
-    expect(TERMS_REACCEPT_REQUIRED_VERSION).toBeNull();
+  it("asks every account but a child's to accept the new terms (D3), and is off when no version is set", () => {
+    // The new terms (D20) turn the gate on for their own version.
+    expect(TERMS_REACCEPT_REQUIRED_VERSION).toBe(TERMS_VERSION);
+    for (const role of ["adult", "teen", "parent", "teacher", "hunt_creator", "admin"]) {
+      expect(termsGateApplies(role, TERMS_REACCEPT_REQUIRED_VERSION)).toBe(true);
+    }
+    expect(termsGateApplies("child", TERMS_REACCEPT_REQUIRED_VERSION)).toBe(false);
     for (const role of ["adult", "teen", "parent", "teacher", "hunt_creator", "admin", "child"]) {
-      expect(termsGateApplies(role, TERMS_REACCEPT_REQUIRED_VERSION)).toBe(false);
+      expect(termsGateApplies(role, null)).toBe(false);
       expect(needsTermsReaccept({ role, requiredVersion: null, latestTermsVersion: null })).toBe(false);
     }
   });
@@ -109,12 +114,18 @@ describe("GET /api/v1/legal/accept", () => {
     expect((await get()).status).toBe(401);
   });
 
-  it("reports no re-acceptance today, without reading a player's agreements", async () => {
-    const db = installDouble();
+  it("asks a player who accepted older terms to accept the new ones, and not once they have", async () => {
+    installDouble({ legal_acceptances: [acceptance("u1", "terms", "2026-11-14")] });
     const body = await (await get()).json();
-    expect(body.terms).toMatchObject({ reaccept_required: false, required_version: null, current_version: TERMS_VERSION });
+    expect(body.terms).toMatchObject({
+      reaccept_required: true,
+      required_version: TERMS_VERSION,
+      current_version: TERMS_VERSION,
+    });
     expect(body.creator_agreement.required).toBe(false);
-    expect(db.log).toHaveLength(0);
+
+    installDouble({ legal_acceptances: [acceptance("u1", "terms", TERMS_VERSION)] });
+    expect((await (await get()).json()).terms).toMatchObject({ reaccept_required: false });
   });
 
   it("tells a creator whether the creator agreement is still needed", async () => {

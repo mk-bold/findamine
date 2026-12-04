@@ -188,6 +188,8 @@ export default function NewHuntForm({ canUseAi }: NewHuntFormProps) {
     description: string;
     theme_narrative: string;
     stops: { task_id: string; primer_id: string; sort_order: number; suggested_clue: string; clue_hints: string[] }[];
+    /** FindBot has not seen the places: shown with the preview (FINDBOT_CHECK_REMINDER). */
+    safety_reminder?: string;
   } | null>(null);
 
   async function handleManualSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -603,6 +605,12 @@ export default function NewHuntForm({ canUseAi }: NewHuntFormProps) {
               <p className="text-xs text-violet-600 mt-2 italic">{aiResult.theme_narrative}</p>
             )}
           </div>
+
+          {aiResult.safety_reminder && (
+            <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              {aiResult.safety_reminder}
+            </p>
+          )}
 
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
             <p className="text-sm font-medium text-amber-900">Where does this hunt take place?</p>

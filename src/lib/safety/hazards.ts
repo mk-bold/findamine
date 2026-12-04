@@ -16,6 +16,10 @@ export const HAZARD_FLAGS = [
 
 export type HazardFlag = (typeof HAZARD_FLAGS)[number];
 
+/** One line under "Location" in the stop editor, every time a creator adds or moves a stop. */
+export const STOP_PLACEMENT_REMINDER =
+  "Pick a public spot that is safe and legal to reach. No private homes, construction sites, rooftops, rail lines or water edges.";
+
 export const HAZARD_LABELS: Record<HazardFlag, string> = {
   near_traffic: "Near traffic",
   near_water: "Near water",
