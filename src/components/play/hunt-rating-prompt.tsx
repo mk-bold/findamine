@@ -69,26 +69,20 @@ export function HuntRatingPrompt({ huntId }: { huntId: string }) {
   if (stage === "hidden" || (seenBefore && stage === "ask" && rating === null)) return null;
 
   const dismiss = () => {
-    remember(huntId, rating === null ? "dismissed" : String(rating));
+    if (rating === null) remember(huntId, "dismissed");
     setStage("hidden");
   };
 
-  async function rate(value: 1 | -1) {
+  function rate(value: 1 | -1) {
     setRating(value);
-    remember(huntId, String(value));
-    setStage("sending");
-    const ok = await sendRating(huntId, value);
-    setStage(ok ? "comment" : "error");
+    setStage("comment");
   }
 
-  async function sendComment() {
-    const text = comment.trim();
-    if (!text || rating === null) {
-      setStage("thanks");
-      return;
-    }
+  async function sendComment(includeComment = true) {
+    if (rating === null || stage === "sending") return;
     setStage("sending");
-    const ok = await sendRating(huntId, rating, text);
+    const ok = await sendRating(huntId, rating, includeComment ? comment.trim() : undefined);
+    if (ok) remember(huntId, String(rating));
     setStage(ok ? "thanks" : "error");
   }
 
@@ -135,12 +129,12 @@ export function HuntRatingPrompt({ huntId }: { huntId: string }) {
             className="mt-2 block w-full rounded-xl border border-white/30 bg-white/10 px-3 py-2 text-base text-white placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-white"
           />
           <div className="mt-2 flex justify-end gap-3">
-            <button type="button" onClick={dismiss} className="min-h-11 rounded-xl px-3 text-base font-semibold text-[#D6EFE0] hover:underline">
+              <button type="button" onClick={() => sendComment(false)} disabled={stage === "sending"} className="min-h-11 rounded-xl px-3 text-base font-semibold text-[#D6EFE0] hover:underline">
               Skip
             </button>
             <button
               type="button"
-              onClick={sendComment}
+              onClick={() => sendComment()}
               disabled={stage === "sending"}
               className="min-h-11 rounded-xl bg-white px-4 text-base font-semibold text-juniper-deep disabled:opacity-60"
             >
@@ -157,9 +151,10 @@ export function HuntRatingPrompt({ huntId }: { huntId: string }) {
       )}
 
       {stage === "error" && (
-        <p role="status" className="text-base">
-          We couldn&apos;t save that right now. No worries, you can keep going.
-        </p>
+        <div role="status" className="text-base">
+          <p>We couldn&apos;t save that right now. Please try again.</p>
+          <button type="button" onClick={() => setStage("comment")} className="mt-2 min-h-11 rounded-xl px-3 font-semibold text-[#D6EFE0] underline">Try again</button>
+        </div>
       )}
     </section>
   );
