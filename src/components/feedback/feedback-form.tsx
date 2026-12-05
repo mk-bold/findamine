@@ -19,9 +19,9 @@ const labelClass = "block text-[15px] font-semibold text-gray-900";
 
 const PLACEHOLDERS: Record<FeedbackType, string> = {
   broken: "What were you doing, and what went wrong?",
-  idea: "What would make Findamine better?",
+  idea: "What would make a hunt, clue, or Findamine better?",
   question: "What would you like to know?",
-  other: "Tell us anything.",
+  other: "What did you enjoy about a hunt or clue? What could be better?",
 };
 
 /** The page before this one, when it was on this site. Path only. */
