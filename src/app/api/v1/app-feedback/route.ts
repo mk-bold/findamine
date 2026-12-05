@@ -76,6 +76,7 @@ export async function POST(request: NextRequest) {
       user_agent: userAgent ? userAgent.slice(0, FEEDBACK_LIMITS.userAgent) : null,
       commit,
       role: user?.role ?? null,
+      topics: item.kind === "hunt_rating" ? [] : item.topics,
     };
     const contactOk = item.wantsContact && mayOfferContact(user ? await contactSubject(user) : null);
 

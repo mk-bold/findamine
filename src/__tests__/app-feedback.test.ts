@@ -161,6 +161,11 @@ beforeEach(() => {
 });
 
 describe("validateAppFeedback", () => {
+  it("accepts optional known topics, deduplicates them, and rejects unknown values", () => {
+    expect(validateAppFeedback({ type: "idea", message: "hi", topics: ["clues", "clues", "enjoyment"] })).toMatchObject({ ok: true, value: { topics: ["clues", "enjoyment"] } });
+    expect(validateAppFeedback({ type: "idea", message: "hi", topics: ["unknown"] }).ok).toBe(false);
+    expect(validateAppFeedback({ type: "idea", message: "hi", topics: "clues" }).ok).toBe(false);
+  });
   it("accepts the four form types and refuses anything else", () => {
     for (const type of ["broken", "idea", "question", "other"]) {
       expect(validateAppFeedback({ type, message: "hi" }).ok).toBe(true);
@@ -241,6 +246,13 @@ describe("POST /api/v1/app-feedback", () => {
     h.limited = true;
     const res = await post({ type: "idea", message: "hi" });
     expect(res.status).toBe(429);
+  });
+
+  it("stores selected topics with the feedback", async () => {
+    const db = seed();
+    const res = await post({ type: "idea", message: "Loved the clues", topics: ["clues", "enjoyment"] });
+    expect(res.status).toBe(201);
+    expect(rows(db)[0].context).toMatchObject({ topics: ["clues", "enjoyment"] });
   });
 
   it("rate limits a signed-in person by their account", async () => {
