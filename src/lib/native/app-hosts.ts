@@ -3,9 +3,9 @@
  * navigate to these (capacitor.config.ts `server.allowNavigation`); any other
  * top-level navigation is handed to Safari by Capacitor.
  *
- * findamine-tanner.vercel.app is today's production host; findamine.app (and
- * www) is where it moves. Listing both now means a Vercel redirect between
- * them keeps working in builds already on people's phones.
+ * findamine.app is the production host and the app's APP_URL from version
+ * 1.2. Builds 1.0 and 1.1 load findamine-tanner.vercel.app, so it stays listed:
+ * a Vercel redirect from it to findamine.app keeps working in those builds.
  *
  * Imported by capacitor.config.ts with a relative path, so keep this file free
  * of "@/" imports and browser globals.
