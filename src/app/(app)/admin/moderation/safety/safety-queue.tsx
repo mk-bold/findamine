@@ -16,6 +16,7 @@ import type {
   QueueStop,
   RemovalRequestItem,
   ReportedStopItem,
+  SafetyFeedbackItem,
   SafetyQueue as Queue,
   StopAction,
 } from "@/lib/safety/safety-queue";
@@ -205,6 +206,10 @@ export default function SafetyQueue() {
   const held: HeldStopItem[] = queue?.held ?? [];
   const reported: ReportedStopItem[] = queue?.reported ?? [];
   const requests: RemovalRequestItem[] = queue?.removal_requests ?? [];
+  const safetyFeedback: SafetyFeedbackItem[] = queue?.safety_feedback ?? [];
+
+  const feedbackAction = (id: string, status: "seen" | "fixed") =>
+    post(id, `/api/v1/admin/app-feedback/${id}`, { status });
 
   return (
     <div className="space-y-8">
@@ -324,6 +329,12 @@ export default function SafetyQueue() {
                   {HOLD_REASON_LABEL[item.hold.reason] ?? item.hold.reason} · hidden {when(item.hold.held_at)} ·{" "}
                   {item.reporter_count} {item.reporter_count === 1 ? "player" : "players"} reported it
                 </p>
+                {item.hold.appealed_at && (
+                  <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <p className="font-semibold">Creator asked for another look ({when(item.hold.appealed_at)})</p>
+                    {item.hold.appeal_note && <p className="mt-0.5 break-words">{item.hold.appeal_note}</p>}
+                  </div>
+                )}
                 <ReportList reports={item.reports} />
                 <NoteField
                   id={`note-${item.find_id}`}
@@ -352,6 +363,52 @@ export default function SafetyQueue() {
                       Keep hidden
                     </button>
                   )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="safety-feedback-heading">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 id="safety-feedback-heading" className="text-base font-semibold text-gray-900">
+            Safety feedback ({safetyFeedback.length})
+          </h2>
+          <Link href="/admin/feedback" className="text-xs text-brand hover:underline">
+            All app feedback
+          </Link>
+        </div>
+        {safetyFeedback.length === 0 ? (
+          <p className="text-sm text-gray-500">No open safety feedback.</p>
+        ) : (
+          <div className="space-y-3">
+            {safetyFeedback.map((fb) => (
+              <div key={fb.id} className="rounded-lg border border-amber-200 bg-white p-4">
+                <p className="text-xs font-medium text-amber-900">
+                  {fb.kind} · {fb.status} · {when(fb.created_at)}
+                  {typeof fb.context?.path === "string" ? ` · ${fb.context.path}` : ""}
+                </p>
+                {fb.message && <p className="mt-1 text-sm text-gray-800 break-words whitespace-pre-line">{fb.message}</p>}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {fb.status === "new" && (
+                    <button
+                      type="button"
+                      onClick={() => feedbackAction(fb.id, "seen")}
+                      disabled={busy === fb.id}
+                      className={plainButton}
+                    >
+                      Mark seen
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => feedbackAction(fb.id, "fixed")}
+                    disabled={busy === fb.id}
+                    className={greenButton}
+                  >
+                    Mark fixed
+                  </button>
                 </div>
               </div>
             ))}

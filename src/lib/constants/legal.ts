@@ -27,7 +27,7 @@ export const GOVERNING_STATE = "Utah";
  * decided on 2026-12-03 to ship these terms without an attorney review (D20
  * changed).
  */
-export const LAST_UPDATED = "2026-12-03";
+export const LAST_UPDATED = "2026-12-04";
 
 export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/terms";

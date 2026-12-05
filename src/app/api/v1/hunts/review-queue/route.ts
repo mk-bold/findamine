@@ -65,10 +65,13 @@ export async function GET(request: NextRequest) {
         .filter((f) => !f.deleted_at)
         .sort((a, b) => a.sort_order - b.sort_order)
         .map(stopWithSafety);
+      const meta = metadata as { daylight_only?: unknown; review_appeal?: unknown } | null;
       return {
         ...hunt,
-        daylight_only: (metadata as { daylight_only?: unknown } | null)?.daylight_only === true,
+        daylight_only: meta?.daylight_only === true,
         daylight_only_auto: finds.some((f) => f.place?.hazard_flags.includes("unlit_at_night")),
+        review_appeal:
+          meta?.review_appeal && typeof meta.review_appeal === "object" ? meta.review_appeal : null,
         finds,
       };
     });

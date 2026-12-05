@@ -12,7 +12,7 @@ import { assertCleanFields } from "@/lib/utils/crud-helpers";
 import { internalError } from "@/lib/utils/internal-error";
 import { mayReadContentRow, parseLibraryFlag } from "@/lib/hunts/content-access";
 import { normalizeHazardFlags } from "@/lib/safety/hazards";
-import { assertNoteForFlags, parseHazardFlags } from "../hazard-validation";
+import { assertNoteForFlags, assertOsmLocationSafe, parseHazardFlags } from "../hazard-validation";
 
 /** Location text players see at a stop; screened like other hunt content. */
 const LOCATION_TEXT_FIELDS = ["name", "description", "address", "safety_notes"];
@@ -123,9 +123,15 @@ export async function PUT(
     const radiusMeters = parseRadius(body.radius_meters);
     if (radiusMeters !== undefined) updates.radius_meters = radiusMeters;
 
-    // Update lat/lng + geography if provided
+    // Update lat/lng + geography if provided, and re-check OSM when moving the pin.
     if (body.latitude !== undefined || body.longitude !== undefined) {
       const { lat, lng } = parseCoordinates(body.latitude, body.longitude);
+      let effectiveNotes = updates.safety_notes as string | null | undefined;
+      if (effectiveNotes === undefined) {
+        const { data: noteRow } = await supabase.from("locations").select("safety_notes").eq("id", id).single();
+        effectiveNotes = (noteRow as { safety_notes?: string | null } | null)?.safety_notes ?? null;
+      }
+      await assertOsmLocationSafe(lat, lng, effectiveNotes);
       updates.latitude = lat;
       updates.longitude = lng;
       updates.coordinates = `SRID=4326;POINT(${lng} ${lat})`;

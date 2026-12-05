@@ -129,6 +129,7 @@ export type ValidatedFeedback =
       rating: null;
       huntId: null;
       wantsContact: boolean;
+      isSafety: boolean;
       path: string | null;
       platform: FeedbackContext["platform"];
       appVersion: string | null;
@@ -139,6 +140,7 @@ export type ValidatedFeedback =
       rating: 1 | -1;
       huntId: string;
       wantsContact: false;
+      isSafety: false;
       path: string | null;
       platform: FeedbackContext["platform"];
       appVersion: string | null;
@@ -187,6 +189,7 @@ export function validateAppFeedback(
         rating: rating === 1 || rating === "up" ? 1 : -1,
         huntId: huntId.toLowerCase(),
         wantsContact: false,
+        isSafety: false,
         path,
         platform,
         appVersion,
@@ -208,6 +211,7 @@ export function validateAppFeedback(
       rating: null,
       huntId: null,
       wantsContact: body.contact_ok === true,
+      isSafety: body.is_safety === true,
       path,
       platform,
       appVersion,
@@ -233,6 +237,33 @@ export function isMissingTableError(error: { code?: string } | null | undefined)
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+}
+
+/**
+ * Support alert for feedback flagged "This is about safety". Carries only
+ * non-personal context and links straight to /admin/moderation/safety.
+ */
+export function buildSafetyFeedbackAlertEmail(
+  item: { id: string; path: string | null; platform: string; appVersion: string | null; commit: string | null },
+  siteUrl: string
+): { subject: string; html: string } {
+  const rows: [string, string][] = [
+    ["Page", item.path ?? "unknown"],
+    ["Where", item.platform === "web" ? "Browser" : `App (${item.platform})`],
+    ["App version", item.appVersion ?? "unknown"],
+    ["Build", item.commit ?? "unknown"],
+  ];
+  const link = `${siteUrl}/admin/moderation/safety`;
+  return {
+    subject: "Findamine: new safety feedback",
+    html: [
+      "<p>Someone checked \"This is about safety\" on a feedback form.</p>",
+      "<ul>",
+      ...rows.map(([k, v]) => `<li><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</li>`),
+      "</ul>",
+      `<p><a href="${escapeHtml(link)}">Open the safety queue</a></p>`,
+    ].join(""),
+  };
 }
 
 /**

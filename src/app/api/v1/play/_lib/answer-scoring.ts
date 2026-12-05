@@ -7,7 +7,6 @@ import {
   toComparablePoints,
   type ScoringVersion,
 } from "@/lib/hunts/scoring-version";
-import { stopStartedAt } from "./stop-start";
 import type { CompletionRow } from "./completions";
 import { isSkippedUnsafe } from "@/lib/safety/stop-holds";
 
@@ -92,8 +91,21 @@ function scoreV1(input: AnswerToScore): ScoredAnswer {
   };
 }
 
+/**
+ * When the solve clock starts for a completion row: arrival at the stop,
+ * falling back to stop start / row creation if arrival wasn't stamped.
+ * Starting the clock at arrival rather than "I'm ready" ensures travel between
+ * stops is never timed or incentivized for speed.
+ */
+export function solveStartAt(
+  row: Pick<CompletionRow, "arrived_at" | "started_at" | "created_at"> | null | undefined
+): string | null {
+  if (!row) return null;
+  return row.arrived_at ?? row.started_at ?? row.created_at ?? null;
+}
+
 function scoreV2(input: AnswerToScore): ScoredAnswer {
-  const startedAt = stopStartedAt(input.completion);
+  const startedAt = solveStartAt(input.completion);
   const result = calculateScoreV2({
     isCorrect: input.isCorrect,
     partialCredit: input.partialCredit,
@@ -158,7 +170,7 @@ export function totalSolveMs(completions: ReadonlyArray<TimedCompletion>): numbe
   let finished = 0;
   for (const c of completions) {
     if (isSkippedUnsafe(c.metadata)) continue;
-    const start = stopStartedAt(c);
+    const start = solveStartAt(c);
     if (!c.completed_at || !start) continue;
     const elapsed = Date.parse(c.completed_at) - Date.parse(start);
     if (!Number.isFinite(elapsed)) continue;

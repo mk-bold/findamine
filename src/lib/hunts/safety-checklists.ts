@@ -13,7 +13,7 @@ export interface ChecklistItem {
   text: string;
 }
 
-export const PUBLISH_CHECKLIST_VERSION = 1;
+export const PUBLISH_CHECKLIST_VERSION = 2;
 
 export const PUBLISH_CHECKLIST: readonly ChecklistItem[] = [
   {
@@ -35,6 +35,10 @@ export const PUBLISH_CHECKLIST: readonly ChecklistItem[] = [
   {
     id: "safe_challenges",
     text: "No challenge asks players to climb, enter water, run, touch animals, eat or drink anything, photograph strangers, or break a rule or law.",
+  },
+  {
+    id: "no_physical_objects",
+    text: "No stop hides or leaves any physical object, box or container at the place.",
   },
   {
     id: "notes_and_daylight",

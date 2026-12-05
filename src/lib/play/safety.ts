@@ -187,6 +187,9 @@ export const VEHICLE_SUSTAIN_MS = 10_000;
 /** A run of fast readings is forgotten when no fast reading arrives for this long. */
 export const SPEED_READING_STALE_MS = 10_000;
 
+/** How long "I'm a passenger" suppresses the speed dialog before asking again (30 min). */
+export const SPEED_PASSENGER_TTL_MS = 30 * 60 * 1000;
+
 export const SPEED_GUARD_COPY = {
   message: "Looks like you're in a vehicle. Don't play while driving.",
   passenger: "I'm a passenger",

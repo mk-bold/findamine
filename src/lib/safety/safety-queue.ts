@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/utils/api-auth";
 import { STOP_SAFETY_CATEGORIES } from "@/lib/safety/stop-reports";
 import {
+  BASE_HOLD_COLUMNS,
   HOLD_COLUMNS,
   StopHoldError,
   countPendingSafetyItems,
@@ -80,10 +81,20 @@ export interface RemovalRequestItem {
   stop_held: boolean;
 }
 
+export interface SafetyFeedbackItem {
+  id: string;
+  kind: string;
+  message: string | null;
+  status: string;
+  context: Record<string, unknown> | null;
+  created_at: string;
+}
+
 export interface SafetyQueue {
   held: HeldStopItem[];
   reported: ReportedStopItem[];
   removal_requests: RemovalRequestItem[];
+  safety_feedback: SafetyFeedbackItem[];
   pending_count: number | null;
 }
 
@@ -163,7 +174,7 @@ const unknownStop = (findId: string): QueueStop => ({
 
 /** Everything the safety queue page shows. */
 export async function loadSafetyQueue(supabase: SupabaseClient, now: Date = new Date()): Promise<SafetyQueue> {
-  const [holdsRes, pendingRes, requestsRes] = await Promise.all([
+  const [initialHoldsRes, pendingRes, requestsRes, safetyFeedbackRes] = await Promise.all([
     supabase.from("stop_safety_holds").select(HOLD_COLUMNS).is("released_at", null).order("held_at", { ascending: true }),
     supabase
       .from("moderation_reports")
@@ -179,14 +190,37 @@ export async function loadSafetyQueue(supabase: SupabaseClient, now: Date = new 
       )
       .eq("status", "pending")
       .order("respond_by", { ascending: true }),
+    supabase
+      .from("app_feedback")
+      .select("id, kind, message, status, context, created_at")
+      .eq("is_safety", true)
+      .neq("status", "fixed")
+      .order("created_at", { ascending: true })
+      .limit(50),
   ]);
-  if (holdsRes.error && !MISSING_TABLE.has(holdsRes.error.code ?? "")) fail("loadSafetyQueue.holds", holdsRes.error);
+  let holdsData: unknown[] | null = initialHoldsRes.data;
+  let holdsError = initialHoldsRes.error;
+  if (holdsError?.code === "42703") {
+    const fallbackHolds = await supabase
+      .from("stop_safety_holds")
+      .select(BASE_HOLD_COLUMNS)
+      .is("released_at", null)
+      .order("held_at", { ascending: true });
+    holdsData = fallbackHolds.data;
+    holdsError = fallbackHolds.error;
+  }
+  if (holdsError && !MISSING_TABLE.has(holdsError.code ?? "")) fail("loadSafetyQueue.holds", holdsError);
   if (pendingRes.error) fail("loadSafetyQueue.reports", pendingRes.error);
   if (requestsRes.error && !MISSING_TABLE.has(requestsRes.error.code ?? "")) {
     fail("loadSafetyQueue.requests", requestsRes.error);
   }
+  const safetyFeedbackMissing =
+    safetyFeedbackRes.error && (MISSING_TABLE.has(safetyFeedbackRes.error.code ?? "") || safetyFeedbackRes.error.code === "42703");
+  if (safetyFeedbackRes.error && !safetyFeedbackMissing) {
+    fail("loadSafetyQueue.safetyFeedback", safetyFeedbackRes.error);
+  }
 
-  const holds = (holdsRes.error ? [] : holdsRes.data ?? []) as StopHold[];
+  const holds = (holdsError ? [] : holdsData ?? []) as StopHold[];
   const heldIds = new Set(holds.map((h) => h.find_id));
   const pending = (pendingRes.data ?? []) as (QueueReport & { entity_id: string })[];
 
@@ -255,7 +289,9 @@ export async function loadSafetyQueue(supabase: SupabaseClient, now: Date = new 
     stop_held: !!r.find_id && heldIds.has(r.find_id),
   }));
 
-  return { held, reported, removal_requests, pending_count: await countPendingSafetyItems(supabase) };
+  const safety_feedback = (safetyFeedbackRes.error ? [] : safetyFeedbackRes.data ?? []) as SafetyFeedbackItem[];
+
+  return { held, reported, removal_requests, safety_feedback, pending_count: await countPendingSafetyItems(supabase) };
 }
 
 // ── Actions ────────────────────────────────────────────────────

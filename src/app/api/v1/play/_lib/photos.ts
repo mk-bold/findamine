@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { coordinatesForStorage } from "@/lib/utils/location-storage";
 import { stripImageMetadata } from "@/lib/media/strip-image-metadata";
+import { assertImageSafe } from "@/lib/safety/photo-moderation";
 
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
@@ -30,6 +31,7 @@ export async function uploadFindPhoto(
     mime: input.file.type || "image/jpeg",
     toJpeg: true,
   });
+  await assertImageSafe(clean.buffer, { role: input.role });
   const path = `${input.userId}/${input.findId}_${Date.now()}.${clean.ext}`;
   const { data, error } = await supabase.storage
     .from("geo-selfies")

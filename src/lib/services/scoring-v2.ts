@@ -20,7 +20,7 @@
  *
  *   layer = weight x (1 - ln(1 + t/tau) / ln(1 + T/tau)),  clamped to 0..weight
  *
- *   solve time    t = the stop's start ("I'm ready") to the correct answer.
+ *   solve time    t = arrival at the stop to the correct answer.
  *                 tau 2 min, T 60 min (T can be set per hunt).
  *   release time  t = the clue's release to the correct answer.
  *                 tau 10 min, T 24 h. Only when the caller gives a release
@@ -73,7 +73,7 @@ export const SCORING_V2 = {
   /** Points off per challenge (learning) hint. */
   challengeHintPenalty: 50,
 
-  /** Solve time: the stop's start to the correct answer. */
+  /** Solve time: arrival at the stop to the correct answer. */
   solve: {
     /** Sets how fast the layer drops early on: smaller is steeper. */
     tauMs: 2 * MINUTE_MS,

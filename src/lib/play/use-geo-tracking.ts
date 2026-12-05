@@ -93,13 +93,18 @@ export function useGeoTracking({
   // server answers, and parallel in-radius pings could record two arrivals.
   const arriveInFlightRef = useRef(false);
   const callbacksRef = useRef({ onHotCold, onArrived });
+  const navStateRef = useRef({ step, sendFixes, findId: currentFind?.id ?? null });
 
   useEffect(() => {
     callbacksRef.current = { onHotCold, onArrived };
   }, [onHotCold, onArrived]);
 
   useEffect(() => {
-    if (step !== "navigate" || !currentFind) return;
+    navStateRef.current = { step, sendFixes, findId: currentFind?.id ?? null };
+  }, [step, sendFixes, currentFind?.id]);
+
+  useEffect(() => {
+    if (!currentFind) return;
     // Wait for the location primer: the OS prompt must follow an explanation.
     if (locationConsent !== "granted") return;
 
@@ -224,7 +229,10 @@ export function useGeoTracking({
         if (!isMeaningfulFix(lastAccepted, fix)) return;
         lastAccepted = fix;
         setUserPos({ lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy });
-        if (sendFixes) schedule(fix);
+        const nav = navStateRef.current;
+        if (nav.step === "navigate" && nav.sendFixes && nav.findId === currentFind.id) {
+          schedule(fix);
+        }
       },
       (kind) => {
         if (active) setGpsStatus(kind);
@@ -240,7 +248,7 @@ export function useGeoTracking({
       setSpeed(null);
       setVehicle(false);
     };
-  }, [step, currentFind, huntId, locationConsent, sendFixes]);
+  }, [currentFind, huntId, locationConsent]);
 
   return { gpsStatus, setGpsStatus, userPos, speed, vehicle };
 }

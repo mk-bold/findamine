@@ -5,10 +5,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }) }));
 
 import { HuntSafetyBriefing } from "@/components/play/hunt-safety-briefing";
-import { SpeedGuard } from "@/components/play/speed-guard";
+import { SpeedGuard, readPassengerExpiry, writePassengerExpiry } from "@/components/play/speed-guard";
 import { SunsetBanner } from "@/components/play/sunset-banner";
 import { TERMS_PATH, TERMS_SAFETY_ANCHOR, TERMS_SAFETY_SECTION_TITLE } from "@/lib/constants/legal";
-import { BRIEFING_COPY, SPEED_GUARD_COPY, SUNSET_BANNER_TEXT, briefingLines, type BriefingFacts } from "@/lib/play/safety";
+import {
+  BRIEFING_COPY,
+  SPEED_GUARD_COPY,
+  SPEED_PASSENGER_TTL_MS,
+  SUNSET_BANNER_TEXT,
+  briefingLines,
+  type BriefingFacts,
+} from "@/lib/play/safety";
 
 /** The briefing sheet (plan 8.2) and the in-play reminders (plan 8.6), as rendered. */
 
@@ -135,6 +142,24 @@ describe("SpeedGuard", () => {
   it("stays out of the way otherwise", () => {
     expect(render(createElement(SpeedGuard, { active: true, vehicle: false, huntId: "h1", sessionId: "s1" }))).toBe("");
     expect(render(createElement(SpeedGuard, { active: false, vehicle: true, huntId: "h1", sessionId: "s1" }))).toBe("");
+  });
+
+  it("expires I'm a passenger after 30 minutes", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    try {
+      expect(SPEED_PASSENGER_TTL_MS).toBe(30 * 60 * 1000);
+      const t0 = 1_700_000_000_000;
+      writePassengerExpiry("k1", t0);
+      expect(readPassengerExpiry("k1", t0 + SPEED_PASSENGER_TTL_MS - 1)).toBe(t0 + SPEED_PASSENGER_TTL_MS);
+      expect(readPassengerExpiry("k1", t0 + SPEED_PASSENGER_TTL_MS)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

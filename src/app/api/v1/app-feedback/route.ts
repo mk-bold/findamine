@@ -13,6 +13,7 @@ import {
   FEEDBACK_NOT_READY,
   FEEDBACK_LIMITS,
   buildBrokenAlertEmail,
+  buildSafetyFeedbackAlertEmail,
   deploymentCommit,
   isMissingTableError,
   mayOfferContact,
@@ -79,20 +80,28 @@ export async function POST(request: NextRequest) {
     const contactOk = item.wantsContact && mayOfferContact(user ? await contactSubject(user) : null);
 
     const supabase = await createSupabaseServiceClient();
-    const { data, error } = await supabase
-      .from(APP_FEEDBACK_TABLE)
-      .insert({
-        kind: item.kind,
-        message: item.message,
-        rating: item.rating,
-        hunt_id: item.huntId,
-        user_id: user?.id ?? null,
-        contact_ok: contactOk,
-        context,
-        status: "new",
-      })
-      .select("id")
-      .single();
+    const row = {
+      kind: item.kind,
+      message: item.message,
+      rating: item.rating,
+      hunt_id: item.huntId,
+      user_id: user?.id ?? null,
+      contact_ok: contactOk,
+      is_safety: item.isSafety,
+      context,
+      status: "new",
+    };
+    let { data, error } = await supabase.from(APP_FEEDBACK_TABLE).insert(row).select("id").single();
+    if (error?.code === "42703") {
+      // Migration 096 not applied yet: insert without is_safety, preserving flag in context.
+      const { is_safety: _drop, ...fallbackRow } = row;
+      void _drop;
+      ({ data, error } = await supabase
+        .from(APP_FEEDBACK_TABLE)
+        .insert({ ...fallbackRow, context: item.isSafety ? { ...context, is_safety: true } : context })
+        .select("id")
+        .single());
+    }
     if (error || !data) {
       if (isMissingTableError(error)) {
         logger.error("app_feedback.table_missing", { code: error?.code });
@@ -103,10 +112,13 @@ export async function POST(request: NextRequest) {
       throw internalError(ROUTE, error, "We couldn't send that. Please try again.");
     }
 
-    if (item.kind === "broken") {
+    if (item.isSafety || item.kind === "broken") {
       const id = (data as { id: string }).id;
       after(() =>
-        notifySupport({ id, path: item.path, platform: item.platform, appVersion: item.appVersion, commit })
+        notifySupport(
+          { id, path: item.path, platform: item.platform, appVersion: item.appVersion, commit },
+          item.isSafety
+        )
       );
     }
     return reply();
@@ -132,9 +144,12 @@ async function contactSubject(user: { id: string; role: string; effective_band: 
 }
 
 /** Never throws: the feedback is already saved. */
-async function notifySupport(item: Parameters<typeof buildBrokenAlertEmail>[0]): Promise<void> {
+async function notifySupport(
+  item: Parameters<typeof buildBrokenAlertEmail>[0],
+  isSafety: boolean
+): Promise<void> {
   try {
-    const email = buildBrokenAlertEmail(item, SITE_URL);
+    const email = isSafety ? buildSafetyFeedbackAlertEmail(item, SITE_URL) : buildBrokenAlertEmail(item, SITE_URL);
     const result = await sendEmail({ to: CONTACT_EMAIL, ...email });
     if (!result.success) logger.error("app_feedback.alert_failed", { error: result.error });
   } catch (err) {

@@ -5,6 +5,7 @@ import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { uploadLimiter } from "@/lib/utils/rate-limit";
 import { logger } from "@/lib/utils/logger";
 import { isStrippableImage, stripImageMetadata } from "@/lib/media/strip-image-metadata";
+import { assertImageSafe } from "@/lib/safety/photo-moderation";
 import {
   HUNT_MEDIA_STAFF_ROLES,
   SIGNED_URL_SECONDS,
@@ -75,6 +76,7 @@ export async function POST(request: NextRequest) {
       if (clean.buffer.byteLength > policy.maxBytes) {
         throw new ApiError(400, `File too large (max ${Math.round(policy.maxBytes / (1024 * 1024))}MB)`);
       }
+      await assertImageSafe(clean.buffer, { role: user.role });
       body = clean.buffer;
       contentType = clean.mime;
       ext = clean.ext;

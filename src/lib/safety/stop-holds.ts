@@ -23,8 +23,9 @@ const UNIQUE_VIOLATION = "23505";
 /** The table is missing: migration 093 not applied yet (Postgres / PostgREST codes). */
 const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
 
-export const HOLD_COLUMNS =
+export const BASE_HOLD_COLUMNS =
   "id, find_id, hunt_id, reason, report_count, removal_request_id, held_at, held_by, released_at, released_by, release_note";
+export const HOLD_COLUMNS = `${BASE_HOLD_COLUMNS}, appeal_note, appealed_at, appealed_by`;
 
 export type HoldReason = "unsafe_reports" | "removal_request" | "admin";
 
@@ -40,6 +41,9 @@ export interface StopHold {
   released_at: string | null;
   released_by: string | null;
   release_note: string | null;
+  appeal_note?: string | null;
+  appealed_at?: string | null;
+  appealed_by?: string | null;
 }
 
 interface DbError {
@@ -73,12 +77,24 @@ export async function listHeldFindIds(supabase: SupabaseClient, huntId: string):
 
 /** The stop's open hold, or null. */
 export async function getOpenHold(supabase: SupabaseClient, findId: string): Promise<StopHold | null> {
-  const { data, error } = await supabase
+  const initial = await supabase
     .from(HOLDS)
     .select(HOLD_COLUMNS)
     .eq("find_id", findId)
     .is("released_at", null)
     .limit(1);
+  let data: unknown[] | null = initial.data;
+  let error = initial.error;
+  if (error?.code === "42703") {
+    const fallback = await supabase
+      .from(HOLDS)
+      .select(BASE_HOLD_COLUMNS)
+      .eq("find_id", findId)
+      .is("released_at", null)
+      .limit(1);
+    data = fallback.data;
+    error = fallback.error;
+  }
   if (error) {
     if (isMissingTable(error)) return null;
     throw new StopHoldError("getOpenHold", error);
@@ -221,19 +237,30 @@ export function isSkippedUnsafe(metadata: unknown): boolean {
  */
 export async function countPendingSafetyItems(supabase: SupabaseClient): Promise<number | null> {
   try {
-    const [reports, requests] = await Promise.all([
+    const [reports, requests, safetyFeedback] = await Promise.all([
       supabase
         .from("moderation_reports")
         .select("entity_id")
         .in("reason", [...STOP_SAFETY_CATEGORIES])
         .eq("status", "pending"),
       supabase.from("removal_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase
+        .from("app_feedback")
+        .select("id", { count: "exact", head: true })
+        .eq("is_safety", true)
+        .neq("status", "fixed"),
     ]);
     if (reports.error) return null;
     const stops = new Set(((reports.data ?? []) as { entity_id: string }[]).map((r) => r.entity_id)).size;
     const pendingRequests = requests.error ? (isMissingTable(requests.error) ? 0 : null) : requests.count ?? 0;
     if (pendingRequests === null) return null;
-    return stops + pendingRequests;
+    const pendingFeedback =
+      safetyFeedback.error && (isMissingTable(safetyFeedback.error) || safetyFeedback.error.code === "42703")
+        ? 0
+        : safetyFeedback.error
+          ? 0
+          : safetyFeedback.count ?? 0;
+    return stops + pendingRequests + pendingFeedback;
   } catch {
     return null;
   }
