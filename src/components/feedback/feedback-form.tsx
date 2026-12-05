@@ -9,6 +9,8 @@ import {
   FEEDBACK_LIMITS,
   FEEDBACK_TYPES,
   FEEDBACK_TYPE_LABELS,
+  FEEDBACK_TOPICS,
+  FEEDBACK_TOPIC_LABELS,
   cleanPath,
   type FeedbackType,
 } from "@/lib/feedback/app-feedback";
@@ -71,6 +73,7 @@ export function FeedbackForm({ initialType, fromPath, offerContact, signedIn }: 
         body: JSON.stringify({
           type,
           message,
+          topics: form.getAll("topics"),
           is_safety: form.get("is_safety") === "on",
           contact_ok: offerContact && form.get("contact_ok") === "on",
           path: fromPath ?? referrerPath(),
@@ -131,6 +134,19 @@ export function FeedbackForm({ initialType, fromPath, offerContact, signedIn }: 
                 className="h-4 w-4 accent-brand"
               />
               {FEEDBACK_TYPE_LABELS[key]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className={labelClass}>What is your feedback about? <span className="font-normal">(optional)</span></legend>
+        <p className="mt-1 text-sm text-gray-600">Choose any that apply.</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {FEEDBACK_TOPICS.map((topic) => (
+            <label key={topic} className="flex min-h-11 items-center gap-2 text-[15px] text-gray-800">
+              <input type="checkbox" name="topics" value={topic} className="h-5 w-5 accent-brand" />
+              {FEEDBACK_TOPIC_LABELS[topic]}
             </label>
           ))}
         </div>

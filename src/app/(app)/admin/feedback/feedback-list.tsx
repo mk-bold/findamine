@@ -7,6 +7,9 @@ import {
   FEEDBACK_KIND_LABELS,
   FEEDBACK_STATUSES,
   FEEDBACK_STATUS_LABELS,
+  FEEDBACK_TOPICS,
+  FEEDBACK_TOPIC_LABELS,
+  type FeedbackTopic,
   isFeedbackKind,
   type FeedbackKind,
   type FeedbackStatus,
@@ -30,6 +33,7 @@ interface FeedbackItem {
     user_agent?: string | null;
     commit?: string | null;
     role?: string | null;
+    topics?: string[];
   } | null;
   status: string;
   admin_note: string | null;
@@ -193,6 +197,9 @@ export default function FeedbackList({
                 <span className="text-gray-500">{new Date(item.created_at).toLocaleString()}</span>
               </div>
               {item.message && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-gray-900">{item.message}</p>}
+              {Array.isArray(item.context?.topics) && item.context.topics.some((topic) => (FEEDBACK_TOPICS as readonly string[]).includes(topic)) && (
+                <p className="mt-2 text-xs text-gray-600">About: {item.context.topics.filter((topic) => (FEEDBACK_TOPICS as readonly string[]).includes(topic)).map((topic) => FEEDBACK_TOPIC_LABELS[topic as FeedbackTopic]).join(", ")}</p>
+              )}
               <p className="mt-2 text-xs text-gray-500 break-words">
                 {item.context?.path && <span className="font-mono">{item.context.path}</span>}
                 {item.context?.path && " · "}

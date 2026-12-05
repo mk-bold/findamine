@@ -17,6 +17,13 @@ import { CONTACT_EMAIL } from "@/lib/constants/legal";
 export const FEEDBACK_TYPES = ["broken", "idea", "question", "other"] as const;
 export type FeedbackType = (typeof FEEDBACK_TYPES)[number];
 
+export const FEEDBACK_TOPICS = ["hunt", "clues", "enjoyment", "accessibility", "navigation", "other"] as const;
+export type FeedbackTopic = (typeof FEEDBACK_TOPICS)[number];
+export const FEEDBACK_TOPIC_LABELS: Record<FeedbackTopic, string> = {
+  hunt: "The hunt", clues: "Clues and challenges", enjoyment: "Enjoyment",
+  accessibility: "Accessibility", navigation: "Directions and navigation", other: "Something else",
+};
+
 /** Every kind the table holds: the form's four plus the end-of-hunt thumbs. */
 export const FEEDBACK_KINDS = [...FEEDBACK_TYPES, "hunt_rating"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
@@ -120,6 +127,7 @@ export interface FeedbackContext {
   user_agent: string | null;
   commit: string | null;
   role: string | null;
+  topics?: FeedbackTopic[];
 }
 
 export type ValidatedFeedback =
@@ -130,6 +138,7 @@ export type ValidatedFeedback =
       huntId: null;
       wantsContact: boolean;
       isSafety: boolean;
+      topics: FeedbackTopic[];
       path: string | null;
       platform: FeedbackContext["platform"];
       appVersion: string | null;
@@ -198,6 +207,10 @@ export function validateAppFeedback(
   }
 
   if (!isFeedbackType(body.type)) return { ok: false, error: "Pick what kind of feedback this is." };
+  if (body.topics !== undefined && (!Array.isArray(body.topics) || body.topics.length > FEEDBACK_TOPICS.length || body.topics.some((value) => typeof value !== "string" || !(FEEDBACK_TOPICS as readonly string[]).includes(value)))) {
+    return { ok: false, error: "Please choose the topics shown on the form." };
+  }
+  const topics = [...new Set((body.topics ?? []) as FeedbackTopic[])];
   const message = text(body.message);
   if (!message) return { ok: false, error: "Please tell us a little about it." };
   if (message.length > FEEDBACK_LIMITS.message) {
@@ -212,6 +225,7 @@ export function validateAppFeedback(
       huntId: null,
       wantsContact: body.contact_ok === true,
       isSafety: body.is_safety === true,
+      topics,
       path,
       platform,
       appVersion,
