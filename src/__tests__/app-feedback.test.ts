@@ -379,6 +379,16 @@ describe("admin feedback API", () => {
     expect((await list("?status=bogus")).status).toBe(400);
   });
 
+  it("returns safety flags from the column and the legacy context", async () => {
+    const entries = items();
+    entries[0].is_safety = true;
+    entries[1].context = { is_safety: true };
+    seed({ app_feedback: entries });
+    signIn(ADMIN, "admin");
+    const all = await (await list()).json();
+    expect(all.items.map((item: Row) => item.is_safety)).toEqual([true, true]);
+  });
+
   it("says the table isn't ready instead of failing", async () => {
     seed();
     h.missingTable = true;
