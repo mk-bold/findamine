@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { getAuthUser, requireRole, errorResponse } from "@/lib/utils/api-auth";
+import { internalError } from "@/lib/utils/internal-error";
 
 export async function GET(request: NextRequest) {
   try {
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
       .not("completed_at", "is", null)
       .order("completed_at", { ascending: false })
       .limit(2000);
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("admin.geo_traffic", error);
 
     interface LocationPoint {
       location_id: string;

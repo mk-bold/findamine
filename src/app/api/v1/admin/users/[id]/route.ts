@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { assertTrustedOrigin } from "@/lib/utils/origin";
+import { internalError } from "@/lib/utils/internal-error";
 import { asksFullName } from "@/lib/utils/registration";
 
 export async function GET(
@@ -8,6 +10,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    assertTrustedOrigin(request);
     const { id } = await params;
     const user = await getAuthUser(request);
     requireRole(user, "admin", "researcher");
@@ -41,6 +44,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    assertTrustedOrigin(request);
     const { id } = await params;
     const user = await getAuthUser(request);
     requireRole(user, "admin");
@@ -98,7 +102,7 @@ export async function PUT(
       .select("id, display_name, email, role, status, avatar_url, created_at")
       .maybeSingle();
 
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("admin.users.update", error);
     if (!data) throw new ApiError(404, "User not found");
     return Response.json({ user: data });
   } catch (error) {

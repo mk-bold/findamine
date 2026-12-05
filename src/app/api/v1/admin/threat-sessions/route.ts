@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { getAuthUser, requireRole, errorResponse } from "@/lib/utils/api-auth";
+import { internalError } from "@/lib/utils/internal-error";
 import { extractThreatFeatures } from "@/lib/ml/threat-features";
 import { scoreThreat } from "@/lib/ml/threat-scorer";
 import {
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
       .select(THREAT_EVENT_COLUMNS)
       .order("created_at", { ascending: false })
       .limit(5000);
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("admin.threat_sessions", error);
 
     const events = (data || []) as ThreatEventRow[];
     const { groups, ungrouped } = groupThreatEvents(events);

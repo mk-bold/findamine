@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { internalError } from "@/lib/utils/internal-error";
 
 const ALLOWED_TABLES = ["threat_scores", "threat_classifications", "blocked_ips"] as const;
 
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
       .order("created_at", { ascending: false })
       .limit(5000);
 
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("admin.threat_export", error);
     if (!data || data.length === 0) {
       // 204 must not carry a body: `new Response("No data", { status: 204 })` throws.
       return new Response(null, { status: 204 });

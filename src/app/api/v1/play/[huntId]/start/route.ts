@@ -31,6 +31,7 @@ import { NEEDS_FIRST_HUNT_DB_MESSAGE, NEEDS_FIRST_HUNT_MESSAGE, blockedFromSecon
 import { completedSessionsFor } from "@/lib/services/second-hunt";
 import { recordSafetyAcknowledgement, type SafetyAckContext, type SafetyVariant } from "@/lib/legal/records";
 import { summarizeHazards, type StopSafetyFacts } from "@/lib/safety/hazards";
+import { fetchNwsWeatherAlerts } from "@/lib/safety/nws-weather";
 import { StopHoldError, listHeldFindIds } from "@/lib/safety/stop-holds";
 import { isAppUserAgent } from "@/lib/native/user-agent";
 import { darknessDuring } from "@/lib/play/daylight";
@@ -424,6 +425,7 @@ function shownRecord(facts: BriefingFacts, platform: "app" | "web"): Record<stri
     stops_with_notes: facts.stops_with_notes,
     dark: facts.dark,
     daylight_only: facts.daylight_only,
+    ...(facts.weather_alerts && facts.weather_alerts.length > 0 ? { weather_alerts: facts.weather_alerts } : {}),
     parent_line: facts.variant === "teen",
     platform,
   };
@@ -482,6 +484,9 @@ async function loadBriefing(
   const estimate = Number(hunt.estimated_duration_min);
   const minutes =
     Number.isFinite(estimate) && estimate > 0 ? Math.min(estimate, SAFETY_DARK_MAX_MINUTES) : SAFETY_DARK_DEFAULT_MINUTES;
+  const weatherAlerts = first
+    ? await fetchNwsWeatherAlerts(first.latitude as number, first.longitude as number)
+    : [];
 
   return {
     hunt_title: typeof hunt.title === "string" && hunt.title.trim() ? hunt.title.trim() : "this hunt",
@@ -490,6 +495,7 @@ async function loadBriefing(
     hazard_lines: summary.lines,
     daylight_only: metadata.daylight_only === true || summary.anyUnlit,
     dark: first ? darknessDuring(first.latitude as number, first.longitude as number, new Date(nowMs), minutes) : "none",
+    ...(weatherAlerts.length > 0 ? { weather_alerts: weatherAlerts } : {}),
     variant,
   };
 }

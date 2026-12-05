@@ -1,10 +1,13 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { assertTrustedOrigin } from "@/lib/utils/origin";
+import { internalError } from "@/lib/utils/internal-error";
 import { writeAudit } from "../_lib/audit";
 
 export async function POST(request: NextRequest) {
   try {
+    assertTrustedOrigin(request);
     const user = await getAuthUser(request);
     requireRole(user, "admin");
 
@@ -35,7 +38,7 @@ export async function POST(request: NextRequest) {
       )
       .select("id")
       .single();
-    if (error || !blocked) throw new ApiError(500, error?.message || "Block was not saved");
+    if (error || !blocked) throw internalError("admin.block_ip.upsert", error);
 
     await writeAudit(supabase, {
       user_id: user.id,
@@ -62,7 +65,7 @@ export async function GET(request: NextRequest) {
       .select("*")
       .eq("is_active", true)
       .order("created_at", { ascending: false });
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("admin.block_ip.list", error);
 
     return Response.json({ blocked_ips: data || [] });
   } catch (error) {
@@ -72,6 +75,7 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    assertTrustedOrigin(request);
     const user = await getAuthUser(request);
     requireRole(user, "admin");
 
@@ -85,7 +89,7 @@ export async function DELETE(request: NextRequest) {
       .eq("id", id)
       .select("id, ip_hash")
       .maybeSingle();
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("admin.block_ip.delete", error);
     if (!unblocked) throw new ApiError(404, "Blocked IP not found");
 
     await writeAudit(supabase, {

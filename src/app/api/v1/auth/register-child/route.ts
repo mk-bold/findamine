@@ -17,6 +17,7 @@ import { CHILD_SUPERVISION_STATEMENT } from "@/lib/utils/registration";
 import { recordLegalAcceptances } from "@/lib/legal/records";
 import { CHILD_SUPERVISION_VERSION } from "@/lib/constants/legal";
 import { logger } from "@/lib/utils/logger";
+import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { bandForUser } from "@/lib/utils/age-band";
 import {
   NON_PARTICIPANT_DEFAULTS_KEY,
@@ -44,6 +45,7 @@ async function undoChildAccount(supabase: ServiceClient, childId: string, authUs
 
 export async function POST(request: NextRequest) {
   try {
+    assertTrustedOrigin(request);
     const user = await getAuthUser(request);
     requireRole(user, "parent", "teacher", "admin");
 
@@ -92,12 +94,16 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } =
       await supabase.auth.admin.createUser({
         email: childEmail,
-        password: password || Math.random().toString(36).slice(2) + "Aa1!",
+        password: password || `${crypto.randomBytes(24).toString("base64url")}Aa1!`,
         email_confirm: true, // Skip email verification for children
       });
 
     if (authError) {
-      throw new ApiError(400, authError.message);
+      logger.warn("auth.register_child.create_user_failed", { error: authError.message });
+      if (authError.code === "email_exists" || authError.message.toLowerCase().includes("already")) {
+        throw new ApiError(409, "An account with this username or email already exists");
+      }
+      throw new ApiError(400, "Could not create account");
     }
 
     // Create app user row — children start as pending_consent (COPPA)

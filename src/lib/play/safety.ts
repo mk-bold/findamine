@@ -106,6 +106,8 @@ export interface BriefingFacts {
   daylight_only: boolean;
   /** At the first stop: dark already, dark before the estimated finish, or neither. */
   dark: Darkness;
+  /** Active NWS weather alert names near the first stop, if any. */
+  weather_alerts?: string[];
   variant: SafetyVariant;
 }
 
@@ -136,6 +138,8 @@ export const BRIEFING_COPY = {
     "It will be dark before you finish. Stick to lit, busy places and bring a buddy, or come back in daylight.",
   darkNow: "It's already dark. Stick to lit, busy places and bring a buddy, or come back in daylight.",
   daylightOnly: 'The creator marked this hunt "daylight only".',
+  weather: (summary: string) =>
+    `Weather advisory for this area: ${summary}. Check conditions before heading out.`,
   rules: [
     "Look up. Stop walking before you look at your screen.",
     "Never play while driving, biking, scooting or skating.",
@@ -171,6 +175,9 @@ export function briefingLines(facts: BriefingFacts): string[] {
   if (facts.dark === "now") lines.push(BRIEFING_COPY.darkNow);
   else if (facts.dark === "before_finish") lines.push(BRIEFING_COPY.darkBeforeFinish);
   if (facts.daylight_only) lines.push(BRIEFING_COPY.daylightOnly);
+  if (facts.weather_alerts && facts.weather_alerts.length > 0) {
+    lines.push(BRIEFING_COPY.weather(facts.weather_alerts.join(", ")));
+  }
   return lines;
 }
 

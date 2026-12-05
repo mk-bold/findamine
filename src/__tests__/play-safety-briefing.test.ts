@@ -91,6 +91,14 @@ describe("HuntSafetyBriefing, adult", () => {
     expect(text(sheet(facts({ dark: "now" })))).toContain(BRIEFING_COPY.darkNow);
   });
 
+  it("includes active NWS weather advisories when provided", () => {
+    const html = sheet(facts({ weather_alerts: ["Heat Advisory", "Red Flag Warning"] }));
+    expect(text(html)).toContain("Weather advisory for this area: Heat Advisory, Red Flag Warning.");
+    const childHtml = sheet(facts({ variant: "child", weather_alerts: ["Heat Advisory"] }));
+    expect(text(childHtml)).toContain("Weather advisory for this area: Heat Advisory.");
+    expect(briefingLines(facts({ variant: "child", weather_alerts: ["Heat Advisory"] }))).toEqual([]);
+  });
+
   it("disables both buttons while the start request runs", () => {
     const busy = render(createElement(HuntSafetyBriefing, { facts: facts(), busy: true, onAgree: vi.fn(), onNotNow: vi.fn() }));
     expect(busy.match(/<button[^>]*disabled=""/g)).toHaveLength(2);
