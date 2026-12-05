@@ -1,9 +1,12 @@
 import { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { assertTrustedOrigin } from "@/lib/utils/origin";
+import { logger } from "@/lib/utils/logger";
 
 export async function POST(request: NextRequest) {
   try {
+    assertTrustedOrigin(request);
     const body = await request.json();
     const { password } = body;
 
@@ -34,7 +37,8 @@ export async function POST(request: NextRequest) {
     const { error } = await supabase.auth.updateUser({ password });
 
     if (error) {
-      throw new ApiError(400, error.message);
+      logger.warn("auth.reset_password.failed", { error: error.message });
+      throw new ApiError(400, "Unable to update password. Your reset link may have expired.");
     }
 
     return Response.json({ message: "Password updated successfully" });

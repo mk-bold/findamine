@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { assertTrustedOrigin } from "@/lib/utils/origin";
+import { internalError } from "@/lib/utils/internal-error";
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,6 +37,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    assertTrustedOrigin(request);
     const user = await getAuthUser(request);
     if (!user) throw new ApiError(401, "Not authenticated");
 
@@ -48,7 +51,7 @@ export async function POST(request: NextRequest) {
         .select()
         .single();
 
-      if (error) throw new ApiError(500, error.message);
+      if (error) throw internalError("gdpr.export_request", error);
       return Response.json({ export_request: data }, { status: 201 });
     }
 
@@ -63,7 +66,7 @@ export async function POST(request: NextRequest) {
         .select()
         .single();
 
-      if (error) throw new ApiError(500, error.message);
+      if (error) throw internalError("gdpr.deletion_request", error);
       return Response.json({ deletion_request: data }, { status: 201 });
     }
 

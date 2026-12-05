@@ -1,12 +1,15 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { assertTrustedOrigin } from "@/lib/utils/origin";
+import { internalError } from "@/lib/utils/internal-error";
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    assertTrustedOrigin(request);
     const { id } = await params;
     const user = await getAuthUser(request);
     requireRole(user, "teacher", "admin");
@@ -29,7 +32,7 @@ export async function POST(
       .select()
       .single();
 
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("content.review", error);
     return Response.json({ submission: data });
   } catch (error) {
     return errorResponse(error);

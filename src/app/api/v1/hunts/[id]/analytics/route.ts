@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { generalLimiter } from "@/lib/utils/rate-limit";
+import { canAccessHunt } from "@/lib/hunts/review";
 import { STOP_MAX_SCORE, readScoringVersion } from "@/lib/hunts/scoring-version";
 
 const MIN_PLAYS_FOR_PUBLIC = 5;
@@ -36,12 +37,15 @@ export async function GET(
     // Get hunt info
     const { data: hunt } = await supabase
       .from("hunts")
-      .select("id, title, created_by, status, metadata")
+      .select("id, title, created_by, status, review_status, metadata")
       .eq("id", id)
       .is("deleted_at", null)
       .single();
 
     if (!hunt) throw new ApiError(404, "Hunt not found");
+    if (!(await canAccessHunt(supabase, hunt, user))) {
+      throw new ApiError(404, "Hunt not found");
+    }
 
     const scoringVersion = readScoringVersion(hunt.metadata as Record<string, unknown> | null);
     const isOwner = user && (hunt.created_by === user.id || ["admin", "researcher"].includes(user.role));

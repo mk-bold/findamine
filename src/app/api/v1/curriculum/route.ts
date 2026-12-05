@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { errorResponse, ApiError, getAuthUser } from "@/lib/utils/api-auth";
+import { errorResponse, getAuthUser, sanitizeFilterInput } from "@/lib/utils/api-auth";
+import { internalError } from "@/lib/utils/internal-error";
 import { generalLimiter } from "@/lib/utils/rate-limit";
 import { redactContent } from "../hunts/redact-finds";
 
@@ -40,7 +41,8 @@ export async function GET(request: NextRequest) {
     const locationDep = searchParams.get("location_dependency");
     const challengeType = searchParams.get("challenge_type");
     const rawQ = searchParams.get("q");
-    const q = rawQ ? rawQ.slice(0, 100).replace(/%/g, "\\%").replace(/_/g, "\\_") : null;
+    const sanitizedQ = rawQ ? sanitizeFilterInput(rawQ.slice(0, 100)) : "";
+    const q = sanitizedQ || null;
     const tag = searchParams.get("tag")?.slice(0, 50) || null;
     const theme = searchParams.get("theme");
     const difficultyMin = searchParams.get("difficulty_min");
@@ -59,7 +61,7 @@ export async function GET(request: NextRequest) {
         .select("*")
         .order("sort_order")
         .limit(limit);
-      if (error) throw new ApiError(500, error.message);
+      if (error) throw internalError("curriculum.frameworks", error);
       return Response.json({ frameworks: data || [] }, { headers: PUBLIC_CACHE });
     }
 
@@ -84,7 +86,7 @@ export async function GET(request: NextRequest) {
       if (q) sQuery = sQuery.or(`code.ilike.%${q}%,description.ilike.%${q}%,domain.ilike.%${q}%`);
 
       const { data, error } = await sQuery;
-      if (error) throw new ApiError(500, error.message);
+      if (error) throw internalError("curriculum.standards", error);
       return Response.json({ standards: data || [] }, { headers: PUBLIC_CACHE });
     }
 
@@ -107,7 +109,7 @@ export async function GET(request: NextRequest) {
       if (q) query = query.or(`title.ilike.%${q}%`);
 
       const { data, error } = await query;
-      if (error) throw new ApiError(500, error.message);
+      if (error) throw internalError("curriculum.primers", error);
       return Response.json({ primers: data || [] });
     }
 
@@ -166,7 +168,7 @@ export async function GET(request: NextRequest) {
     if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
 
     const [{ data, error }, shape] = await Promise.all([query, taskShaper(request)]);
-    if (error) throw new ApiError(500, error.message);
+    if (error) throw internalError("curriculum.tasks", error);
 
     return Response.json({ tasks: ((data || []) as TaskRow[]).map(shape) });
   } catch (error) {

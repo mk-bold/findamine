@@ -63,11 +63,21 @@ export function HuntSafetyBriefing({ facts, busy = false, onAgree, onNotNow }: H
         </div>
 
         {child ? (
-          <ul className="mb-6 list-disc space-y-2 pl-5 text-base">
-            {BRIEFING_COPY.childRules.map((rule) => (
-              <li key={rule}>{rule}</li>
-            ))}
-          </ul>
+          <>
+            {facts.weather_alerts && facts.weather_alerts.length > 0 && (
+              <div className="mb-4 flex items-start gap-2 rounded-2xl bg-[#FFF6E5] p-4 text-base" role="note">
+                <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#B54708]" />
+                <span>
+                  {`Weather advisory for this area: ${facts.weather_alerts.join(", ")}. Check with your grown-up before heading out.`}
+                </span>
+              </div>
+            )}
+            <ul className="mb-6 list-disc space-y-2 pl-5 text-base">
+              {BRIEFING_COPY.childRules.map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ul>
+          </>
         ) : (
           <>
             <p className="mb-4 text-base">{BRIEFING_COPY.intro(facts.stop_count)}</p>

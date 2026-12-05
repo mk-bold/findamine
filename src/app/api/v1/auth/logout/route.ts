@@ -1,9 +1,11 @@
 import { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { errorResponse } from "@/lib/utils/api-auth";
+import { assertTrustedOrigin } from "@/lib/utils/origin";
 
 export async function POST(request: NextRequest) {
   try {
+    assertTrustedOrigin(request);
     const { cookies } = await import("next/headers");
     const cookieStore = await cookies();
 
