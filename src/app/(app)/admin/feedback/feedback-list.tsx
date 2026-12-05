@@ -20,6 +20,7 @@ interface FeedbackItem {
   hunt_id: string | null;
   user_id: string | null;
   contact_ok: boolean;
+  is_safety: boolean;
   contact_email?: string | null;
   context: {
     path?: string | null;
@@ -183,6 +184,7 @@ export default function FeedbackList({
             <li key={item.id} className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-semibold text-gray-900">{kindLabel(item.kind)}</span>
+                {item.is_safety && <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800">Safety concern</span>}
                 {item.rating != null && <span aria-label={item.rating > 0 ? "Thumbs up" : "Thumbs down"}>{item.rating > 0 ? "👍" : "👎"}</span>}
                 <span className={`rounded-full px-2 py-0.5 font-medium ${STATUS_BADGE[item.status] ?? "bg-gray-100 text-gray-700"}`}>
                   {FEEDBACK_STATUS_LABELS[item.status as FeedbackStatus] ?? item.status}

@@ -39,20 +39,22 @@ export async function GET(request: NextRequest) {
     }
 
     const supabase = await createSupabaseServiceClient();
-    let query = supabase
-      .from(APP_FEEDBACK_TABLE)
-      .select("id, kind, message, rating, hunt_id, user_id, contact_ok, context, status, admin_note, reviewed_at, created_at")
-      .order("created_at", { ascending: false })
-      .limit(PAGE_SIZE);
-    if (type) query = query.eq("kind", type);
-    if (status) query = query.eq("status", status);
-
-    const { data, error } = await query;
+    const columns = "id, kind, message, rating, hunt_id, user_id, contact_ok, context, status, admin_note, reviewed_at, created_at";
+    const load = (withSafety: boolean) => {
+      let query = supabase.from(APP_FEEDBACK_TABLE)
+        .select(withSafety ? `${columns}, is_safety` : columns)
+        .order("created_at", { ascending: false }).limit(PAGE_SIZE);
+      if (type) query = query.eq("kind", type);
+      if (status) query = query.eq("status", status);
+      return query;
+    };
+    let { data, error } = await load(true);
+    if (error?.code === "42703") ({ data, error } = await load(false));
     if (error) {
       if (isMissingTableError(error)) return Response.json({ items: [], table_ready: false });
       throw internalError(ROUTE, error, "Couldn't load feedback.");
     }
-    const items = (data ?? []) as { user_id: string | null; contact_ok: boolean }[];
+    const items = (data ?? []) as unknown as { user_id: string | null; contact_ok: boolean; is_safety?: boolean; context?: { is_safety?: boolean } | null }[];
 
     // An address only for people who ticked "You can contact me".
     const contactIds = [...new Set(items.filter((i) => i.contact_ok && i.user_id).map((i) => i.user_id as string))];
@@ -67,6 +69,7 @@ export async function GET(request: NextRequest) {
     return Response.json({
       items: items.map((i) => ({
         ...i,
+        is_safety: i.is_safety === true || i.context?.is_safety === true,
         contact_email: i.contact_ok && i.user_id ? emails.get(i.user_id) ?? null : null,
       })),
       table_ready: true,
