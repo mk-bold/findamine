@@ -6,6 +6,7 @@ import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { uploadLimiter } from "@/lib/utils/rate-limit";
 import { logger } from "@/lib/utils/logger";
 import { stripImageMetadata } from "@/lib/media/strip-image-metadata";
+import { assertImageSafe } from "@/lib/safety/photo-moderation";
 import { requeuedMessage, settleRequeue } from "@/lib/hunts/review";
 import {
   COVER_BUCKET,
@@ -128,6 +129,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (clean.buffer.byteLength > COVER_MAX_BYTES) {
       throw new ApiError(413, "That photo is too large. The limit is 4 MB.");
     }
+    await assertImageSafe(clean.buffer, { role: user.role });
 
     const path = buildCoverPath(hunt.id, randomUUID(), clean.ext);
     const { data: uploaded, error: uploadError } = await supabase.storage

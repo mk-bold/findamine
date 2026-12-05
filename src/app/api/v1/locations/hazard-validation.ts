@@ -5,6 +5,7 @@ import {
   normalizeHazardFlags,
   type HazardFlag,
 } from "@/lib/safety/hazards";
+import { checkStopLocationOsm, type OsmCheckOptions } from "@/lib/safety/osm-stop-check";
 
 /**
  * Stop hazard flags (plan 7.4) as sent by the stop editor. Undefined when the
@@ -34,4 +35,25 @@ export function readHazardFields(value: unknown, notes: string | null | undefine
   const flags = parseHazardFlags(value) ?? [];
   assertNoteForFlags(flags, notes);
   return flags;
+}
+
+/**
+ * Checks `(lat, lng)` against OpenStreetMap: blocks pins on rail lines or
+ * highways, and requires a safety note when near water, school grounds, or
+ * homes. Fails open if Overpass is unreachable.
+ */
+export async function assertOsmLocationSafe(
+  lat: number,
+  lng: number,
+  notes: string | null | undefined,
+  options?: OsmCheckOptions
+): Promise<void> {
+  const osm = await checkStopLocationOsm(lat, lng, options);
+  if (osm.blocked && osm.blocks.length > 0) {
+    throw new ApiError(400, osm.blocks[0].message);
+  }
+  const hasNote = typeof notes === "string" && notes.trim().length > 0;
+  if (osm.warnings.length > 0 && !hasNote) {
+    throw new ApiError(400, osm.warnings[0].message);
+  }
 }

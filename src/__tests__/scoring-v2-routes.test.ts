@@ -49,6 +49,7 @@ vi.mock("@/lib/services/gamification", () => ({
 vi.mock("@/lib/utils/run-after", () => ({ runAfter: (_name: string, fn: () => unknown) => void fn() }));
 
 import { POST as answer } from "@/app/api/v1/play/[huntId]/answer/route";
+import { solveStartAt } from "@/app/api/v1/play/_lib/answer-scoring";
 import { POST as clueHint } from "@/app/api/v1/play/[huntId]/clue-hint/route";
 import { POST as createHunt } from "@/app/api/v1/hunts/route";
 import { PUT as updateHunt } from "@/app/api/v1/hunts/[id]/route";
@@ -116,22 +117,22 @@ afterEach(() => {
 });
 
 describe("POST /play/[huntId]/answer on a version 2 hunt", () => {
-  it("scores from the stop's own start, not the start of the session", async () => {
+  it("scores from arrival at the stop, not the start of the session or travel before arrival", async () => {
     const db = seedPlay({ scoring_version: 2 });
     const body = await (await submit("oak")).json();
-    // 5 minutes on this stop: 500 + 100 + 100 + 191. From the session start
-    // (3 hours ago) the time layer would be worth nothing.
-    expect(body).toMatchObject({ score: 891, scoring_version: 2, max_score: 1000, solve_ms: 5 * MIN, is_complete: true });
+    // 1 minute since arrival (4 minutes of travel before arrival are not timed):
+    // 500 + 100 + 100 + 265 = 965.
+    expect(body).toMatchObject({ score: 965, scoring_version: 2, max_score: 1000, solve_ms: 1 * MIN, is_complete: true });
     expect(body.breakdown).toEqual({
       correctness: 500,
       firstAttemptBonus: 100,
       completion: 100,
-      solveTime: 191,
+      solveTime: 265,
       releaseTime: 0,
       hintPenalty: 0,
       effortCredit: 0,
     });
-    expect(db.table("find_completions")[0].score).toBe(891);
+    expect(db.table("find_completions")[0].score).toBe(965);
   });
 
   it("ignores any time or score the client sends", async () => {
@@ -140,7 +141,7 @@ describe("POST /play/[huntId]/answer on a version 2 hunt", () => {
       req("POST", "/answer", { find_id: FIND, answer: "oak", solve_ms: 1, started_at: ago(0), score: 1000, time_spent: 0 }),
       playParams
     );
-    expect((await res.json()).score).toBe(891);
+    expect((await res.json()).score).toBe(965);
   });
 
   it("records the version, the per-layer breakdown and what the time layers were computed from", async () => {
@@ -148,11 +149,11 @@ describe("POST /play/[huntId]/answer on a version 2 hunt", () => {
     await submit("oak");
     const meta = db.table("find_completions")[0].metadata as Row;
     expect(meta.scoring_version).toBe(2);
-    expect(meta.scoring_breakdown).toMatchObject({ solveTime: 191, releaseTime: 0 });
+    expect(meta.scoring_breakdown).toMatchObject({ solveTime: 265, releaseTime: 0 });
     expect(meta.scoring_timing).toEqual({
-      started_at: ago(5 * MIN),
+      started_at: ago(1 * MIN),
       answered_at: ago(0),
-      solve_ms: 5 * MIN,
+      solve_ms: 1 * MIN,
       solve_tau_ms: 2 * MIN,
       solve_window_ms: 60 * MIN,
       solve_weight: 300,
@@ -168,13 +169,15 @@ describe("POST /play/[huntId]/answer on a version 2 hunt", () => {
   it("uses the hunt's own solve window", async () => {
     seedPlay({ scoring_version: 2, scoring_solve_window_min: 180 });
     const body = await (await submit("oak")).json();
-    expect(body.breakdown.solveTime).toBe(Math.round(300 * (1 - Math.log(3.5) / Math.log(91))));
+    expect(body.breakdown.solveTime).toBe(Math.round(300 * (1 - Math.log(1.5) / Math.log(91))));
   });
 
-  it("falls back to the arrival for a row with no start time", async () => {
+  it("scores from arrived_at even when started_at is missing, and solveStartAt falls back to started_at", async () => {
     seedPlay({ scoring_version: 2 }, { started_at: null, arrived_at: ago(2 * MIN) });
     const body = await (await submit("oak")).json();
     expect(body.solve_ms).toBe(2 * MIN);
+    expect(solveStartAt({ started_at: ago(5 * MIN), arrived_at: null, created_at: ago(6 * MIN) })).toBe(ago(5 * MIN));
+    expect(solveStartAt({ started_at: null, arrived_at: null, created_at: ago(6 * MIN) })).toBe(ago(6 * MIN));
   });
 
   it("gives a wrong answer the floor and no time points, then decays the retry", async () => {
@@ -183,7 +186,7 @@ describe("POST /play/[huntId]/answer on a version 2 hunt", () => {
     expect(wrong).toMatchObject({ score: 50, is_complete: false, can_retry: true });
     expect(wrong.breakdown.solveTime).toBe(0);
     const right = await (await submit("oak")).json();
-    expect(right.score).toBe(425 + 100 + 191);
+    expect(right.score).toBe(425 + 100 + 265);
     expect((db.table("find_completions")[0].metadata as Row).attempt_count).toBe(2);
   });
 
@@ -191,20 +194,20 @@ describe("POST /play/[huntId]/answer on a version 2 hunt", () => {
     seedPlay({ scoring_version: 2 }, { clue_hints_used: 2, hints_used: 1 });
     const body = await (await submit("oak")).json();
     expect(body.breakdown.hintPenalty).toBe(90);
-    expect(body.score).toBe(801);
+    expect(body.score).toBe(875);
   });
 
   it("enters the stop in the points ledger and referral share out of 100, not 1000", async () => {
     const db = seedPlay({ scoring_version: 2 });
     await submit("oak");
-    expect(db.table("points_ledger")[0]).toMatchObject({ amount: 89, source_type: "challenge" });
-    expect(h.referral).toHaveBeenCalledWith("u1", 89, FIND, HUNT);
+    expect(db.table("points_ledger")[0]).toMatchObject({ amount: 97, source_type: "challenge" });
+    expect(h.referral).toHaveBeenCalledWith("u1", 97, FIND, HUNT);
   });
 
   it("saves the session's total score and total solve time for the leaderboard tiebreak", async () => {
     const db = seedPlay({ scoring_version: 2 });
     await submit("oak");
-    expect(db.table("play_sessions")[0]).toMatchObject({ total_score: 891, total_solve_ms: 5 * MIN });
+    expect(db.table("play_sessions")[0]).toMatchObject({ total_score: 965, total_solve_ms: 1 * MIN });
   });
 
   it("tells the player what a clue hint costs on this hunt", async () => {

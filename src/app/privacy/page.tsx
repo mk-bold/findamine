@@ -235,6 +235,10 @@ export default function PrivacyPolicyPage() {
             and hints. These receive hunt and challenge text. We use only providers that do not
             keep a copy or train on it. We do not send them your location, photos, audio, email
             address or contact details.</li>
+          <li><strong>OpenAI</strong>: automated safety moderation checks on hunt cover images and
+            teen and adult uploaded photos before they are saved, using only the resized photo with
+            location and hidden metadata stripped and no account details. Children&apos;s photos
+            stay on their device and are never sent.</li>
           <li><strong>Anthropic</strong>: the AI photo check, only for adults who say yes to it
             (section 1). It receives the shrunken photo with its location and hidden details
             removed, and nothing that identifies you.</li>
@@ -323,10 +327,11 @@ export default function PrivacyPolicyPage() {
       </LegalSection>
 
       <LegalSection id="retention" title="8. How long we keep data">
-        <p>We keep account information while your account is open. Uploaded photos and voice
-          recordings are kept until you delete your account; if you record a spoken answer again
-          before submitting it, the earlier take is deleted. When a moderator removes content, it
-          is hidden from everyone rather than erased, so the decision can be reviewed.</p>
+        <p>We keep account information while your account is open. Arrival locations and uploaded
+          stop photos are deleted 12 months after a hunt, except de-identified research data kept as
+          our IRB study protocol allows. If you record a spoken answer again before submitting it,
+          the earlier take is deleted right away. When a moderator removes content, it is hidden
+          from everyone rather than erased, so the decision can be reviewed.</p>
         <p>When you delete your account, in one step we:</p>
         <ul>
           <li><strong>Delete</strong>{" "}your own data: play history, answers, photos and voice
@@ -360,15 +365,19 @@ export default function PrivacyPolicyPage() {
           contact us. Research data that has already been de-identified for analysis cannot be
           linked back to you. If you have a question about a specific piece of data, contact
           us.</p>
-        <p>We keep requests from property owners, including the sender&apos;s name and email
-          address, after we have dealt with them, as a record of what was asked and what we did.
-          If you sent one and want it deleted once it is resolved, email us.</p>
+        <p>We keep safety complaints, moderation reports, and requests from property owners
+          permanently as a safety and compliance record of what was reported and what action we took.
+          If you sent a property-owner request and want your name and email address removed once it
+          is resolved, email us and we will redact your contact details while keeping the safety
+          record.</p>
       </LegalSection>
 
       <LegalSection id="security" title="9. Security">
-        <p>Data is sent over encrypted connections. Access to each person&apos;s data in our
-          database is restricted by access rules, uploaded photos and voice recordings are kept in
-          private storage and shared only through links that expire, and
+        <p>We maintain a written information security program overseen by a designated security
+          coordinator and reviewed at least once a year. Data is sent over encrypted connections
+          and stored encrypted at rest. Access to each person&apos;s data in our database is
+          restricted by access rules, uploaded photos and voice recordings are stripped of hidden
+          location details and kept in private storage shared only through links that expire, and
           passwords are handled by our authentication provider and are never visible to us. No
           system is perfectly secure, so please use a password you do not use elsewhere.</p>
       </LegalSection>

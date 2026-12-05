@@ -78,15 +78,30 @@ export async function GET(
     }
     // The editor shows clue delivery (and, for study hunts, the stop list)
     // read-only once locked, and the study toggle to admins/researchers only.
-    const [has_play_sessions, metadata] = await Promise.all([
+    const [has_play_sessions, metadata, stopHoldsRes] = await Promise.all([
       huntHasPlaySessions(supabase, hunt.id, ROUTE),
       fullDeliveryMetadata(supabase, hunt, ROUTE),
+      supabase
+        .from("stop_safety_holds")
+        .select("find_id, reason, held_at, appeal_note, appealed_at")
+        .eq("hunt_id", hunt.id)
+        .is("released_at", null),
     ]);
+    let stop_holds = stopHoldsRes.data ?? [];
+    if (stopHoldsRes.error?.code === "42703") {
+      const fallback = await supabase
+        .from("stop_safety_holds")
+        .select("find_id, reason, held_at")
+        .eq("hunt_id", hunt.id)
+        .is("released_at", null);
+      stop_holds = (fallback.data ?? []).map((h) => ({ ...h, appeal_note: null, appealed_at: null }));
+    }
     const delivery_locked = isDeliveryLocked({ status: hunt.status, hasPlaySessions: has_play_sessions });
     return Response.json({
       hunt: {
         ...hunt,
         metadata,
+        stop_holds,
         delivery_locked,
         has_play_sessions,
         // Scoring version and solve window can change only before the first play session.

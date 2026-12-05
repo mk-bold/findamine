@@ -13,7 +13,7 @@ import { internalError } from "@/lib/utils/internal-error";
 import { DEFAULT_STOP_RADIUS_M } from "@/lib/play/arrival-check";
 import { ownOrLibraryFilter, parseLibraryFlag, readsAllContent } from "@/lib/hunts/content-access";
 import { ID_CHUNK } from "@/lib/utils/paginate";
-import { readHazardFields } from "./hazard-validation";
+import { readHazardFields, assertOsmLocationSafe } from "./hazard-validation";
 
 /** Location text players see at a stop; screened like other hunt content. */
 const LOCATION_TEXT_FIELDS = ["name", "description", "address", "safety_notes"];
@@ -125,7 +125,9 @@ export async function POST(request: NextRequest) {
     );
     // Hazard flags (plan 7.4): known flags only, and a flag that needs a
     // note is refused without one.
-    const hazardFlags = readHazardFields(body.hazard_flags, normalizeSafetyNotes(body.safety_notes));
+    const safetyNotes = normalizeSafetyNotes(body.safety_notes);
+    const hazardFlags = readHazardFields(body.hazard_flags, safetyNotes);
+    await assertOsmLocationSafe(lat, lng, safetyNotes);
 
     const isLibrary = parseLibraryFlag(body.is_library, user.role) ?? false;
     const supabase = await createSupabaseServiceClient();

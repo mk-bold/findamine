@@ -47,6 +47,7 @@ interface QueuedHunt {
   daylight_only?: boolean;
   /** A stop is marked unlit at night, so the hunt is daylight only anyway. */
   daylight_only_auto?: boolean;
+  review_appeal?: { note?: string | null; appealed_at?: string | null; previous_reason?: string | null } | null;
   finds: QueuedStop[];
 }
 
@@ -333,6 +334,15 @@ export default function HuntReviewQueue() {
                     <p className="text-sm text-gray-600 mt-1 break-words italic">{h.theme_narrative}</p>
                   )}
                   <p className="text-sm text-gray-700 mt-1">{daylightLine(h)}</p>
+                  {h.review_appeal?.appealed_at && (
+                    <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      <p className="font-semibold">Creator asked for another look</p>
+                      {h.review_appeal.note && <p className="mt-0.5 break-words">{h.review_appeal.note}</p>}
+                      {h.review_appeal.previous_reason && (
+                        <p className="mt-0.5 text-amber-800 break-words">Previous note: {h.review_appeal.previous_reason}</p>
+                      )}
+                    </div>
+                  )}
                   {h.finds.length > 0 && (
                     <ol className="mt-3 space-y-2">
                       {h.finds.map((f, i) => (

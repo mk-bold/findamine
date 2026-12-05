@@ -54,6 +54,13 @@ interface HuntDetail {
   /** Scheduled hunts (issue #14): the window everyone shares. Null on a play-anytime hunt. */
   starts_at?: string | null;
   ends_at?: string | null;
+  stop_holds?: Array<{
+    find_id: string;
+    reason: string;
+    held_at: string;
+    appeal_note?: string | null;
+    appealed_at?: string | null;
+  }>;
   finds: FindItem[];
 }
 
@@ -197,6 +204,29 @@ export default function HuntDetailPage() {
       );
     } else {
       fail(unpublishing ? "Couldn't unpublish" : "Couldn't submit", result.error);
+    }
+    await fetchHunt();
+    setActionLoading(false);
+  };
+
+  const handleAppeal = async (opts: { findId?: string; note?: string }) => {
+    if (!hunt) return;
+    setActionLoading(true);
+    const result = await api(
+      `/api/v1/hunts/${hunt.id}/appeal`,
+      jsonBody("POST", {
+        ...(opts.findId ? { find_id: opts.findId } : {}),
+        ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
+      })
+    );
+    if (result.ok) {
+      succeed(
+        opts.findId
+          ? "Asked the safety team for another look at this stop."
+          : "Sent back to reviewers for another look."
+      );
+    } else {
+      fail("Couldn't send request", result.error);
     }
     await fetchHunt();
     setActionLoading(false);
@@ -430,7 +460,13 @@ export default function HuntDetailPage() {
         </div>
       )}
 
-      <ReviewStatusNotice status={hunt.status} reviewStatus={hunt.review_status} reason={hunt.review_reason} />
+      <ReviewStatusNotice
+        status={hunt.status}
+        reviewStatus={hunt.review_status}
+        reason={hunt.review_reason}
+        busy={actionLoading}
+        onAppeal={(note) => handleAppeal({ note })}
+      />
 
       {/* Why the editing controls are gone */}
       {!isDraft && (
@@ -799,6 +835,32 @@ export default function HuntDetailPage() {
                       </span>
                     )}
                   </div>
+                  {(() => {
+                    const hold = hunt.stop_holds?.find((h) => h.find_id === find.id);
+                    if (!hold) return null;
+                    return (
+                      <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-900">
+                        <p className="font-medium">Hidden from players for safety review.</p>
+                        {hold.appealed_at ? (
+                          <p className="mt-0.5 text-red-800">
+                            Requested another look{hold.appeal_note ? `: ${hold.appeal_note}` : "."}
+                          </p>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => {
+                              const note = window.prompt("Optional note for reviewers (why this stop is safe):") ?? undefined;
+                              void handleAppeal({ findId: find.id, note });
+                            }}
+                            className="mt-1 rounded border border-red-300 bg-white px-2 py-0.5 font-medium text-red-800 hover:bg-red-100 disabled:opacity-50"
+                          >
+                            Ask for another look
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Actions */}

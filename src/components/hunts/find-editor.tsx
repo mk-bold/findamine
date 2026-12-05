@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import LocationPicker from "@/components/maps/location-picker";
 import { CREATOR_GUIDELINES_PATH } from "@/lib/constants/legal";
@@ -129,10 +129,54 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
   const [hazardFlags, setHazardFlags] = useState<HazardFlag[]>(() =>
     normalizeHazardFlags(find?.locations?.hazard_flags)
   );
-  const noteRequired = hazardFlags.some((flag) => NOTE_REQUIRED_FLAGS.has(flag));
+  const noteRequiredByFlags = hazardFlags.some((flag) => NOTE_REQUIRED_FLAGS.has(flag));
   const missingNoteFor = flagsMissingNote(hazardFlags, safetyNotes);
+  const [osmCheck, setOsmCheck] = useState<{
+    blocked: boolean;
+    blocks: { kind: string; message: string }[];
+    warnings: { kind: string; message: string; suggestedFlag?: HazardFlag }[];
+  } | null>(null);
+  const osmRequiresNote = (osmCheck?.warnings.length ?? 0) > 0;
+  const noteRequired = noteRequiredByFlags || osmRequiresNote;
   // FindBot's reminder that it has not seen the place (shown after it writes something).
   const [aiReminder, setAiReminder] = useState("");
+
+  useEffect(() => {
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setOsmCheck(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/v1/locations/safety-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ latitude: lat, longitude: lng }),
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        setOsmCheck(data);
+        if (Array.isArray(data?.warnings)) {
+          const suggested = data.warnings
+            .map((w: { suggestedFlag?: HazardFlag }) => w.suggestedFlag)
+            .filter((f: HazardFlag | undefined): f is HazardFlag => !!f);
+          if (suggested.length > 0) {
+            setHazardFlags((prev) => normalizeHazardFlags([...prev, ...suggested]));
+          }
+        }
+      } catch {
+        // Ignore abort / offline errors: server enforces on save when reachable.
+      }
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [latitude, longitude]);
 
   // Stop settings
   const [scaffoldingLevel, setScaffoldingLevel] = useState(find?.scaffolding_level || "medium");
@@ -331,10 +375,18 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
       return setError("A primer needs both a title and text — fill in both, or clear both to skip the primer");
     }
 
+    if (osmCheck?.blocked && osmCheck.blocks[0]) {
+      return setError(osmCheck.blocks[0].message);
+    }
+
     if (missingNoteFor.length > 0) {
       return setError(
         `Add a safety note for this stop. You marked it ${labelList(missingNoteFor)}, so players need to know what to watch for.`
       );
+    }
+
+    if (osmRequiresNote && !safetyNotes.trim() && osmCheck?.warnings[0]) {
+      return setError(osmCheck.warnings[0].message);
     }
 
     const locationChanged = !isEdit || !find.location_id || locationKey !== initialKeys.location;
@@ -540,6 +592,25 @@ export default function FindEditor({ huntId, audience, onSaved, onCancel, find, 
               setLongitude(lng.toFixed(6));
             }}
           />
+          {osmCheck && (osmCheck.blocks.length > 0 || osmCheck.warnings.length > 0) && (
+            <div
+              role="status"
+              className={`rounded-md border px-3 py-2 text-xs ${
+                osmCheck.blocked
+                  ? "border-red-200 bg-red-50 text-red-800"
+                  : "border-amber-200 bg-amber-50 text-amber-900"
+              }`}
+            >
+              {osmCheck.blocks.map((b) => (
+                <p key={b.kind} className="font-medium">
+                  {b.message}
+                </p>
+              ))}
+              {osmCheck.warnings.map((w) => (
+                <p key={w.kind}>{w.message}</p>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             onClick={handleUseMyLocation}

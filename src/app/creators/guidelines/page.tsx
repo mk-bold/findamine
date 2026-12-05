@@ -116,6 +116,10 @@ export default function CreatorGuidelinesPage() {
           inside a building that is not open to the public, photograph strangers, or do anything
           illegal.
         </p>
+        <p>
+          Do not hide or leave physical objects, boxes or containers at any stop. All Findamine
+          stops use things already at the place.
+        </p>
         <p>Photo challenges should be of places and objects, not of people who did not agree to it.</p>
       </LegalSection>
 

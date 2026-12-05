@@ -71,6 +71,7 @@ export function FeedbackForm({ initialType, fromPath, offerContact, signedIn }: 
         body: JSON.stringify({
           type,
           message,
+          is_safety: form.get("is_safety") === "on",
           contact_ok: offerContact && form.get("contact_ok") === "on",
           path: fromPath ?? referrerPath(),
           platform: nativePlatform(),
@@ -150,6 +151,11 @@ export function FeedbackForm({ initialType, fromPath, offerContact, signedIn }: 
         />
         <p className="mt-1 text-sm text-gray-500">Please don&apos;t put your address or phone number here.</p>
       </div>
+
+      <label className="flex items-start gap-3 text-[15px] text-gray-800">
+        <input type="checkbox" name="is_safety" className="mt-1 h-5 w-5 accent-brand" />
+        <span>This is about safety</span>
+      </label>
 
       {offerContact && (
         <label className="flex items-start gap-3 text-[15px] text-gray-800">

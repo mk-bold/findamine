@@ -132,7 +132,7 @@ export default function PlayPage() {
             sessionKey={session.sessionId ?? huntIdString ?? "unknown"}
           />
           <SpeedGuard
-            active={flow.step === "navigate"}
+            active={true}
             vehicle={flow.vehicle}
             huntId={huntIdString}
             sessionId={session.sessionId}

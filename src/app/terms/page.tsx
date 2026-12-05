@@ -222,7 +222,8 @@ export default function TermsOfUsePage() {
             recently.</li>
           <li>No stop or challenge asks players to do anything the Creator Guidelines prohibit,
             including climbing, entering water, crossing roads away from crosswalks, entering
-            private, closed or restricted areas, or breaking any law or rule.</li>
+            private, closed or restricted areas, hiding or leaving physical objects or containers at
+            a stop, or breaking any law or rule.</li>
           <li>You will add safety notes and hazard flags where the guidelines call for them, and
             mark the hunt &quot;daylight only&quot; when any stop is unsafe in the dark.</li>
           <li>You will read and correct everything FindBot or any other tool wrote for your hunt.
