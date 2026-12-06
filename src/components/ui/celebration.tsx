@@ -5,7 +5,10 @@ import ReactConfetti from "react-confetti";
 import { m, AnimatePresence } from "framer-motion";
 import { useAgeBand } from "@/lib/themes/age-band-provider";
 import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
-import type { CelebrationIntensity } from "@/lib/play/celebration";
+import type { CelebrationIntensity, CelebrationTone } from "@/lib/play/celebration";
+import { mascotCheer } from "@/lib/play/mascot";
+import { useMascot } from "@/lib/play/use-mascot";
+import { MascotBadge } from "@/components/play/mascot";
 
 interface CelebrationProps {
   show: boolean;
@@ -23,6 +26,12 @@ const confettiColors = {
   intermediate: ["#0EA5E9", "#14B8A6", "#F59E0B", "#8B5CF6"],
   teen: ["#6366F1", "#EC4899", "#0F766E"],
   adult: ["#1E40AF", "#059669"],
+};
+
+const INTENSITY_TONE: Record<CelebrationIntensity, CelebrationTone> = {
+  high: "perfect",
+  medium: "success",
+  low: "effort",
 };
 
 const INTENSITY_SCALE: Record<CelebrationIntensity, number> = {
@@ -53,6 +62,10 @@ export function Celebration({
   const width = useSyncExternalStore(subscribeToResize, getViewportWidth, noViewportOnServer);
   const height = useSyncExternalStore(subscribeToResize, getViewportHeight, noViewportOnServer);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [mascot] = useMascot();
+  // The buddy is for younger players; teens and adults keep the plain card.
+  const showMascot = mascot.enabled && (band === "primary" || band === "intermediate");
+  const cheer = showMascot ? mascotCheer(mascot, INTENSITY_TONE[intensity], message?.length ?? 0) : null;
 
   // Start the burst when `show` turns on (state adjusted during render, not in
   // an effect); the timer below ends it.
@@ -80,10 +93,14 @@ export function Celebration({
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="fixed top-4 right-4 z-[60] rounded-lg bg-[var(--color-success)] px-4 py-2.5 text-white shadow-lg"
+            className="fixed top-4 right-4 z-[60] flex items-center gap-3 rounded-lg bg-[var(--color-success)] px-4 py-2.5 text-white shadow-lg"
           >
-            <p className="text-sm font-semibold">{message}</p>
-            {subMessage && <p className="text-xs opacity-90">{subMessage}</p>}
+            {showMascot && <MascotBadge choice={mascot} size="sm" />}
+            <div>
+              <p className="text-sm font-semibold">{message}</p>
+              {subMessage && <p className="text-xs opacity-90">{subMessage}</p>}
+              {cheer && <p className="text-xs opacity-90">{cheer}</p>}
+            </div>
           </m.div>
         )}
       </AnimatePresence>
@@ -130,8 +147,12 @@ export function Celebration({
                 ? "rounded-2xl p-6 border-2 border-[var(--color-primary)]"
                 : "rounded-xl p-4 border border-[var(--color-primary)]"
             }`}>
-              {band === "primary" && (
-                <div className="text-5xl mb-3">{intensity === "high" ? "🌟" : "🎉"}</div>
+              {showMascot ? (
+                <div className="mb-3">
+                  <MascotBadge choice={mascot} animate />
+                </div>
+              ) : (
+                band === "primary" && <div className="text-5xl mb-3">{intensity === "high" ? "🌟" : "🎉"}</div>
               )}
               <p className={`font-[family-name:var(--font-display)] font-bold text-[var(--color-text)] ${
                 band === "primary" ? "text-2xl" :
@@ -144,6 +165,7 @@ export function Celebration({
                   {subMessage}
                 </p>
               )}
+              {cheer && <p className="mt-2 text-sm text-[var(--color-text)]">{cheer}</p>}
             </div>
           </m.div>
         )}
