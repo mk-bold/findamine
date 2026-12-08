@@ -13,6 +13,8 @@ import { AgeBandProvider } from "@/lib/themes/age-band-provider";
 import { enrollParticipant } from "@/lib/services/enrollment";
 import type { AgeBand } from "@/lib/themes/tokens";
 import { bandForUser } from "@/lib/utils/age-band";
+import { ClientFlagsProvider } from "@/lib/features/client-flags";
+import { isJournalEnabled } from "@/lib/journal/entry";
 import { researchEligibility } from "@/lib/utils/research-eligibility";
 import { applyNonParticipantDefaults } from "@/lib/services/non-participant-defaults";
 import TermsUpdateGate from "@/components/legal/terms-update-gate";
@@ -132,7 +134,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <TermsUpdateGate role={profile.role} />
       )}
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
-      <AppChrome user={profile ? { role: profile.role } : null}>{children}</AppChrome>
+      {/* Release flags for entry points only; each feature checks its own flag. */}
+      <ClientFlagsProvider flags={{ journal: isJournalEnabled() }}>
+        <AppChrome user={profile ? { role: profile.role } : null}>{children}</AppChrome>
+      </ClientFlagsProvider>
     </AgeBandProvider>
   );
 }

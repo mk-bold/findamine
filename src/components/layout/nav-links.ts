@@ -121,6 +121,7 @@ const PROFILE_SECTION_PREFIXES = [
   "/dashboard/rosters",
   "/dashboard/assessment",
   "/dashboard/join-class",
+  "/journal",
   "/settings",
   "/admin",
   "/profile",

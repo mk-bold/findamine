@@ -59,7 +59,7 @@ export function JournalView({ allowed }: { allowed: boolean }) {
   if (!allowed) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-6">
-        <h1 className="text-2xl font-bold text-gray-900">My Journal</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-themed-text text-balance">My Journal</h1>
         <p className="mt-3 text-[15px] text-gray-700">
           The journal isn&apos;t available for this account yet.
         </p>
@@ -121,7 +121,7 @@ export function JournalView({ allowed }: { allowed: boolean }) {
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-6">
-      <h1 className="text-2xl font-bold text-gray-900">My Journal</h1>
+      <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-themed-text text-balance">My Journal</h1>
       <p className="mt-2 text-[15px] text-gray-700">
         A private place for what you noticed and what you wonder about. Only you can read it. It
         doesn&apos;t change your score.
@@ -160,7 +160,7 @@ export function JournalView({ allowed }: { allowed: boolean }) {
             onChange={(e) => setDraft({ ...draft, text: e.target.value })}
           />
           <p id={`${textId}-help`} className={`mt-1 text-sm ${tooLong ? "text-red-700" : "text-gray-500"}`}>
-            {characters} / {JOURNAL_MAX_CHARACTERS} characters. Please don&apos;t write your address or phone number.
+            {`${characters} / ${JOURNAL_MAX_CHARACTERS} characters. Please don't write your address or phone number.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -180,7 +180,7 @@ export function JournalView({ allowed }: { allowed: boolean }) {
 
       <section className="mt-6" aria-labelledby="journal-notes-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="journal-notes-heading" className="text-lg font-semibold text-gray-900">Your notes</h2>
+          <h2 id="journal-notes-heading" className="font-[family-name:var(--font-display)] text-xl font-semibold text-themed-text">Your notes</h2>
           {entries.length > 0 && (
             <a href="/api/v1/journal/export" download className="text-[15px] font-semibold text-brand hover:underline">
               Download my notes

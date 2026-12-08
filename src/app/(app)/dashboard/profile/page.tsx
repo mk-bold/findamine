@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { fetchMe, invalidateMe } from "@/lib/hooks/use-me";
 import Link from "next/link";
-import { Award, Brain, ChevronRight, CircleUserRound, Trophy, type LucideIcon } from "lucide-react";
+import { Award, Brain, ChevronRight, CircleUserRound, NotebookPen, Trophy, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatRow } from "@/components/ui/progress";
 import { AvatarEditor } from "./avatar-editor";
@@ -13,6 +13,8 @@ import { profileSubtitle } from "./profile-format";
 import { ProfileLoadError, StatsLoadError } from "./profile-load-error";
 import type { PrivacyFriction } from "@/components/layout/nav-links";
 import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
+import { useClientFlags } from "@/lib/features/client-flags";
+import { mayKeepJournal } from "@/lib/journal/entry";
 
 interface ProfileData {
   id: string;
@@ -45,6 +47,7 @@ interface Stats {
  * hamburger menu.
  */
 export default function ProfilePage() {
+  const flags = useClientFlags();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -195,6 +198,10 @@ export default function ProfilePage() {
           <YouLink href={`/profile/${profile.id}`} icon={CircleUserRound} title="Your player page" description="What other players see, limited by your privacy settings" first />
           <YouLink href="/dashboard/badges" icon={Award} title="Badges" description="Everything you've earned and what's next" />
           <YouLink href="/leaderboard" icon={Trophy} title="Leaderboard" description="Ranked by hunt score from finished hunts" />
+          {/* Shown only while the journal is released and this account may keep one. */}
+          {flags.journal && mayKeepJournal(profile.role) && (
+            <YouLink href="/journal" icon={NotebookPen} title="Journal" description="Private notes about what you noticed" />
+          )}
           {/* Personality scales are not offered to child accounts. */}
           {profile.role !== "child" && (
             <YouLink href="/dashboard/assessment" icon={Brain} title="Personality assessment" description="Big 5 + Growth Mindset" />

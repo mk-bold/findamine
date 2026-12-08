@@ -26,7 +26,15 @@ gameplay release hold remains in effect.
 - Page: `/journal` (404 while the flag is off). Optional fixed question,
   character count, explicit "Saved." only after the server confirms, failed
   saves keep the text, two-step delete, and a download button. Nothing is kept
-  on the device. Not linked from navigation yet.
+  on the device.
+- Entry point: a Journal row in the Profile tab's "Your pages" list, shown only
+  while the flag is on and the account may keep a journal. The Profile tab
+  stays lit on `/journal`. The layout passes the flag to the browser through
+  `ClientFlagsProvider` (`src/lib/features/client-flags.tsx`); it hides the
+  link only, and the page and API still check the flag themselves.
+- Browser check on the local test stack (2026-12-08): write, save, export,
+  edit, reload, delete, and a child account refused by the page, the link
+  and the API. 17 of 17 checks passed.
 - Flag: `FINDAMINE_JOURNAL_ENABLED=1` on the deployment turns it on.
 
 ## Before turning the flag on

@@ -147,6 +147,10 @@ describe("activeTabHref", () => {
     expect(activeTabHref(player, "/dashboard/whatever")).toBeNull();
   });
 
+  it("keeps Profile lit on the journal, which is reached from Profile", () => {
+    expect(activeTabHref(player, "/journal")).toBe("/dashboard/profile");
+  });
+
   it("lights Explore on the catalogue and its sub-pages", () => {
     expect(activeTabHref(player, "/browse")).toBe("/browse");
     expect(activeTabHref(player, "/browse/standards")).toBe("/browse");
