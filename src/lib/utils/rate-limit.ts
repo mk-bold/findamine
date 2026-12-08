@@ -233,6 +233,16 @@ export const authLimiter = createRateLimiter({
   prefix: "auth",
 });
 
+/**
+ * Changing a password in Settings. Every try checks the current password, so
+ * this is what bounds guessing it from a session someone left open.
+ */
+export const passwordChangeLimiter = createRateLimiter({
+  max: 5,
+  windowMs: 15 * 60 * 1000, // 5 tries per 15 minutes per user
+  prefix: "password-change",
+});
+
 /*
  * Sign-up / sign-in limits. A whole class signs up from one campus NAT, so the
  * per-IP numbers are only a ceiling against floods; the real abuse protection

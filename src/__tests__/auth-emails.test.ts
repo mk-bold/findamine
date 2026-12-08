@@ -1,11 +1,21 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+
+const sendEmail = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/services/email", () => ({ sendEmail }));
+
 import {
   buildAuthConfirmUrl,
   escapeHtml,
+  hasRealInbox,
   isAuthLinkType,
   resolveSiteUrl,
   safeNextPath,
+  sendPasswordChangedEmail,
 } from "@/lib/services/auth-emails";
+
+beforeEach(() => {
+  sendEmail.mockReset().mockResolvedValue({ success: true, id: "em_1" });
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -82,5 +92,30 @@ describe("escapeHtml", () => {
     expect(escapeHtml(`<img src=x onerror="a('b')">&`)).toBe(
       "&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;"
     );
+  });
+});
+
+describe("hasRealInbox", () => {
+  it("is false only for the made-up address of an account with no email", () => {
+    expect(hasRealInbox("ana@example.test")).toBe(true);
+    expect(hasRealInbox("sam_1765000000000@child.findamine.app")).toBe(false);
+    expect(hasRealInbox(" Sam_1@CHILD.findamine.app ")).toBe(false);
+    // A real address that merely mentions the domain still gets mail.
+    expect(hasRealInbox("child.findamine.app@example.test")).toBe(true);
+  });
+});
+
+describe("sendPasswordChangedEmail", () => {
+  it("says what happened and links to the reset page, with no code or token", async () => {
+    const result = await sendPasswordChangedEmail({ to: "ana@example.test", siteUrl: "https://findamine.test" });
+    expect(result.success).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const mail = sendEmail.mock.calls[0][0] as { to: string; subject: string; html: string };
+    expect(mail.to).toBe("ana@example.test");
+    expect(mail.subject).toBe("Your findamine password was changed");
+    expect(mail.html).toContain("was just changed in Settings");
+    expect(mail.html).toContain('href="https://findamine.test/forgot-password"');
+    expect(mail.html).not.toContain("token_hash");
+    expect(mail.html).not.toContain("Enter this code");
   });
 });
