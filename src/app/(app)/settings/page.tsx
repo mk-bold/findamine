@@ -8,6 +8,7 @@ import { restartOnboardingTour } from "@/components/layout/onboarding";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 import DeleteAccountSection from "./delete-account-section";
 import { NotificationSettings } from "@/components/settings/notification-settings";
+import { LookPicker } from "@/components/settings/look-picker";
 
 export default function SettingsPage() {
   const [user, setUser] = useState<{ display_name: string; email: string; role: string } | null>(null);
@@ -148,6 +149,9 @@ export default function SettingsPage() {
           </button>
         </form>
       </div>
+
+      {/* Renders nothing until looks are released (FINDAMINE_LOOKS_ENABLED). */}
+      <LookPicker />
 
       <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6 space-y-4">
         <h2 className="font-[family-name:var(--font-display)] font-semibold text-gray-900">More</h2>

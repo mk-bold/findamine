@@ -8,6 +8,22 @@
 @import "@fontsource/fredoka/latin-600.css";
 @import "@fontsource/fredoka/latin-700.css";
 @import "@fontsource/caveat/latin-400.css";
+/* Fonts for the Explorer and Pulse looks (src/lib/themes/looks.ts). */
+@import "@fontsource/nunito/latin-400.css";
+@import "@fontsource/nunito/latin-600.css";
+@import "@fontsource/nunito/latin-700.css";
+@import "@fontsource/nunito/latin-800.css";
+@import "@fontsource/dm-sans/latin-400.css";
+@import "@fontsource/dm-sans/latin-500.css";
+@import "@fontsource/dm-sans/latin-600.css";
+@import "@fontsource/dm-sans/latin-700.css";
+@import "@fontsource/space-grotesk/latin-500.css";
+@import "@fontsource/space-grotesk/latin-600.css";
+@import "@fontsource/space-grotesk/latin-700.css";
+/* Looks: colours are generated (npm run looks:build), shapes are hand-written.
+   Neither applies until a look is active on the page. */
+@import "./looks.generated.css";
+@import "./looks.css";
 
 /* ─── Tailwind v4 Theme: Age-Band Colors ────────────────────
    These map CSS custom properties (set by AgeBandProvider) to

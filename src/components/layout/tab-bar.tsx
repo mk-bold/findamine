@@ -17,7 +17,7 @@ export default function TabBar({ tabs, pathname }: { tabs: readonly TabLink[]; p
   return (
     <nav
       aria-label="Main"
-      className="fm-glass fixed inset-x-4 bottom-[calc(var(--fm-tabbar-gap)+env(safe-area-inset-bottom))] z-40 mx-auto grid h-[var(--fm-tabbar-h)] max-w-md gap-0 rounded-[34px] border border-themed-border/90 p-1.5 shadow-float lg:hidden"
+      className="fm-tabbar fm-glass fixed inset-x-4 bottom-[calc(var(--fm-tabbar-gap)+env(safe-area-inset-bottom))] z-40 mx-auto grid h-[var(--fm-tabbar-h)] max-w-md gap-0 rounded-[34px] border border-themed-border/90 p-1.5 shadow-float lg:hidden"
       style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
     >
       {tabs.map((tab) => {
@@ -29,8 +29,9 @@ export default function TabBar({ tabs, pathname }: { tabs: readonly TabLink[]; p
             href={tab.href}
             aria-current={current ? "page" : undefined}
             data-tour-anchor={tabAnchor(tab.icon)}
+            data-tab={tab.icon}
             className={cn(
-              "flex flex-col items-center justify-center gap-0.5 rounded-[28px] text-xs no-underline transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+              "fm-tab flex flex-col items-center justify-center gap-0.5 rounded-[28px] text-xs no-underline transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
               current ? "bg-brand-light font-bold text-brand-dark" : "font-semibold text-themed-muted hover:text-themed-text"
             )}
           >
