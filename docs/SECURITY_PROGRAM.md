@@ -30,6 +30,7 @@ Key risks and mitigations:
 - **Deletion & Retention Automation:**
   - Account deletion (`delete_user_account`, migration `071`) immediately erases profile identity, play sessions, messages, photos, and personal records while keeping de-identified safety/consent audit trails.
   - Arrival coordinates and uploaded stop photos/audio are deleted **12 months** after a hunt (`src/lib/safety/data-retention.ts`), except de-identified research data retained under IRB protocol.
+  - Discovery journal notes (`journal_entries`, migration `097`, not yet live): kept until the owner deletes a note or their account. Account deletion removes every note in the same transaction (database trigger), and a save in progress cannot re-create one. Child accounts cannot keep a journal. Owners download their notes from `/api/v1/journal/export`. This line takes effect only when the journal is released (`FINDAMINE_JOURNAL_ENABLED=1`); the retention period is a proposal awaiting approval.
   - Safety complaint logs, moderation reports, and property-owner removal requests are retained permanently as a safety and compliance record (personal contact details of a property owner may be redacted upon verified request after resolution).
 
 ## 4. Incident and Breach Response
