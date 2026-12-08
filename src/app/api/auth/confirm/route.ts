@@ -1,6 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
-import { FROM_APP_PARAM, isAuthLinkType, safeNextPath, type AuthLinkType } from "@/lib/services/auth-emails";
+import {
+  FROM_APP_PARAM,
+  SIGN_IN_INTENT,
+  SIGN_IN_INTENT_PARAM,
+  isAuthLinkType,
+  safeNextPath,
+  type AuthLinkType,
+} from "@/lib/services/auth-emails";
 import { logger } from "@/lib/utils/logger";
 import { isAppUserAgent, isPhoneBrowserOutsideApp } from "@/lib/native/user-agent";
 import { isTrustedOrigin } from "@/lib/utils/trusted-origins";
@@ -53,13 +60,25 @@ interface LinkParams {
   next: string | null;
   uid: string | null;
   fromApp: boolean;
+  /**
+   * A "sign in with an emailed code" link, not a confirmation link. It only
+   * changes the words the person reads and where a dead link sends them.
+   */
+  signIn: boolean;
 }
 
 function readLinkParams(get: (key: string) => string | null): LinkParams | null {
   const tokenHash = get("token_hash");
   const type = get("type");
   if (!tokenHash || !isAuthLinkType(type)) return null;
-  return { tokenHash, type, next: get("next"), uid: get("uid"), fromApp: get(FROM_APP_PARAM) === "1" };
+  return {
+    tokenHash,
+    type,
+    next: get("next"),
+    uid: get("uid"),
+    fromApp: get(FROM_APP_PARAM) === "1",
+    signIn: type === "magiclink" && get(SIGN_IN_INTENT_PARAM) === SIGN_IN_INTENT,
+  };
 }
 
 /**
@@ -67,7 +86,10 @@ function readLinkParams(get: (key: string) => string | null): LinkParams | null 
  * the redirect status (303 after a form POST).
  */
 async function exchange(origin: string, link: LinkParams, userAgent: string | null, status?: number): Promise<NextResponse> {
-  const outsideApp = link.fromApp && isPhoneBrowserOutsideApp(userAgent);
+  // A sign-in link pressed in a phone browser signs that browser in, which is
+  // what the button on the page said it would do. No "go back to the app" stop.
+  const outsideApp = !link.signIn && link.fromApp && isPhoneBrowserOutsideApp(userAgent);
+  const deadLink = link.signIn ? "signin_link_invalid" : "confirm_link_invalid";
   let failed: boolean;
   try {
     const supabase = await createSupabaseServerClient();
@@ -77,7 +99,7 @@ async function exchange(origin: string, link: LinkParams, userAgent: string | nu
     // The auth service could not be reached: nothing was spent, so the same
     // link (or the code) can be tried again.
     logger.error("auth.confirm.exchange_failed", { error: error instanceof Error ? error.message : String(error) });
-    return loginRedirect(origin, { error: "confirm_link_invalid" }, link.next, status);
+    return loginRedirect(origin, { error: deadLink }, link.next, status);
   }
   if (!failed) {
     const destination = safeNextPath(link.next, "/dashboard");
@@ -85,6 +107,9 @@ async function exchange(origin: string, link: LinkParams, userAgent: string | nu
       ? phoneBrowserLanding(origin, destination, status)
       : NextResponse.redirect(`${origin}${destination}`, status);
   }
+
+  // A dead sign-in link: the sign-in page offers a new code.
+  if (link.signIn) return loginRedirect(origin, { error: deadLink }, link.next, status);
 
   // The link is dead. If the email is confirmed anyway, the link (or the code
   // from the same email) did its job already and all that is left is to sign in.
@@ -97,11 +122,12 @@ async function exchange(origin: string, link: LinkParams, userAgent: string | nu
     }
     return loginRedirect(origin, { notice: "confirmed" }, link.next, status);
   }
-  return loginRedirect(origin, { error: "confirm_link_invalid" }, link.next, status);
+  return loginRedirect(origin, { error: deadLink }, link.next, status);
 }
 
 /**
- * Landing point for emailed auth links (verification, resend, password reset).
+ * Landing point for emailed auth links (verification, resend, password reset,
+ * sign in with an emailed code).
  *
  * Opening a link never spends its token. Mail systems open every link in a
  * message to scan it, seconds after it is sent, and a spent token also kills
@@ -110,10 +136,10 @@ async function exchange(origin: string, link: LinkParams, userAgent: string | nu
  *
  *   - a reset link goes to the reset page, which exchanges the token when the
  *     new password is submitted;
- *   - a confirmation link goes to a page with one button, and the token is
- *     exchanged when that button is pressed (POST below);
- *   - inside the Findamine app (a universal link) the confirmation is
- *     exchanged at once: a scanner never presents the app's user agent.
+ *   - a confirmation or sign-in link goes to a page with one button, and the
+ *     token is exchanged when that button is pressed (POST below);
+ *   - inside the Findamine app (a universal link) the token is exchanged at
+ *     once: a scanner never presents the app's user agent.
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -134,6 +160,7 @@ export async function GET(request: Request) {
   if (safeNext) query.set("next", safeNext);
   if (link.uid && UUID_PATTERN.test(link.uid)) query.set("uid", link.uid);
   if (link.fromApp) query.set(FROM_APP_PARAM, "1");
+  if (link.signIn) query.set(SIGN_IN_INTENT_PARAM, SIGN_IN_INTENT);
   return NextResponse.redirect(`${origin}${CONFIRM_PAGE_PATH}?${query.toString()}`);
 }
 
@@ -159,8 +186,9 @@ function postedFromOurPages(request: NextRequest): boolean {
 }
 
 /**
- * The "Confirm my email" button on the confirmation page: a plain form POST,
- * so it works without scripts. This is where a confirmation token is spent.
+ * The "Confirm my email" or "Sign me in" button on the confirmation page: a
+ * plain form POST, so it works without scripts. This is where the token is
+ * spent.
  */
 export async function POST(request: NextRequest) {
   const { origin } = new URL(request.url);
