@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound } from "lucide-react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { postJson } from "@/app/login/auth-client";
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/app/login/auth-shell";
 import EmailCodeForm from "@/app/login/email-code-form";
+import { TurnstileWidget, humanToken, type HumanCheckHandle } from "@/components/bot/turnstile-widget";
 
 const backToSignIn = (
   <p>
@@ -22,6 +23,7 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const humanCheck = useRef<HumanCheckHandle>(null);
   const router = useRouter();
 
   async function handleSubmit(e: React.FormEvent) {
@@ -29,15 +31,26 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
 
+    // Waits here if the "are you a person" check has not finished. With the
+    // check off this answers at once and sends no token.
+    const human = await humanToken(humanCheck);
+    if (!human.ok) {
+      setError(human.message);
+      setLoading(false);
+      return;
+    }
+
     const result = await postJson(
       "/api/v1/auth/forgot-password",
-      { email: email.trim().toLowerCase() },
+      { email: email.trim().toLowerCase(), turnstile_token: human.token },
       "We couldn't send the reset link. Please check the address and try again."
     );
     setLoading(false);
 
     // Only a request the server accepted may show "Check your email".
     if (!result.ok) {
+      // A token works once, so the next try needs a new one.
+      humanCheck.current?.reset();
       setError(result.error);
       return;
     }
@@ -97,6 +110,8 @@ export default function ForgotPasswordPage() {
             placeholder="you@example.com"
           />
         </div>
+
+        <TurnstileWidget ref={humanCheck} action="password_reset" />
 
         <Button type="submit" block disabled={loading}>
           {loading ? "Sending..." : "Send reset link"}

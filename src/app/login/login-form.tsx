@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { NETWORK_ERROR_MESSAGE, describeSignInError, postJson } from "./auth-client";
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "./auth-shell";
 import EmailCodeForm from "./email-code-form";
+import { TurnstileWidget, humanToken, type HumanCheckHandle } from "@/components/bot/turnstile-widget";
 
 export type LoginNotice = "confirmed" | "link_invalid" | "callback_failed" | null;
 
@@ -29,6 +30,9 @@ export default function LoginForm({ next, notice }: LoginFormProps) {
   const [resendError, setResendError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showCode, setShowCode] = useState(false);
+  // The "are you a person" check for the resend button only. It is on the
+  // page only while that button is, so signing in loads nothing extra.
+  const humanCheck = useRef<HumanCheckHandle>(null);
   const router = useRouter();
   const registerHref = next === "/dashboard" ? "/register" : `/register?next=${encodeURIComponent(next)}`;
 
@@ -77,12 +81,20 @@ export default function LoginForm({ next, notice }: LoginFormProps) {
       return;
     }
     setResendState("sending");
+    const human = await humanToken(humanCheck);
+    if (!human.ok) {
+      setResendState("idle");
+      setResendError(human.message);
+      return;
+    }
     const result = await postJson(
       "/api/v1/auth/resend-verification",
-      { email: address },
+      { email: address, turnstile_token: human.token },
       "We couldn't send the email. Please try again."
     );
     if (!result.ok) {
+      // A token works once, so the next try needs a new one.
+      humanCheck.current?.reset();
       setResendState("idle");
       setResendError(result.error);
       return;
@@ -106,6 +118,7 @@ export default function LoginForm({ next, notice }: LoginFormProps) {
           {resendState === "sending" ? "Sending..." : "Resend confirmation email"}
         </button>
         {resendError && <span className="mt-1 block">{resendError}</span>}
+        <TurnstileWidget ref={humanCheck} action="resend_confirmation" tone="inherit" className="mt-2" />
       </>
     );
 
