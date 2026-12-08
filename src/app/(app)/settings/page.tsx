@@ -7,6 +7,7 @@ import { Settings, RefreshCw, Shield, BookOpen, Users, Ban, FileText, ClipboardL
 import { restartOnboardingTour } from "@/components/layout/onboarding";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 import DeleteAccountSection from "./delete-account-section";
+import SignInSection from "./sign-in-section";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 
 export default function SettingsPage() {
@@ -148,6 +149,9 @@ export default function SettingsPage() {
           </button>
         </form>
       </div>
+
+      {/* Shows nothing unless the server says the feature is on. */}
+      <SignInSection email={user.email} />
 
       <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6 space-y-4">
         <h2 className="font-[family-name:var(--font-display)] font-semibold text-gray-900">More</h2>
