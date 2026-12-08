@@ -96,7 +96,7 @@ export function ExploreMapView({ hunts, q, filters, audience, loadError = false,
     <div
       ref={containerRef}
       data-fm-full-bleed=""
-      className="relative h-[calc(100dvh-var(--fm-header-h,65px))] min-h-[520px] overflow-hidden bg-map-ground"
+      className="relative h-[calc(100dvh-var(--fm-header-h,65px))] overflow-hidden bg-map-ground"
     >
       <ExploreMapCanvas
         pinned={pinned}
@@ -108,7 +108,7 @@ export function ExploreMapView({ hunts, q, filters, audience, loadError = false,
         onUnavailableChange={handleUnavailable}
       />
 
-      <div className="absolute inset-x-0 top-0 z-10 flex flex-col gap-3 px-4 pt-4">
+      <div className="fm-map-controls absolute inset-x-0 top-0 z-10 flex flex-col gap-3 px-4 pt-4">
         <ExploreControls q={q} filters={filters} audience={audience} view="map" floating chips={MAP_CHIPS} />
         {loadError && <ExploreLoadError className="border-0 bg-surface shadow-raised" />}
       </div>

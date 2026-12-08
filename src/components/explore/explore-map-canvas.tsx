@@ -124,10 +124,9 @@ export default function ExploreMapCanvas({
 
   if (unavailableReason) {
     return (
-      <div role="alert" className="flex h-full flex-col items-center gap-3 px-8 pt-[180px] text-center">
+      <div role="alert" className="fm-map-unavailable flex h-full flex-col items-center gap-3 px-8 pt-[180px] text-center">
         <MapPinOff className="h-8 w-8 text-themed-muted" aria-hidden="true" />
         <p className="text-base text-themed-text">{unavailableReason}</p>
-        <p className="text-base text-themed-muted">Every hunt is still listed below.</p>
       </div>
     );
   }
