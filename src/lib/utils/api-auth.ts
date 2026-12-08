@@ -20,6 +20,16 @@ const BLOCKED_STATUSES = new Set(["suspended", "banned", "inactive"]);
 const PENDING_CONSENT_STATUS = "pending_consent";
 
 /**
+ * False for an account the API turns away: suspended, banned, inactive, or
+ * still waiting for a parent's consent. Used by loadActiveProfile below, and
+ * by anything that must not hand such an account a way in.
+ */
+export function isUsableAccountStatus(status: string | null | undefined): boolean {
+  if (!status) return true;
+  return !BLOCKED_STATUSES.has(status) && status !== PENDING_CONSENT_STATUS;
+}
+
+/**
  * The authenticated caller: AuthUser plus their stored age band, so routes
  * need no second user_profiles query for it.
  */
@@ -40,8 +50,7 @@ async function loadActiveProfile(
   authId: string
 ): Promise<ApiAuthUser | null> {
   const profile = await loadUserRowWithBand(serviceClient, authId);
-  if (!profile || BLOCKED_STATUSES.has(profile.status)) return null;
-  if (profile.status === PENDING_CONSENT_STATUS) return null;
+  if (!profile || !isUsableAccountStatus(profile.status)) return null;
   return {
     id: profile.id,
     auth_id: profile.auth_id,

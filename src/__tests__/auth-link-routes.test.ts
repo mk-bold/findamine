@@ -276,6 +276,83 @@ describe("POST /api/auth/confirm (pressing Confirm my email)", () => {
   });
 });
 
+describe("a sign-in link (sign in with an emailed code)", () => {
+  const SIGN_IN = { token_hash: "tok", type: "magiclink", next: "/hunts/join", uid: UID, intent: "signin" };
+
+  function press(fields: Record<string, string>, headers: Record<string, string> = {}): NextRequest {
+    return new NextRequest(`${ORIGIN}/api/auth/confirm`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: ORIGIN, ...headers },
+      body: new URLSearchParams(fields).toString(),
+    });
+  }
+
+  it("is not spent by opening it: it goes to the button page, marked as a sign-in", async () => {
+    const res = await confirm(confirmRequest({ ...SIGN_IN, app: "1" }, IPHONE_SAFARI));
+    const url = locationOf(res);
+    expect(url.pathname).toBe("/confirm-email");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ ...SIGN_IN, app: "1" });
+    expect(h.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("the mark means nothing on any other kind of link", async () => {
+    const res = await confirm(confirmRequest({ ...SIGN_IN, type: "signup" }));
+    expect(locationOf(res).pathname).toBe("/confirm-email");
+    expect(locationOf(res).searchParams.has("intent")).toBe(false);
+
+    const reset = await confirm(confirmRequest({ ...SIGN_IN, type: "recovery" }));
+    expect(locationOf(reset).pathname).toBe("/reset-password");
+  });
+
+  it("pressing the button signs the person in and sends them where they were going", async () => {
+    h.verifyOtp.mockResolvedValue({ error: null });
+    const res = await confirmPress(press(SIGN_IN));
+    expect(h.verifyOtp).toHaveBeenCalledWith({ token_hash: "tok", type: "magiclink" });
+    expect(res.status).toBe(303);
+    expect(locationOf(res).pathname).toBe("/hunts/join");
+  });
+
+  it("in a phone browser it signs that browser in, with no 'go back to the app' stop", async () => {
+    h.verifyOtp.mockResolvedValue({ error: null });
+    const res = await confirmPress(press({ ...SIGN_IN, app: "1" }, { "user-agent": IPHONE_SAFARI }));
+    expect(locationOf(res).pathname).toBe("/hunts/join");
+  });
+
+  it("inside the app it signs in at once", async () => {
+    h.verifyOtp.mockResolvedValue({ error: null });
+    const res = await confirm(confirmRequest({ ...SIGN_IN, app: "1" }, IPHONE_APP));
+    expect(h.verifyOtp).toHaveBeenCalledWith({ token_hash: "tok", type: "magiclink" });
+    expect(locationOf(res).pathname).toBe("/hunts/join");
+  });
+
+  it("a used or expired one goes back to sign in with its own message, and nobody is looked up", async () => {
+    h.verifyOtp.mockResolvedValue({ error: { code: "otp_expired", message: "Email link is invalid or has expired" } });
+    const res = await confirmPress(press(SIGN_IN));
+    const url = locationOf(res);
+    expect(url.pathname).toBe("/login");
+    expect(url.searchParams.get("error")).toBe("signin_link_invalid");
+    expect(url.searchParams.get("next")).toBe("/hunts/join");
+    // A dead confirmation link checks whether the address is confirmed. A dead
+    // sign-in link has no use for that, and must not say "confirmed".
+    expect(h.getUserById).not.toHaveBeenCalled();
+    expect(url.searchParams.has("notice")).toBe(false);
+  });
+
+  it("says the same when the auth service can't be reached", async () => {
+    h.verifyOtp.mockRejectedValue(new Error("fetch failed"));
+    const res = await confirmPress(press(SIGN_IN));
+    expect(locationOf(res).searchParams.get("error")).toBe("signin_link_invalid");
+  });
+
+  it("is still refused from another site", async () => {
+    h.verifyOtp.mockResolvedValue({ error: null });
+    const res = await confirmPress(press(SIGN_IN, { origin: "https://evil.example" }));
+    expect(locationOf(res).pathname).toBe("/login");
+    expect(locationOf(res).searchParams.get("error")).toBe("link_invalid");
+    expect(h.verifyOtp).not.toHaveBeenCalled();
+  });
+});
+
 describe("GET /api/v1/consent/coppa/verify", () => {
   function consentRequest(params: Record<string, string>): NextRequest {
     return new NextRequest(`${ORIGIN}/api/v1/consent/coppa/verify?${new URLSearchParams(params).toString()}`);

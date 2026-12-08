@@ -18,6 +18,27 @@ export function signInSettingsEnabled(): boolean {
 }
 
 /**
+ * Signing in with an emailed code or link. Off unless
+ * FINDAMINE_EMAIL_SIGNIN_ENABLED is exactly "1". With it off the sign-in page
+ * shows nothing new and the route that sends the email answers 404.
+ *
+ * Turning it off stops new emails. A code or link already sent keeps working
+ * until it runs out.
+ */
+export function emailSignInEnabled(): boolean {
+  return process.env.FINDAMINE_EMAIL_SIGNIN_ENABLED === "1";
+}
+
+/**
+ * Who may sign in with an emailed code: everyone except a child. A child's
+ * account is looked after by a parent or teacher and signs in with a password
+ * only.
+ */
+export function mayUseEmailSignIn(role: string): boolean {
+  return !passwordIsAdultManaged(role);
+}
+
+/**
  * A child's password belongs to the parent or teacher who made the account.
  * The child cannot change it here. A teen or adult changes their own.
  */

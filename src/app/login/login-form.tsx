@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,13 @@ import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "./auth-shell";
 import EmailCodeForm from "./email-code-form";
 import { TurnstileWidget, humanToken, type HumanCheckHandle } from "@/components/bot/turnstile-widget";
 
-export type LoginNotice = "confirmed" | "link_invalid" | "callback_failed" | null;
+export type LoginNotice = "confirmed" | "link_invalid" | "signin_link_invalid" | "callback_failed" | null;
+
+/** How long before "Send a new code" can be pressed again. */
+const NEW_CODE_WAIT_SECONDS = 30;
+
+/** The code box EmailCodeForm renders for purpose "email". */
+const CODE_INPUT_ID = "email-code-email";
 
 type ResendState = "idle" | "sending" | "sent";
 
@@ -19,9 +26,11 @@ interface LoginFormProps {
   /** Where to go after signing in. Already validated as a same-origin path. */
   next: string;
   notice: LoginNotice;
+  /** Offer "Email me a sign-in code". Off unless the server setting is on. */
+  emailSignIn?: boolean;
 }
 
-export default function LoginForm({ next, notice }: LoginFormProps) {
+export default function LoginForm({ next, notice, emailSignIn = false }: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -33,6 +42,17 @@ export default function LoginForm({ next, notice }: LoginFormProps) {
   // The "are you a person" check for the resend button only. It is on the
   // page only while that button is, so signing in loads nothing extra.
   const humanCheck = useRef<HumanCheckHandle>(null);
+  // Sign in with an emailed code. Its "are you a person" check goes on the
+  // page only once the person asks for a code, for the same reason.
+  const [codeAsked, setCodeAsked] = useState(false);
+  const [codeSending, setCodeSending] = useState(false);
+  const [codeSentTo, setCodeSentTo] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [newCodeWait, setNewCodeWait] = useState(0);
+  /** Read out after "Send a new code", since the button itself goes quiet. */
+  const [codeNotice, setCodeNotice] = useState("");
+  const codeCheck = useRef<HumanCheckHandle>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const registerHref = next === "/dashboard" ? "/register" : `/register?next=${encodeURIComponent(next)}`;
 
@@ -71,6 +91,66 @@ export default function LoginForm({ next, notice }: LoginFormProps) {
 
     router.push(next);
     router.refresh();
+  }
+
+  useEffect(() => {
+    if (newCodeWait <= 0) return;
+    const timer = window.setTimeout(() => setNewCodeWait((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [newCodeWait]);
+
+  async function handleEmailCode() {
+    const address = email.trim().toLowerCase();
+    setError("");
+    setUnconfirmed(false);
+    setCodeError("");
+    setCodeNotice("");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setCodeError("Enter your email address above first.");
+      emailInput.current?.focus();
+      return;
+    }
+    // Put the check on the page before asking it for a token.
+    flushSync(() => {
+      setCodeAsked(true);
+      setCodeSending(true);
+    });
+    const human = await humanToken(codeCheck);
+    if (!human.ok) {
+      setCodeSending(false);
+      setCodeError(human.message);
+      return;
+    }
+    const result = await postJson(
+      "/api/v1/auth/email-sign-in",
+      { email: address, next, turnstile_token: human.token },
+      "We couldn't send the code. Please try again."
+    );
+    // A token works once, so the next send needs a new one.
+    codeCheck.current?.reset();
+    setCodeSending(false);
+    if (!result.ok) {
+      setCodeError(result.error);
+      return;
+    }
+    const resent = codeSentTo !== "";
+    setCodeSentTo(address);
+    setNewCodeWait(NEW_CODE_WAIT_SECONDS);
+    if (resent) {
+      // The button that was pressed is now disabled, so put the person back in
+      // the code box and say what happened.
+      setCodeNotice("We sent a new code. Use the one in the newest email.");
+      document.getElementById(CODE_INPUT_ID)?.focus();
+    }
+  }
+
+  function backToPassword() {
+    flushSync(() => {
+      setCodeSentTo("");
+      setCodeError("");
+      setCodeNotice("");
+    });
+    emailInput.current?.focus();
   }
 
   async function handleResend() {
@@ -159,78 +239,161 @@ export default function LoginForm({ next, notice }: LoginFormProps) {
         </>
       }
     >
-      <form onSubmit={handleLogin} className="space-y-4">
-        {notice === "confirmed" && !error && (
-          <div role="status" className="rounded-xl bg-green-50 border border-green-100 p-3 text-sm text-green-800">
-            Your email is confirmed. Please sign in to continue.
+      {codeSentTo ? (
+        <section aria-labelledby="code-heading" className="space-y-4">
+          <div className="space-y-2">
+            <h2 id="code-heading" className="font-[family-name:var(--font-display)] font-semibold text-gray-900">
+              Check your email
+            </h2>
+            <p className="text-sm text-gray-600">
+              If there&apos;s a findamine account for <strong>{codeSentTo}</strong>, we just sent it a sign-in
+              code. Type the code here, or use the button in the email. It can take a minute to arrive.
+              Check your spam folder too.
+            </p>
           </div>
-        )}
-
-        {notice === "link_invalid" && !error && (
-          <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
-            That link is invalid or has expired. If you&apos;ve already confirmed your email, just sign in.
-            Otherwise enter your email below and we&apos;ll send a new confirmation link.
-            <div className="mt-2">{resendControl}</div>
-            {codeControl}
-          </div>
-        )}
-
-        {notice === "callback_failed" && !error && (
-          <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
-            We couldn&apos;t finish signing you in. Please try again.
-          </div>
-        )}
-
-        {error && (
-          <div role="alert" className="rounded-xl bg-red-50 border border-red-100 p-3 text-sm text-red-700">
-            {error}
-            {unconfirmed && (
-              <>
-                <div className="mt-2">{resendControl}</div>
-                {codeControl}
-              </>
-            )}
-          </div>
-        )}
-
-        <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={AUTH_INPUT_CLASS}
-            placeholder="you@example.com"
+          <EmailCodeForm
+            email={codeSentTo}
+            purpose="email"
+            submitLabel="Sign in"
+            autoFocus
+            onVerified={() => {
+              router.push(next);
+              router.refresh();
+            }}
           />
-        </div>
+          {codeError && (
+            <div role="alert" className="rounded-xl bg-red-50 border border-red-100 p-3 text-sm text-red-700">
+              {codeError}
+            </div>
+          )}
+          <p role="status" className="text-sm text-green-800 empty:hidden">
+            {codeNotice}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+            <button
+              type="button"
+              onClick={handleEmailCode}
+              disabled={codeSending || newCodeWait > 0}
+              className="min-h-8 font-medium text-brand hover:underline disabled:text-gray-500 disabled:no-underline"
+            >
+              {codeSending ? "Sending..." : newCodeWait > 0 ? `Send a new code (${newCodeWait}s)` : "Send a new code"}
+            </button>
+            <button type="button" onClick={backToPassword} className="min-h-8 font-medium text-brand hover:underline">
+              Use my password instead
+            </button>
+          </div>
+        </section>
+      ) : (
+        <form onSubmit={handleLogin} className="space-y-4">
+          {notice === "confirmed" && !error && (
+            <div role="status" className="rounded-xl bg-green-50 border border-green-100 p-3 text-sm text-green-800">
+              Your email is confirmed. Please sign in to continue.
+            </div>
+          )}
 
-        <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={AUTH_INPUT_CLASS}
-            placeholder="Your password"
-          />
-        </div>
+          {notice === "link_invalid" && !error && (
+            <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
+              That link is invalid or has expired. If you&apos;ve already confirmed your email, just sign in.
+              Otherwise enter your email below and we&apos;ll send a new confirmation link.
+              <div className="mt-2">{resendControl}</div>
+              {codeControl}
+            </div>
+          )}
 
-        <Button type="submit" block disabled={loading}>
-          {loading ? "Signing in..." : "Sign in"}
-        </Button>
-      </form>
+          {notice === "signin_link_invalid" && !error && (
+            <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
+              That sign-in link has expired or was already used.{" "}
+              {emailSignIn ? "Ask for a new code below, or sign in with your password." : "Please sign in with your password."}
+            </div>
+          )}
 
-      {showCode && (
+          {notice === "callback_failed" && !error && (
+            <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
+              We couldn&apos;t finish signing you in. Please try again.
+            </div>
+          )}
+
+          {error && (
+            <div role="alert" className="rounded-xl bg-red-50 border border-red-100 p-3 text-sm text-red-700">
+              {error}
+              {unconfirmed && (
+                <>
+                  <div className="mt-2">{resendControl}</div>
+                  {codeControl}
+                </>
+              )}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+              Email
+            </label>
+            <input
+              id="email"
+              ref={emailInput}
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={AUTH_INPUT_CLASS}
+              placeholder="you@example.com"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={AUTH_INPUT_CLASS}
+              placeholder="Your password"
+            />
+          </div>
+
+          <Button type="submit" block disabled={loading}>
+            {loading ? "Signing in..." : "Sign in"}
+          </Button>
+
+          {emailSignIn && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 text-xs text-gray-500" aria-hidden="true">
+                <span className="h-px flex-1 bg-gray-200" />
+                or
+                <span className="h-px flex-1 bg-gray-200" />
+              </div>
+              <Button type="button" variant="secondary" block onClick={handleEmailCode}
+                disabled={codeSending || newCodeWait > 0}
+              >
+                {codeSending
+                  ? "Sending..."
+                  : newCodeWait > 0
+                    ? `Email me a sign-in code (${newCodeWait}s)`
+                    : "Email me a sign-in code"}
+              </Button>
+              <p className="text-center text-xs text-gray-500">No password needed. We&apos;ll email you a 6-digit code.</p>
+              {codeError && (
+                <div role="alert" className="rounded-xl bg-red-50 border border-red-100 p-3 text-sm text-red-700">
+                  {codeError}
+                </div>
+              )}
+            </div>
+          )}
+        </form>
+      )}
+
+      {/* Stays in one place while the form and the code panel swap, so the
+          check is not thrown away and started again. */}
+      {codeAsked && <TurnstileWidget ref={codeCheck} action="email_sign_in" className="mt-4" />}
+
+      {showCode && !codeSentTo && (
         <section aria-label="Confirm with a code" className="mt-6 border-t border-gray-100 pt-5 space-y-2">
           <p className="text-sm text-gray-600">
             Enter the code from your confirmation email for <strong>{email.trim().toLowerCase() || "your address"}</strong>.
