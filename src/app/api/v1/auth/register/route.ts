@@ -18,6 +18,7 @@ import {
   type SelfRegisterRole,
 } from "@/lib/utils/registration";
 import { logger } from "@/lib/utils/logger";
+import { isLongEnoughPassword, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/auth/password-rules";
 import { recordLegalAcceptances, type LegalAcceptanceInput } from "@/lib/legal/records";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/constants/legal";
 import { minorBindingMetadata, termsBindingForAccount } from "@/lib/legal/age-assurance";
@@ -139,8 +140,8 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
   if (!isPlausibleEmail(email)) {
     throw new ApiError(400, "Please enter a valid email address");
   }
-  if (typeof password !== "string" || password.length < 8) {
-    throw new ApiError(400, "Password must be at least 8 characters");
+  if (!isLongEnoughPassword(password)) {
+    throw new ApiError(400, PASSWORD_TOO_SHORT_MESSAGE);
   }
 
   // Validate DOB if provided for any role

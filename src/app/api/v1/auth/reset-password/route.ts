@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { logger } from "@/lib/utils/logger";
+import { isLongEnoughPassword, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/auth/password-rules";
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,8 +11,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { password } = body;
 
-    if (!password || password.length < 8) {
-      throw new ApiError(400, "Password must be at least 8 characters");
+    if (!isLongEnoughPassword(password)) {
+      throw new ApiError(400, PASSWORD_TOO_SHORT_MESSAGE);
     }
 
     const { cookies } = await import("next/headers");
