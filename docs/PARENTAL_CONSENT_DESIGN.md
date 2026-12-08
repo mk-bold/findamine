@@ -13,9 +13,9 @@ alters what a child account can do today: child photos stay on the device.
   `play/_lib/photos.ts`, `play/[huntId]/capture`, `play/[huntId]/arrive-photo`,
   and a second lock in `safety/photo-moderation.ts`.
 
-The email link proves a parent clicked a link. It is adequate to activate an
-account that keeps the child's photos on the device; it is not treated as
-authority to share a child's photos.
+The email link proves that someone clicked a link and currently activates the
+account. Whether that process meets applicable requirements for the account's
+actual data practices requires legal review; it does not authorize photo sharing.
 
 ## What this change adds
 
@@ -32,7 +32,25 @@ deployment switch `CHILD_PHOTO_SHARING_ENABLED=true` is set **and** a parental
 record for that child is granted, verified, not revoked, obtained through
 Kids Web Services consent management (`method: "kws"`), names the permission in
 `scopes`, and matches `CURRENT_CONSENT_NOTICE_VERSION`. Changing the notice
-version invalidates every earlier consent. Revocation (`revoked_at`) wins.
+version invalidates every earlier consent. Any parental record with a revocation
+denies access even alongside a grant. This conservative rule can also block a
+later renewed consent until the provider's authoritative event ordering and
+reconciliation are designed and verified.
+
+Epic's Parent Verification verifies adult status; it does not collect consent
+or satisfy direct notice by itself. User Permissions access has been requested;
+its actual webhook authentication, event ordering and test behavior must be
+confirmed before the signature helper is used for that service. Reference:
+https://dev.epicgames.com/docs/kids-web-services/parent-verification-service/pv-service-flow
+
+The gate also denies missing or unknown user roles. The local migration
+`076_harden_rls.sql` removes direct client insert and update policies on
+`consent_records`. A read-only inspection of the connected Supabase project
+named `findamine` on 2026-12-07 found RLS enabled and one SELECT policy, with
+no INSERT or UPDATE policies. This does not establish that the live app uses
+that project; table-level INSERT and UPDATE grants also exist. Confirm the
+actual live database and test direct client attempts to forge a grant before
+connecting the gate or enabling sharing.
 
 Consent details are stored in `consent_records.metadata` (`method`, `scopes`,
 `notice_version`, `provider_ref`), so no migration is needed yet.

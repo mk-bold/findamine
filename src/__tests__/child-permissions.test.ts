@@ -21,7 +21,12 @@ const decide = (records: ParentalConsentRecordLike[], featureEnabled = true, rol
 
 describe("evaluateChildPermission", () => {
   it("leaves non-child accounts unaffected", () => {
-    expect(decide([], false, "player")).toEqual({ allowed: true, reason: "not_a_child" });
+    expect(decide([], false, "adult")).toEqual({ allowed: true, reason: "not_a_child" });
+  });
+
+  it.each([null, undefined, "", "unknown"])("denies an unrecognized role: %s", (role) => {
+    expect(evaluateChildPermission({ role, permission: "photo_upload", featureEnabled: true, records: [good] }))
+      .toEqual({ allowed: false, reason: "unknown_role" });
   });
 
   it("denies every child while the feature is off, even with valid consent", () => {
@@ -51,8 +56,10 @@ describe("evaluateChildPermission", () => {
     expect(decide([{ ...good, verified_at: null }, { ...good, revoked_at: "x" }]).reason).toBe("consent_revoked");
   });
 
-  it("allows when any one record is valid alongside revoked ones", () => {
-    expect(decide([{ ...good, revoked_at: "x" }, good]).allowed).toBe(true);
+  it("denies a grant alongside a revocation regardless of record order", () => {
+    const revoked = { ...good, revoked_at: "2026-12-02T00:00:00Z" };
+    expect(decide([revoked, good])).toEqual({ allowed: false, reason: "consent_revoked" });
+    expect(decide([good, revoked])).toEqual({ allowed: false, reason: "consent_revoked" });
   });
 });
 

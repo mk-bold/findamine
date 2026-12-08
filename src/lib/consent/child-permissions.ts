@@ -32,6 +32,10 @@ export const CURRENT_CONSENT_NOTICE_VERSION = "2026-12-draft-1";
 /** Consent methods strong enough to authorize disclosure of a child's photos. */
 export const DISCLOSURE_METHODS = ["kws"] as const;
 
+// Explicit roles prevent a missing or unrecognized role from bypassing the
+// child permission gate. New roles need an intentional decision here.
+const NON_CHILD_ROLES = ["teen", "adult", "parent", "teacher", "hunt_creator", "admin", "researcher"] as const;
+
 export interface ParentalConsentRecordLike {
   consent_type: string;
   granted: boolean | null;
@@ -63,6 +67,7 @@ export type PermissionDecision =
       allowed: false;
       reason:
         | "feature_disabled"
+        | "unknown_role"
         | "no_consent"
         | "consent_unverified"
         | "consent_revoked"
@@ -86,19 +91,23 @@ export function evaluateChildPermission(input: {
   records: ParentalConsentRecordLike[];
   noticeVersion?: string;
 }): PermissionDecision {
-  if (input.role !== "child") return { allowed: true, reason: "not_a_child" };
+  if (input.role !== "child") {
+    return input.role && (NON_CHILD_ROLES as readonly string[]).includes(input.role)
+      ? { allowed: true, reason: "not_a_child" }
+      : { allowed: false, reason: "unknown_role" };
+  }
   if (!input.featureEnabled) return { allowed: false, reason: "feature_disabled" };
 
   const parental = input.records.filter((r) => r.consent_type === "parental");
   if (parental.length === 0) return { allowed: false, reason: "no_consent" };
+  // Until provider events establish an authoritative, ordered permission state,
+  // an older grant must not override a revocation in another record. This is
+  // deliberately conservative: renewed consent needs reconciliation first.
+  if (parental.some((r) => r.revoked_at)) return { allowed: false, reason: "consent_revoked" };
 
   const notice = input.noticeVersion ?? CURRENT_CONSENT_NOTICE_VERSION;
   const failures = new Set<(typeof FAILURE_ORDER)[number]>();
   for (const r of parental) {
-    if (r.revoked_at) {
-      failures.add("consent_revoked");
-      continue;
-    }
     if (!r.granted || !r.verified_at) {
       failures.add("consent_unverified");
       continue;
