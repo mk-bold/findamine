@@ -10,6 +10,7 @@ import {
   sendPasswordResetEmail,
 } from "@/lib/services/auth-emails";
 import { isAppUserAgent } from "@/lib/native/user-agent";
+import { requireHuman, TURNSTILE_TOKEN_FIELD } from "@/lib/bot/turnstile";
 
 const GENERIC_RESPONSE = { message: "If an account exists, a reset link has been sent." };
 
@@ -22,6 +23,9 @@ export async function POST(request: NextRequest) {
     if (!email) {
       throw new ApiError(400, "Email is required");
     }
+    // The "are you a person" check (off unless its keys are set). Before the
+    // inbox limit, so a script with no token cannot spend someone's resets.
+    await requireHuman(request, body[TURNSTILE_TOKEN_FIELD], "password_reset");
     // Keyed on the inbox being mailed; applies whether or not an account exists.
     await authEmailLimiter.checkKey(`recovery:${emailRateLimitKey(email)}`);
 

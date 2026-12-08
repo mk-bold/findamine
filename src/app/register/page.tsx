@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, MapPin, Users } from "lucide-react";
@@ -12,6 +12,7 @@ import { safeNextPath } from "@/lib/utils/safe-next-path";
 import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 import { PASSWORD_LENGTH_HINT, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-rules";
+import { TurnstileWidget, humanToken, type HumanCheckHandle } from "@/components/bot/turnstile-widget";
 
 type Outcome = { resent: boolean; referralApplied: boolean | null };
 
@@ -35,6 +36,7 @@ function RegisterForm() {
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [loading, setLoading] = useState(false);
+  const humanCheck = useRef<HumanCheckHandle>(null);
   const searchParams = useSearchParams();
   const router = useRouter();
   const referralCode = searchParams.get("ref")?.trim().toUpperCase() || "";
@@ -55,6 +57,15 @@ function RegisterForm() {
     setError("");
     setLoading(true);
 
+    // Waits here if the "are you a person" check has not finished. With the
+    // check off this answers at once and sends no token.
+    const human = await humanToken(humanCheck);
+    if (!human.ok) {
+      setError(human.message);
+      setLoading(false);
+      return;
+    }
+
     // postJson never throws: a dropped connection or a non-JSON error page
     // comes back as a message instead of leaving the button stuck.
     const result = await postJson(
@@ -70,12 +81,15 @@ function RegisterForm() {
         accept_terms: termsAccepted,
         referral_code: referralCode || undefined,
         next: next || undefined,
+        turnstile_token: human.token,
       },
       "Registration failed. Please check your details and try again."
     );
     setLoading(false);
 
     if (!result.ok) {
+      // A token works once, so the next try needs a new one.
+      humanCheck.current?.reset();
       setError(result.error);
       return;
     }
@@ -328,6 +342,8 @@ function RegisterForm() {
             </p>
           )}
         </div>
+
+        <TurnstileWidget ref={humanCheck} action="signup" />
 
         <Button type="submit" block disabled={loading || !ageConfirmed || !termsAccepted}>
           {loading ? "Creating account..." : "Start exploring"}
