@@ -55,7 +55,15 @@ describe("Profile header labels", () => {
 
   it("joins role and date, skipping missing parts", () => {
     expect(profileSubtitle("admin", "2026-09-22T10:00:00Z", "UTC")).toBe("Admin · Joined Sep 2026");
-    expect(profileSubtitle("teen", null)).toBe("Teen");
+    expect(profileSubtitle("teacher", null)).toBe("Teacher");
     expect(profileSubtitle(null, "2026-09-22T10:00:00Z", "UTC")).toBe("Joined Sep 2026");
+  });
+
+  it("leaves out a role that only says how old the player is", () => {
+    for (const role of ["child", "teen", "adult", "Child"]) {
+      expect(profileSubtitle(role, "2026-09-22T10:00:00Z", "UTC")).toBe("Joined Sep 2026");
+      expect(profileSubtitle(role, null)).toBe("");
+    }
+    expect(profileSubtitle("hunt_creator", "2026-09-22T10:00:00Z", "UTC")).toBe("Hunt creator · Joined Sep 2026");
   });
 });

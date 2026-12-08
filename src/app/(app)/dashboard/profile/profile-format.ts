@@ -17,7 +17,14 @@ export function joinedLabel(iso: string | null | undefined, timeZone?: string): 
   return `Joined ${new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone }).format(date)}`;
 }
 
+/**
+ * Roles that only say how old a player is. They are not shown as a label: a
+ * profile that reads "Child" or "Adult" tells the player nothing they asked for.
+ */
+const AGE_ONLY_ROLES = new Set(["child", "teen", "adult"]);
+
 /** The header line under the name, skipping whichever part is missing. */
 export function profileSubtitle(role: string | null | undefined, createdAt: string | null | undefined, timeZone?: string): string {
-  return [roleLabel(role), joinedLabel(createdAt, timeZone)].filter(Boolean).join(" · ");
+  const shownRole = AGE_ONLY_ROLES.has((role ?? "").trim().toLowerCase()) ? "" : roleLabel(role);
+  return [shownRole, joinedLabel(createdAt, timeZone)].filter(Boolean).join(" · ");
 }
