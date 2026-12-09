@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { NETWORK_ERROR_MESSAGE, describeSignInError, postJson } from "./auth-client";
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "./auth-shell";
 import EmailCodeForm from "./email-code-form";
+import TotpChallenge from "./totp-challenge";
 import { TurnstileWidget, humanToken, type HumanCheckHandle } from "@/components/bot/turnstile-widget";
 
 export type LoginNotice = "confirmed" | "link_invalid" | "signin_link_invalid" | "callback_failed" | null;
@@ -28,9 +29,19 @@ interface LoginFormProps {
   notice: LoginNotice;
   /** Offer "Email me a sign-in code". Off unless the server setting is on. */
   emailSignIn?: boolean;
+  /** Prompt for an authenticator code when an enrolled user signs in. */
+  totpEnabled?: boolean;
+  /** True when redirected from an app route that needs AAL2. */
+  mfaRequired?: boolean;
 }
 
-export default function LoginForm({ next, notice, emailSignIn = false }: LoginFormProps) {
+export default function LoginForm({
+  next,
+  notice,
+  emailSignIn = false,
+  totpEnabled = false,
+  mfaRequired = false,
+}: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -51,10 +62,41 @@ export default function LoginForm({ next, notice, emailSignIn = false }: LoginFo
   const [newCodeWait, setNewCodeWait] = useState(0);
   /** Read out after "Send a new code", since the button itself goes quiet. */
   const [codeNotice, setCodeNotice] = useState("");
+  const [needsTotp, setNeedsTotp] = useState(false);
   const codeCheck = useRef<HumanCheckHandle>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const registerHref = next === "/dashboard" ? "/register" : `/register?next=${encodeURIComponent(next)}`;
+
+  async function finishSignIn(supabase: ReturnType<typeof createSupabaseBrowserClient>) {
+    if (totpEnabled) {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => ({ data: null }));
+      if (aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") {
+        setNeedsTotp(true);
+        setLoading(false);
+        return;
+      }
+    }
+    router.push(next);
+    router.refresh();
+  }
+
+  useEffect(() => {
+    if (!totpEnabled || !mfaRequired) return;
+    let cancelled = false;
+    const supabase = createSupabaseBrowserClient();
+    supabase.auth.mfa
+      .getAuthenticatorAssuranceLevel()
+      .then(({ data: aal }) => {
+        if (!cancelled && aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") {
+          setNeedsTotp(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [totpEnabled, mfaRequired]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -89,8 +131,7 @@ export default function LoginForm({ next, notice, emailSignIn = false }: LoginFo
       return;
     }
 
-    router.push(next);
-    router.refresh();
+    await finishSignIn(createSupabaseBrowserClient());
   }
 
   useEffect(() => {
@@ -239,7 +280,20 @@ export default function LoginForm({ next, notice, emailSignIn = false }: LoginFo
         </>
       }
     >
-      {codeSentTo ? (
+      {needsTotp ? (
+        <TotpChallenge
+          onVerified={() => {
+            router.push(next);
+            router.refresh();
+          }}
+          onCancel={async () => {
+            const supabase = createSupabaseBrowserClient();
+            await supabase.auth.signOut().catch(() => {});
+            setNeedsTotp(false);
+            setCodeSentTo("");
+          }}
+        />
+      ) : codeSentTo ? (
         <section aria-labelledby="code-heading" className="space-y-4">
           <div className="space-y-2">
             <h2 id="code-heading" className="font-[family-name:var(--font-display)] font-semibold text-gray-900">
@@ -257,8 +311,8 @@ export default function LoginForm({ next, notice, emailSignIn = false }: LoginFo
             submitLabel="Sign in"
             autoFocus
             onVerified={() => {
-              router.push(next);
-              router.refresh();
+              const supabase = createSupabaseBrowserClient();
+              void finishSignIn(supabase);
             }}
           />
           {codeError && (
@@ -403,8 +457,8 @@ export default function LoginForm({ next, notice, emailSignIn = false }: LoginFo
             purpose="email"
             autoFocus
             onVerified={() => {
-              router.push(next);
-              router.refresh();
+              const supabase = createSupabaseBrowserClient();
+              void finishSignIn(supabase);
             }}
           />
         </section>

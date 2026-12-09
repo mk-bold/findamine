@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { getAuthId, getViewerRow } from "@/lib/auth/viewer";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { totpEnabled } from "@/lib/auth/sign-in-settings";
 import { safeNextPath } from "@/lib/services/auth-emails";
 import TopBar from "@/components/layout/top-bar";
 import AppChrome from "@/components/layout/app-chrome";
@@ -44,6 +46,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // the public catalogue renders for a signed-out visitor.
   if (!authId && !isPublic) {
     redirect(loginUrl(requestPath));
+  }
+
+  // App-layer TOTP check (when enabled): if the user has an authenticator app
+  // enrolled (aal2 available) and hasn't entered their code yet (aal1), send
+  // them to /login?mfa=1 before rendering app routes.
+  if (authId && !isPublic && totpEnabled()) {
+    const serverSupabase = await createSupabaseServerClient();
+    const { data: aal } = await serverSupabase.auth.mfa
+      .getAuthenticatorAssuranceLevel()
+      .catch(() => ({ data: null }));
+    if (aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") {
+      const safeNext = safeNextPath(requestPath, "");
+      const mfaQuery = new URLSearchParams({ mfa: "1" });
+      if (safeNext) mfaQuery.set("next", safeNext);
+      redirect(`/login?${mfaQuery.toString()}`);
+    }
   }
 
   let profile = null;
