@@ -139,12 +139,20 @@ export async function GET(request: Request) {
 
 /**
  * Did this form post come from one of our own pages? Browsers say so in up to
- * three headers; the first one present decides, and a request carrying none of
- * them is refused (every current browser sends Origin on a form POST).
+ * three headers; the first one that says anything decides, and a request
+ * carrying none of them is refused.
+ *
+ * `Origin: null` says nothing. It is what a browser sends on a form post from
+ * a page that asked for no referrer, and the confirmation page asks for
+ * exactly that (its address carries the token). So the real button press
+ * arrives as `Origin: null` with `Sec-Fetch-Site: same-origin`, and a "null"
+ * origin has to fall through to the next header instead of being refused.
+ * The browser sets Sec-Fetch-Site itself and a page cannot fake it: a form on
+ * another site arrives as "cross-site" whatever referrer policy it uses.
  */
 function postedFromOurPages(request: NextRequest): boolean {
   const sender = request.headers.get("origin");
-  if (sender !== null) return isTrustedOrigin(request, sender);
+  if (sender !== null && sender.trim().toLowerCase() !== "null") return isTrustedOrigin(request, sender);
 
   const fetchSite = request.headers.get("sec-fetch-site");
   if (fetchSite !== null) return fetchSite === "same-origin";
