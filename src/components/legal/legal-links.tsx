@@ -51,7 +51,7 @@ export default function LegalLinks({ className }: { className?: string }) {
       </p>
       <p className="text-center">
         An{" "}
-        <a href={COMPANY_URL} className="underline underline-offset-2 hover:text-gray-700">
+        <a href={COMPANY_URL} className="inline-flex min-h-8 items-center underline underline-offset-2 hover:text-gray-700">
           Agentic Learning
         </a>{" "}
         LLC product

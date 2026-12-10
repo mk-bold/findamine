@@ -132,7 +132,7 @@ describe("footer links", () => {
 
   it("names the company with a same-tab link to its site", () => {
     const html = render(createElement(LegalLinks));
-    expect(html).toContain('<a href="https://agenticlearning.one" class="underline underline-offset-2 hover:text-gray-700">Agentic Learning</a>');
+    expect(html).toContain('<a href="https://agenticlearning.one" class="inline-flex min-h-8 items-center underline underline-offset-2 hover:text-gray-700">Agentic Learning</a>');
     expect(html).not.toContain('target="_blank"');
     expect(textOf(html).replace(/\s+/g, " ")).toContain("An Agentic Learning LLC product");
   });
