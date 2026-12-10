@@ -118,6 +118,7 @@ export interface LookShape {
 }
 
 const FREDOKA = "'Fredoka', 'Nunito', system-ui, sans-serif";
+const SERIF = "'Fraunces', 'Georgia', 'Times New Roman', serif";
 const INTER = "'Inter', system-ui, sans-serif";
 
 export const PALETTES: Record<PaletteId, LookPalette> = {
@@ -268,7 +269,7 @@ export const PALETTES: Record<PaletteId, LookPalette> = {
 
 export const SHAPES: Record<LookFamilyId, LookShape> = {
   classic: {
-    fontDisplay: FREDOKA,
+    fontDisplay: SERIF,
     fontBody: INTER,
     radiusLg: "0.5rem",
     radiusXl: "0.75rem",
@@ -278,7 +279,7 @@ export const SHAPES: Record<LookFamilyId, LookShape> = {
     shadowCard: "0 1px 2px rgb(28 36 48 / 0.06), 0 2px 6px rgb(28 36 48 / 0.04)",
     shadowFloat: "0 8px 28px rgb(28 36 48 / 0.14)",
     shadowRaised: "0 4px 14px rgb(28 36 48 / 0.16)",
-    shadowCta: "0 8px 20px rgb(194 65 12 / 0.35)",
+    shadowCta: "0 8px 20px rgb(39 94 73 / 0.32)",
   },
   kid: {
     fontDisplay: FREDOKA,
@@ -288,9 +289,9 @@ export const SHAPES: Record<LookFamilyId, LookShape> = {
     radius2xl: "1.375rem",
     radiusCard: "28px",
     radiusSheet: "32px",
-    shadowCard: "0 4px 0 #EAD9AE",
-    shadowFloat: "0 6px 0 rgb(31 27 75 / 0.10), 0 14px 30px rgb(31 27 75 / 0.14)",
-    shadowRaised: "0 4px 0 rgb(31 27 75 / 0.14)",
+    shadowCard: "0 4px 0 #1F1B4B",
+    shadowFloat: "0 6px 0 rgb(31 27 75 / 0.14), 0 14px 30px rgb(31 27 75 / 0.16)",
+    shadowRaised: "0 4px 0 rgb(31 27 75 / 0.22)",
     shadowCta: "0 5px 0 #1A3BA3",
   },
   teen: {

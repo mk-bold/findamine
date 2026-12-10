@@ -28,26 +28,45 @@ function PreviewTile({ palette, night }: { palette: PaletteId; night?: boolean }
   return (
     <span
       aria-hidden="true"
-      className="flex h-[84px] w-[108px] shrink-0 flex-col justify-between overflow-hidden p-2.5 sm:w-full"
-      style={{ backgroundColor: p.background, borderRadius: 14, border: `1px solid ${p.border}` }}
+      className="relative flex h-[88px] w-[112px] shrink-0 flex-col justify-between overflow-hidden p-2 sm:w-full"
+      style={{
+        backgroundColor: p.background,
+        borderRadius: 14,
+        border: palette === "kid" ? `2px solid ${p.text}` : `1px solid ${p.border}`,
+        boxShadow: palette === "kid" ? `0 3px 0 ${p.text}` : undefined,
+      }}
     >
-      <span
-        className="flex items-center gap-1.5 px-2 py-1.5"
-        style={{ backgroundColor: p.surface, borderRadius: 10, border: `1px solid ${p.border}` }}
-      >
-        <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: p.spark }} />
-        <span className="h-1.5 w-10 rounded-full" style={{ backgroundColor: p.text }} />
-      </span>
+      {palette === "kid" ? (
+        <svg viewBox="0 0 120 38" className="h-9 w-full">
+          <circle cx="18" cy="14" r="8" fill={p.spark} stroke={p.text} strokeWidth="2" />
+          <path d="M8 34 Q 44 12, 82 28 T 114 20" fill="none" stroke={p.juniper} strokeWidth="3" strokeDasharray="4 4" strokeLinecap="round" />
+          <circle cx="96" cy="16" r="7" fill={p.primary} stroke={p.text} strokeWidth="2" />
+        </svg>
+      ) : palette === "classic" ? (
+        <svg viewBox="0 0 120 38" className="h-9 w-full">
+          <path d="M4 30 C 30 14, 52 34, 86 12 C 102 4, 112 10, 118 8" fill="none" stroke={p.border} strokeWidth="1.5" />
+          <path d="M4 20 C 34 6, 62 24, 96 6" fill="none" stroke={p.border} strokeWidth="1.5" />
+          <circle cx="92" cy="18" r="11" fill={p.primaryLight} stroke={p.primary} strokeWidth="1.5" />
+          <polygon points="92,11 95,21 92,19 89,21" fill={p.secondary} />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 120 38" className="h-9 w-full">
+          <line x1="0" y1="19" x2="120" y2="19" stroke={p.border} strokeWidth="1" />
+          <line x1="60" y1="0" x2="60" y2="38" stroke={p.border} strokeWidth="1" />
+          <circle cx="60" cy="19" r="14" fill="none" stroke={p.spark} strokeWidth="1.5" strokeOpacity="0.6" />
+          <circle cx="60" cy="19" r="6" fill={p.spark} />
+        </svg>
+      )}
       <span
         className="flex h-6 items-center justify-center text-[11px] font-bold leading-none"
         style={{
           backgroundColor: p.primary,
           color: p.onPrimary,
-          borderRadius: palette === "kid" ? 12 : palette === "classic" ? 9 : 7,
+          borderRadius: s.radiusLg,
           fontFamily: s.fontDisplay,
         }}
       >
-        Start
+        {palette === "kid" ? "Let's Go!" : palette === "classic" ? "Field Log" : "LOCK IN"}
       </span>
     </span>
   );
