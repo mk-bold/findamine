@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Play, Users } from "lucide-react";
 import { NETWORK_ERROR_MESSAGE, postJson } from "@/app/login/auth-client";
+import { TeamRolePicker } from "@/components/teams/team-role-picker";
 
 /**
  * Team step of a team-mode hunt's detail page: shows the player's team (or
@@ -190,6 +191,7 @@ export default function HuntTeamPanel({ huntId, playHref }: { huntId: string; pl
       {myTeam ? (
         <>
           <TeamSummary team={myTeam} viewerId={viewer.id} />
+          <TeamRolePicker teamId={myTeam.id} viewerId={viewer.id} members={myTeam.team_members} />
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {startLink("Start hunt")}
             {selfSelect &&
