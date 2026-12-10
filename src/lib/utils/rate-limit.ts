@@ -362,6 +362,13 @@ export const publishLimiter = createRateLimiter({
  * thumbs): 10 per hour per user. A "broken" report emails support, so this
  * also caps that mail.
  */
+/** Discovery journal writes (create, edit, delete) per signed-in user. */
+export const journalLimiter = createRateLimiter({
+  max: 60,
+  windowMs: 60 * 60 * 1000,
+  prefix: "journal",
+});
+
 export const appFeedbackLimiter = createRateLimiter({
   max: 10,
   windowMs: 60 * 60 * 1000,

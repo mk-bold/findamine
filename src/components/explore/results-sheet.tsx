@@ -113,18 +113,19 @@ export function ResultsSheet({ title, subtitle, above, header, children, contain
   }
 
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" style={{ "--fm-sheet-y": `${offset}px` } as CSSProperties}>
+    <div className="fm-map-results-root pointer-events-none absolute inset-0 overflow-hidden" style={{ "--fm-sheet-y": `${offset}px` } as CSSProperties}>
+      {above && <div className="fm-map-list-compact pointer-events-auto">{above}</div>}
       <BottomSheet
         modal={false}
         label="Hunts in this area"
         top={FULL_TOP}
         className={cn(
-          "pointer-events-auto translate-y-[var(--fm-sheet-y)] gap-3 px-4 pb-0",
+          "fm-map-results-sheet pointer-events-auto translate-y-[var(--fm-sheet-y)] gap-3 px-4 pb-0",
           dragY == null && "transition-[translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
         )}
       >
         {above && detent !== "full" && dragY == null && (
-          <div className="absolute -top-[58px] right-4">{above}</div>
+          <div className="fm-map-list-above absolute -top-[58px] right-4">{above}</div>
         )}
         <button
           type="button"
@@ -135,17 +136,18 @@ export function ResultsSheet({ title, subtitle, above, header, children, contain
           onClick={step}
           aria-expanded={detent !== "collapsed"}
           aria-label={`${title}. ${detent === "full" ? "Collapse" : "Expand"} results`}
-          className="-mt-6 flex min-h-12 touch-none items-end justify-between gap-3 rounded-xl px-1 pt-6 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="fm-map-results-handle -mt-6 flex min-h-12 touch-none items-end justify-between gap-3 rounded-xl px-1 pt-6 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           <span aria-hidden="true" className="font-[family-name:var(--font-display)] text-xl font-semibold text-themed-text">
             {title}
           </span>
           {subtitle && <span aria-hidden="true" className="shrink-0 pb-0.5 text-sm text-themed-muted">{subtitle}</span>}
         </button>
+        <h2 className="fm-map-results-heading">{title}</h2>
         {header}
         <div
           ref={listRef}
-          className="fm-no-scrollbar -mx-4 flex flex-col gap-3 overflow-y-auto overscroll-contain px-4 fm-tab-safe"
+          className="fm-map-results-list fm-no-scrollbar -mx-4 flex flex-col gap-3 overflow-y-auto overscroll-contain px-4 fm-tab-safe"
           style={{ maxHeight: Math.max(0, visible - listTop) }}
         >
           {children}
