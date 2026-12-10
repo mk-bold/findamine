@@ -105,6 +105,23 @@ describe("POST /api/v1/auth/register-child supervision agreement", () => {
     ]);
   });
 
+  it("refuses a chosen password under 10 characters and creates nothing", async () => {
+    const res = await POST(req({ ...CHILD, supervision_agreement: true, password: "nine-char" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Password must be at least 10 characters");
+    expect(h.createUser).not.toHaveBeenCalled();
+    expect(h.inserts).toHaveLength(0);
+  });
+
+  it("keeps a chosen password of 10 characters, and sets a long random one when none is sent", async () => {
+    expect((await POST(req({ ...CHILD, supervision_agreement: true, password: "ten-chars!" }))).status).toBe(201);
+    expect(h.createUser.mock.calls[0][0]).toMatchObject({ password: "ten-chars!" });
+
+    expect((await POST(req({ ...CHILD, supervision_agreement: true }))).status).toBe(201);
+    const random = (h.createUser.mock.calls[1][0] as { password: string }).password;
+    expect(random.length).toBeGreaterThanOrEqual(30);
+  });
+
   it("requires it for teen accounts made by an adult too", async () => {
     expect((await POST(req(TEEN))).status).toBe(400);
     const res = await POST(req({ ...TEEN, supervision_agreement: true }));
