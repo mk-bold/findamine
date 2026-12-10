@@ -1,4 +1,5 @@
 import Leaderboard from "@/components/social/leaderboard";
+import { LeaguePanel } from "@/components/social/league-panel";
 import { getViewerRow } from "@/lib/auth/viewer";
 import { canViewRealNames } from "@/lib/social/real-names";
 
@@ -17,6 +18,7 @@ export default async function LeaderboardPage() {
         </p>
       </header>
       {/* Only admins and researchers are offered real names. */}
+      <LeaguePanel />
       <Leaderboard canShowRealNames={canViewRealNames(viewer)} />
     </main>
   );
