@@ -32,15 +32,14 @@ function PreviewTile({ palette, night }: { palette: PaletteId; night?: boolean }
       style={{
         backgroundColor: p.background,
         borderRadius: 14,
-        border: palette === "kid" ? `2px solid ${p.text}` : `1px solid ${p.border}`,
-        boxShadow: palette === "kid" ? `0 3px 0 ${p.text}` : undefined,
+        border: `1px solid ${p.border}`,
       }}
     >
       {palette === "kid" ? (
         <svg viewBox="0 0 120 38" className="h-9 w-full">
-          <circle cx="18" cy="14" r="8" fill={p.spark} stroke={p.text} strokeWidth="2" />
+          <circle cx="18" cy="14" r="8" fill={p.spark} />
           <path d="M8 34 Q 44 12, 82 28 T 114 20" fill="none" stroke={p.juniper} strokeWidth="3" strokeDasharray="4 4" strokeLinecap="round" />
-          <circle cx="96" cy="16" r="7" fill={p.primary} stroke={p.text} strokeWidth="2" />
+          <circle cx="96" cy="16" r="7" fill={p.primary} />
         </svg>
       ) : palette === "classic" ? (
         <svg viewBox="0 0 120 38" className="h-9 w-full">
