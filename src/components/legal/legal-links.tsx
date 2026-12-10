@@ -21,28 +21,41 @@ const LINKS = [
   { href: FEEDBACK_PATH, label: "Send feedback" },
 ] as const;
 
+/** The company that makes Findamine. Opens in the same tab. */
+const COMPANY_URL = "https://agenticlearning.one";
+
 /**
  * Legal and safety footer for the signed-out screens (launch, sign in, sign
  * up, password reset, not found): privacy, terms, safety tips, creator
  * guidelines, the property-owner request form and the feedback form. Each link is at least 32px
  * tall so it is an easy tap target without making the text bigger. The row
- * wraps, centered, on narrow screens.
+ * wraps, centered, on narrow screens. A quiet line under the row names the
+ * company that makes Findamine.
  */
 export default function LegalLinks({ className }: { className?: string }) {
   return (
-    <p className={cn("flex flex-wrap items-center justify-center text-xs text-gray-500", className)}>
-      {LINKS.map((link, i) => (
-        <Fragment key={link.href}>
-          {i > 0 && (
-            <span aria-hidden="true" className="mx-2">
-              &middot;
-            </span>
-          )}
-          <Link href={link.href} className={LINK_CLASS}>
-            {link.label}
-          </Link>
-        </Fragment>
-      ))}
-    </p>
+    <div className={cn("text-xs text-gray-500", className)}>
+      <p className="flex flex-wrap items-center justify-center">
+        {LINKS.map((link, i) => (
+          <Fragment key={link.href}>
+            {i > 0 && (
+              <span aria-hidden="true" className="mx-2">
+                &middot;
+              </span>
+            )}
+            <Link href={link.href} className={LINK_CLASS}>
+              {link.label}
+            </Link>
+          </Fragment>
+        ))}
+      </p>
+      <p className="text-center">
+        An{" "}
+        <a href={COMPANY_URL} className="underline underline-offset-2 hover:text-gray-700">
+          Agentic Learning
+        </a>{" "}
+        LLC product
+      </p>
+    </div>
   );
 }
