@@ -1,6 +1,6 @@
 # Building the iOS app on a Mac
 
-The iOS app is a Capacitor 8 wrapper around the live site. It loads `APP_URL` from `capacitor.config.ts` (today `https://findamine-tanner.vercel.app`) and adds native features through Capacitor plugins: location (Core Location), camera and photo picker, push notifications, status bar, launch splash, safe-area layout, and a bundled offline screen. Web code for these lives in `src/lib/native/` and `src/components/native/`. On the web every one of them falls back to the old browser behaviour.
+The iOS app is a Capacitor 8 wrapper around the live site. It loads `APP_URL` from `capacitor.config.ts` (`https://findamine.app` since version 1.2; builds 1.0 and 1.1 load `https://findamine-tanner.vercel.app`) and adds native features through Capacitor plugins: location (Core Location), camera and photo picker, push notifications, status bar, launch splash, safe-area layout, and a bundled offline screen. Web code for these lives in `src/lib/native/` and `src/components/native/`. On the web every one of them falls back to the old browser behaviour.
 
 The Xcode project (`ios/`) was generated with `npx cap add ios` and is committed. It uses **Swift Package Manager** (the Capacitor 8 default), so **CocoaPods isn't needed**.
 
@@ -94,7 +94,7 @@ To check universal links on a device: install the build, long-press a confirm li
 
 1. Add `findamine.app` and `www.findamine.app` to the Vercel project and wait for TLS to be issued.
 2. In Vercel, redirect `findamine-tanner.vercel.app` to `https://findamine.app` (permanent, path kept). Builds already installed keep working: all three hosts are in `server.allowNavigation`, so the redirect stays inside the app.
-3. In `capacitor.config.ts`, change the one line `const APP_URL = "https://findamine-tanner.vercel.app";` to `https://findamine.app`. Add a host to `APP_HOSTS` in `src/lib/native/app-hosts.ts` only if it's a new one.
+3. Done in version 1.2: `capacitor.config.ts` sets `const APP_URL = "https://findamine.app";`. Add a host to `APP_HOSTS` in `src/lib/native/app-hosts.ts` only if it's a new one.
 4. On the Mac: `npm ci && npm run ios:sync`, raise Build, then Archive and upload.
 
 Players stay signed in only if the cookie's host stays the same. Moving hosts signs everyone out once, because the cookie belongs to the old host. That's expected.
