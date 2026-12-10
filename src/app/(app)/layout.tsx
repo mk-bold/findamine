@@ -1,5 +1,5 @@
 import TelemetryProvider from "@/components/telemetry/telemetry-provider";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { getAuthId, getViewerRow } from "@/lib/auth/viewer";
@@ -13,6 +13,7 @@ import { AgeBandProvider } from "@/lib/themes/age-band-provider";
 import { enrollParticipant } from "@/lib/services/enrollment";
 import type { AgeBand } from "@/lib/themes/tokens";
 import { bandForUser } from "@/lib/utils/age-band";
+import { LOOK_COOKIE, isLooksEnabled, resolveLook } from "@/lib/themes/looks";
 import { ClientFlagsProvider } from "@/lib/features/client-flags";
 import { isJournalEnabled } from "@/lib/journal/entry";
 import { researchEligibility } from "@/lib/utils/research-eligibility";
@@ -113,8 +114,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
   }
 
+  // The look is paint only and is remembered per device. A signed-out visitor
+  // to the public catalogue gets the adult look unless they picked another.
+  const look = isLooksEnabled()
+    ? resolveLook((await cookies()).get(LOOK_COOKIE)?.value, profile ? ageBand : "adult")
+    : null;
+
   return (
-    <AgeBandProvider initialBand={ageBand}>
+    <AgeBandProvider initialBand={ageBand} initialLook={look}>
       {/* Top bar: logo/greeting, survey nudge and bell. Privacy settings
           live in the Profile tab (showPrivacyProfileRow). */}
       <TopBar user={profile ? { ...profile, privacy_friction: privacyFriction } : null} />

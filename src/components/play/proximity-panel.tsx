@@ -15,6 +15,15 @@ interface ProximityPanelProps {
 
 const CARD = "rounded-[24px] bg-white px-5 pt-4 pb-[18px] text-ink shadow-[0_8px_24px_rgb(28_36_48/0.16)]";
 
+/**
+ * A heat colour that the night palette may swap (lib/themes/looks.ts). With
+ * no night palette on, the variable is unset and the colour is the one given.
+ */
+function heatColor(kind: "text" | "tint", level: number, fallback: string): string {
+  const tone = level >= 5 && kind === "text" ? "burning" : level >= 3 ? "hot" : "cold";
+  return `var(--heat-${tone}-${kind}, ${fallback})`;
+}
+
 /** Direction to the stop. The map is north-up, so the arrow is too (no compass heading). */
 function DirectionBadge({ bearing, color, tint }: { bearing: number | null; color: string; tint: string }) {
   return (
@@ -89,11 +98,15 @@ export function ProximityPanel({ hotCold, gpsStatus, userPos, target }: Proximit
             {distance.value}
             {distance.unit && <span className="ml-1 text-[28px] font-semibold">{distance.unit}</span>}
           </span>
-          <span className="mt-1.5 text-lg font-bold" style={{ color: heat.textColor }}>
+          <span className="mt-1.5 text-lg font-bold" style={{ color: heatColor("text", heat.level, heat.textColor) }}>
             {heat.label}
           </span>
         </div>
-        <DirectionBadge bearing={bearing} color={heat.textColor} tint={heat.tint} />
+        <DirectionBadge
+          bearing={bearing}
+          color={heatColor("text", heat.level, heat.textColor)}
+          tint={heatColor("tint", heat.level, heat.tint)}
+        />
       </div>
       <HotColdMeter level={heat.level} markerPercent={heat.markerPercent} />
     </div>
