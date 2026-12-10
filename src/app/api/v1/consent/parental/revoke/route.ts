@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
 
     if (childErr) throw internalError(ROUTE, childErr);
     if (!child) throw new ApiError(404, "Child account not found");
+    if (child.role !== "child") {
+      throw new ApiError(400, "Target account is not a child account");
+    }
 
     if (user.role !== "admin" && child.parent_id !== user.id) {
       throw new ApiError(403, "You can only revoke consent for your own child accounts");
@@ -56,23 +59,32 @@ export async function POST(request: NextRequest) {
 
     // Clean up any server-stored stop photos if any ever existed for this child.
     let photosRemoved = 0;
-    const { data: storedPhotos } = await supabase
+    const { data: storedPhotos, error: photoLookupErr } = await supabase
       .from("find_photos")
       .select("id, storage_ref")
       .eq("uploaded_by", childId)
       .not("storage_ref", "is", null);
+
+    if (photoLookupErr) throw internalError(ROUTE, photoLookupErr);
 
     const refs = (storedPhotos ?? [])
       .map((p) => p.storage_ref)
       .filter((r): r is string => typeof r === "string" && r.length > 0);
 
     if (refs.length > 0) {
-      await supabase.storage.from("geo-selfies").remove(refs);
-      await supabase
+      const { error: storageRemoveErr } = await supabase.storage
+        .from("geo-selfies")
+        .remove(refs);
+      if (storageRemoveErr) {
+        // Retain storage_ref so retries can still clean up unremoved objects.
+        throw internalError(ROUTE, storageRemoveErr);
+      }
+      const { error: photoUpdateErr } = await supabase
         .from("find_photos")
         .update({ storage_ref: null, local_only: true })
         .eq("uploaded_by", childId)
         .not("storage_ref", "is", null);
+      if (photoUpdateErr) throw internalError(ROUTE, photoUpdateErr);
       photosRemoved = refs.length;
     }
 

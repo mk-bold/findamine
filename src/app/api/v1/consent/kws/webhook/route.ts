@@ -5,18 +5,24 @@ import { logger } from "@/lib/utils/logger";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+interface KwsStatusNode {
+  verified?: unknown;
+  transactionId?: unknown;
+  transactionID?: unknown;
+}
+
+interface KwsWebhookPayload {
+  transactionID?: unknown;
+  transactionId?: unknown;
+  verified?: unknown;
+  externalPayload?: unknown;
+  status?: KwsStatusNode;
+}
+
 interface KwsWebhookEnvelope {
   name?: unknown;
-  data?: {
-    transactionID?: unknown;
-    verified?: unknown;
-    externalPayload?: unknown;
-  };
-  payload?: {
-    transactionID?: unknown;
-    verified?: unknown;
-    externalPayload?: unknown;
-  };
+  data?: KwsWebhookPayload;
+  payload?: KwsWebhookPayload;
 }
 
 /**
@@ -60,10 +66,16 @@ export async function POST(request: NextRequest) {
     return Response.json({ ok: true, ignored: "unhandled_event" });
   }
 
-  const eventData = body.data ?? body.payload ?? {};
-  const verified = eventData.verified === true;
-  const externalPayload = typeof eventData.externalPayload === "string" ? eventData.externalPayload.trim() : "";
-  const transactionId = typeof eventData.transactionID === "string" ? eventData.transactionID.trim() : "";
+  const eventData = body.payload ?? body.data ?? {};
+  const verified = eventData.status?.verified === true || eventData.verified === true;
+  const externalPayload =
+    typeof eventData.externalPayload === "string" ? eventData.externalPayload.trim() : "";
+  const rawTxId =
+    eventData.status?.transactionId ??
+    eventData.status?.transactionID ??
+    eventData.transactionId ??
+    eventData.transactionID;
+  const transactionId = typeof rawTxId === "string" ? rawTxId.trim() : "";
 
   if (!verified || !UUID_PATTERN.test(externalPayload)) {
     return Response.json({ ok: true, ignored: "not_applicable" });
