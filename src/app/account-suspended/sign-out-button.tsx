@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { sendPendingThenClear } from "@/lib/offline/outbox-client";
 
 export default function SignOutButton() {
   const [busy, setBusy] = useState(false);
@@ -8,6 +9,7 @@ export default function SignOutButton() {
   async function signOut() {
     setBusy(true);
     try {
+      await sendPendingThenClear();
       await fetch("/api/v1/auth/logout", { method: "POST" });
     } finally {
       window.location.assign("/");

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { forgetPushDevice } from "@/lib/native/push";
+import { sendPendingThenClear } from "@/lib/offline/outbox-client";
 
 /**
  * Sign out, as the old navbar did: drop this phone's push token while the
@@ -21,6 +22,8 @@ export function useSignOut(): { signOut: () => Promise<void>; signingOut: boolea
     try {
       // A push-token failure must never block signing out.
       await forgetPushDevice().catch(() => {});
+      // Answers or survey taps still waiting for signal: last try, then forgotten.
+      await sendPendingThenClear();
       const supabase = createSupabaseBrowserClient();
       const { error: authError } = await supabase.auth.signOut();
       if (authError) throw authError;
