@@ -7,7 +7,7 @@ import { PlayMap } from "@/components/play/play-map";
 import { PlayHud } from "@/components/play/play-hud";
 import { HINT_COSTS, readScoringVersion } from "@/lib/hunts/scoring-version";
 import { ProximityPanel } from "@/components/play/proximity-panel";
-import { ErrorBanner, GpsBanners, OfflineBanner, PlayBanner } from "@/components/play/play-banners";
+import { DeliveredBanner, ErrorBanner, GpsBanners, OfflineBanner, PendingSendBanner, PlayBanner } from "@/components/play/play-banners";
 import { ThumbZone } from "@/components/play/thumb-zone";
 import { ChallengeSheet } from "@/components/play/challenge-sheet";
 import { StopResults } from "@/components/play/stop-results";
@@ -82,10 +82,18 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
   useHeatHaptics(navigating ? meterReading?.zone : null);
 
   const errorBanner = error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null;
+  // Answers and survey taps saved during a lost signal, and the moment one gets through.
+  const sendBanners = (
+    <>
+      <PendingSendBanner count={flow.pendingCount} answerQueued={flow.answerQueued} />
+      {flow.answerDelivered && <DeliveredBanner />}
+    </>
+  );
   // In a step sheet the banners go inside it, so they never cover the sheet's top.
   const sheetBanners = (
     <>
       {!online && <OfflineBanner />}
+      {sendBanners}
       {errorBanner}
     </>
   );
@@ -124,6 +132,7 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
         )}
         {!sheetOpen && !resultsOpen && errorBanner}
         {!online && !sheetOpen && !resultsOpen && <OfflineBanner />}
+        {!sheetOpen && !resultsOpen && sendBanners}
         {navigating && granted && (
           <GpsBanners gpsStatus={gpsStatus} accuracy={userPos?.accuracy ?? null} onRetry={() => flow.setGpsStatus("waiting")} />
         )}

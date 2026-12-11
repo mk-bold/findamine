@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { NativeBootstrap } from "@/components/native/native-bootstrap";
 import { InAppHistoryTracker } from "@/components/layout/in-app-history-tracker";
+import { OutboxRunner } from "@/components/offline/outbox-runner";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://findamine.app"),
@@ -45,6 +46,8 @@ export default function RootLayout({
         <NativeBootstrap />
         {/* Lets the Back control tell an in-app page from the start of a visit. */}
         <InAppHistoryTracker />
+        {/* Sends answers and survey taps saved while the phone had no signal. */}
+        <OutboxRunner />
         {children}
       </body>
     </html>

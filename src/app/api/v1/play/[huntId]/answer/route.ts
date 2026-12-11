@@ -18,6 +18,7 @@ import { internalError } from "@/lib/utils/internal-error";
 import { runAfter } from "@/lib/utils/run-after";
 import { assertStopOpen } from "../../_lib/stop-access";
 import { notifyLeaderboardChanged } from "@/lib/social/leaderboard-broadcast";
+import { readIdempotencyKey, rememberAnswer, replayedAnswer } from "@/lib/utils/idempotency";
 
 export async function POST(
   request: NextRequest,
@@ -32,6 +33,8 @@ export async function POST(
 
     const body = await request.json();
     const { find_id, answer } = body;
+    // Sent by the app's offline outbox on every try of one answer (lib/offline/outbox.ts).
+    const idempotencyKey = readIdempotencyKey(request.headers, body);
 
     if (!find_id || answer === undefined) {
       throw new ApiError(400, "find_id and answer are required");
@@ -64,6 +67,14 @@ export async function POST(
 
     // Get completion record (may already exist from prime-viewed/arrive steps)
     const completion = await getCompletion(supabase, session.id, find_id);
+
+    // The same answer sent again (its reply was lost on a weak signal): answer
+    // with the first result instead of grading it as another try.
+    const replay = replayedAnswer(completion?.metadata, idempotencyKey);
+    if (replay) {
+      logger.info("play.answer.replayed", { userId: user.id, huntId, findId: find_id });
+      return Response.json({ ...replay, privacy_notice: null, badges_earned: [], replayed: true });
+    }
 
     if (!completion?.arrived_at) throw new ApiError(400, "Must arrive at location first");
     if (completion.completed_at) throw new ApiError(409, "Already completed this find");
@@ -136,6 +147,27 @@ export async function POST(
     const isNowComplete = isCorrect || finalAttempt;
     const canRetry = !isNowComplete;
 
+    // The reply, less what is worked out after saving (privacy notice, badges).
+    const result = {
+      score: scored.totalScore,
+      scoring_version: scored.version,
+      max_score: scored.maxScore,
+      // Version 2 only: how long this stop took, for the plain-language breakdown.
+      solve_ms: scored.solveMs,
+      breakdown: scored.breakdown,
+      feedback: {
+        type: scored.feedbackType,
+        main: gmMessage.main,
+        explanation: gmMessage.explanation,
+        next_steps: gmMessage.nextSteps,
+      },
+      attempt: attemptCount,
+      // The hunt's limit, so the play screen can count down the tries left.
+      max_attempts: maxAttempts,
+      can_retry: canRetry,
+      is_complete: isNowComplete,
+    };
+
     const { error: updateError } = await supabase
       .from("find_completions")
       .update({
@@ -150,6 +182,8 @@ export async function POST(
           ...scored.record,
           last_answer: String(answer),
           is_correct: isCorrect,
+          // Lets a repeat of this request (same key) get this result back.
+          ...(idempotencyKey ? { client_answers: rememberAnswer(metadata, idempotencyKey, result) } : {}),
         },
       })
       .eq("id", completion.id);
@@ -248,23 +282,7 @@ export async function POST(
     logger.info("play.answer", { userId: user.id, huntId, findId: find_id, score: scored.totalScore, scoringVersion: scored.version, correct: isCorrect, attempt: attemptCount, durationMs: Math.round(performance.now() - start) });
 
     return Response.json({
-      score: scored.totalScore,
-      scoring_version: scored.version,
-      max_score: scored.maxScore,
-      // Version 2 only: how long this stop took, for the plain-language breakdown.
-      solve_ms: scored.solveMs,
-      breakdown: scored.breakdown,
-      feedback: {
-        type: scored.feedbackType,
-        main: gmMessage.main,
-        explanation: gmMessage.explanation,
-        next_steps: gmMessage.nextSteps,
-      },
-      attempt: attemptCount,
-      // The hunt's limit, so the play screen can count down the tries left.
-      max_attempts: maxAttempts,
-      can_retry: canRetry,
-      is_complete: isNowComplete,
+      ...result,
       privacy_notice: privacyNotice,
       badges_earned: badgesEarned,
     });
