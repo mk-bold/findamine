@@ -30,7 +30,7 @@
       }
     }
     * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
+    html, body { min-height: 100%; margin: 0; }
     body {
       background: var(--paper);
       color: var(--ink);
@@ -40,8 +40,8 @@
       -webkit-user-select: none;
       user-select: none;
       display: flex;
-      align-items: center;
-      justify-content: center;
+      min-height: 100vh;
+      min-height: 100dvh;
       padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
                max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
       overscroll-behavior: none;
@@ -60,6 +60,7 @@
       position: relative;
       width: 100%;
       max-width: 360px;
+      margin: auto;
       text-align: center;
     }
     .mark {

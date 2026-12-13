@@ -71,7 +71,9 @@ export const THEME_TOKENS: Record<AgeBand, ThemeTokens> = {
     colorWarning: "#B45309",
     colorError: "#B42318",
 
-    fontFamily: "'Nunito', 'Comic Sans MS', sans-serif",
+    // Nunito was named here first but never loaded, so this is what has
+    // always been shown. Nunito now loads for the Explorer look only.
+    fontFamily: "'Comic Sans MS', sans-serif",
     fontSizeBase: "18px",
     fontSizeSm: "16px",
     fontSizeLg: "22px",
@@ -153,7 +155,9 @@ export const THEME_TOKENS: Record<AgeBand, ThemeTokens> = {
     colorWarning: "#B45309",
     colorError: "#B42318",
 
-    fontFamily: "'DM Sans', 'Inter', system-ui, sans-serif",
+    // DM Sans was named here first but never loaded, so teens have always
+    // been shown Inter. DM Sans now loads for the Pulse look only.
+    fontFamily: "'Inter', system-ui, sans-serif",
     fontSizeBase: "16px",
     fontSizeSm: "14px",
     fontSizeLg: "18px",

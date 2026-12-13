@@ -15,7 +15,7 @@ export default function MiniBar({ hunt }: { hunt: ActiveHunt }) {
     <Link
       href={hunt.href}
       aria-label={`${shortActionLabel} ${hunt.title}, ${stops.toLowerCase()}`}
-      className="fixed inset-x-4 bottom-[calc(var(--fm-tabbar-gap)+var(--fm-tabbar-h)+12px+env(safe-area-inset-bottom))] z-40 mx-auto flex h-[var(--fm-minibar-h)] max-w-md items-center gap-3 rounded-[20px] bg-ink py-0 pl-3.5 pr-2 text-white no-underline shadow-[0_8px_24px_rgb(28_36_48/0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 lg:bottom-[calc(24px+env(safe-area-inset-bottom))]"
+      className="fm-minibar fixed inset-x-4 bottom-[calc(var(--fm-tabbar-gap)+var(--fm-tabbar-h)+12px+env(safe-area-inset-bottom))] z-40 mx-auto flex h-[var(--fm-minibar-h)] max-w-md items-center gap-3 rounded-[20px] bg-ink py-0 pl-3.5 pr-2 text-white no-underline shadow-[0_8px_24px_rgb(28_36_48/0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 lg:bottom-[calc(24px+env(safe-area-inset-bottom))]"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand" aria-hidden="true">
         <Navigation2 className="h-5 w-5" strokeWidth={2.2} />

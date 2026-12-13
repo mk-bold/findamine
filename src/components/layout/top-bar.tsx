@@ -84,7 +84,7 @@ function DesktopNav({ user, pathname }: { user: ShellUser; pathname: string }) {
             aria-current={current ? "page" : undefined}
             data-tour-anchor={tabAnchor(tab.icon)}
             className={cn(
-              "flex h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-base transition-colors duration-150",
+              "fm-tab-desktop flex h-12 items-center gap-2 whitespace-nowrap rounded-full px-4 text-base transition-colors duration-150",
               current ? "bg-brand-light font-bold text-brand-dark" : "font-semibold text-themed-muted hover:bg-themed-text/5 hover:text-themed-text"
             )}
           >
@@ -112,7 +112,7 @@ export default function TopBar({ user }: TopBarProps) {
 
   if (!user) {
     return (
-      <header className="fm-app-header sticky top-0 z-40 border-b border-themed-border bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <header className="fm-app-header fm-topbar sticky top-0 z-40 border-b border-themed-border bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <Logo href="/" />
           <div className="flex items-center gap-1">
@@ -135,7 +135,7 @@ export default function TopBar({ user }: TopBarProps) {
   // scrolls away with the page.
   return (
     <>
-      <header className="fm-app-header sticky top-0 z-40 border-b border-themed-border bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <header className="fm-app-header fm-topbar sticky top-0 z-40 border-b border-themed-border bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <div className="flex min-w-0 items-center gap-6">
             <Logo href="/dashboard" />

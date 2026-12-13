@@ -1,5 +1,5 @@
 import TelemetryProvider from "@/components/telemetry/telemetry-provider";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { getAuthId, getViewerRow } from "@/lib/auth/viewer";
@@ -15,6 +15,9 @@ import { AgeBandProvider } from "@/lib/themes/age-band-provider";
 import { enrollParticipant } from "@/lib/services/enrollment";
 import type { AgeBand } from "@/lib/themes/tokens";
 import { bandForUser } from "@/lib/utils/age-band";
+import { LOOK_COOKIE, isLooksEnabled, resolveLook } from "@/lib/themes/looks";
+import { ClientFlagsProvider } from "@/lib/features/client-flags";
+import { isJournalEnabled } from "@/lib/journal/entry";
 import { researchEligibility } from "@/lib/utils/research-eligibility";
 import { applyNonParticipantDefaults } from "@/lib/services/non-participant-defaults";
 import TermsUpdateGate from "@/components/legal/terms-update-gate";
@@ -111,9 +114,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       privacyFriction = assigned === "low" || assigned === "high" ? assigned : null;
     }
 
-    // The stored age band came with the profile lookup.
+    // The stored age band came with the profile lookup, and birth date
+    // advances the skin automatically at 13 (Pulse) and 18 (Field Guide).
     if (profile) {
-      ageBand = bandForUser(data?.effective_band, profile.role);
+      ageBand = bandForUser(data?.effective_band, profile.role, data?.date_of_birth);
 
       // Anyone outside the study starts private-leaning instead of with an
       // empty map (which is enforced as "everyone"). Skips enrolled users.
@@ -129,8 +133,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
   }
 
+  // The look is paint only and is remembered per device. A signed-out visitor
+  // to the public catalogue gets the adult look unless they picked another.
+  const look = isLooksEnabled()
+    ? resolveLook((await cookies()).get(LOOK_COOKIE)?.value, profile ? ageBand : "adult")
+    : null;
+
   return (
-    <AgeBandProvider initialBand={ageBand}>
+    <AgeBandProvider initialBand={ageBand} initialLook={look}>
       {/* Top bar: logo/greeting, survey nudge and bell. Privacy settings
           live in the Profile tab (showPrivacyProfileRow). */}
       <TopBar user={profile ? { ...profile, privacy_friction: privacyFriction } : null} />
@@ -150,7 +160,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <TermsUpdateGate role={profile.role} />
       )}
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
-      <AppChrome user={profile ? { role: profile.role } : null}>{children}</AppChrome>
+      {/* Release flags for entry points only; each feature checks its own flag. */}
+      <ClientFlagsProvider flags={{ journal: isJournalEnabled() }}>
+        <AppChrome user={profile ? { role: profile.role } : null}>{children}</AppChrome>
+      </ClientFlagsProvider>
     </AgeBandProvider>
   );
 }

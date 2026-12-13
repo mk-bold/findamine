@@ -1,0 +1,232 @@
+/* ─── Looks: shape and component styling ────────────────────────────────────
+   Colours for every look live in looks.generated.css (built from
+   src/lib/themes/looks.ts). This file holds what a colour token cannot say:
+   how buttons, cards, the tab bar and headings are drawn in each look.
+
+   Nothing here applies until a look is active, so with the looks flag off the
+   app is untouched. These rules sit outside Tailwind's layers on purpose: an
+   unlayered rule wins over a utility class, which is how one file restyles
+   components without editing each of them.
+
+   Selectors: `html:has([data-look-root=…])` matches from the server HTML, and
+   `html[data-look=…]` covers browsers without :has(). */
+
+/* ── Any look ──────────────────────────────────────────────────────────── */
+:is(html[data-look], html:has([data-look-root])) {
+  /* Dialogs and sheets render outside the provider's wrapper. */
+  & body {
+    font-family: var(--font-family) !important;
+    background-image: linear-gradient(180deg, var(--look-glow, transparent), transparent 340px);
+    background-repeat: no-repeat;
+  }
+
+  /* Older screens paint panels with stock white. Send them to the look's
+     surface so a dark palette does not get white boxes. The `light` button is
+     the one white fill that is meant to stay white (it sits on a dark ground). */
+  & .bg-white:not(.fm-btn-light),
+  & .hover\:bg-white:hover,
+  & .focus\:bg-white:focus {
+    background-color: var(--color-surface);
+  }
+  & .bg-white\/95 { background-color: color-mix(in srgb, var(--color-surface) 95%, transparent); }
+  & .bg-white\/90:not(.fm-btn-light) { background-color: color-mix(in srgb, var(--color-surface) 90%, transparent); }
+  & .bg-white\/80 { background-color: color-mix(in srgb, var(--color-surface) 80%, transparent); }
+  & .fm-glass { background-color: color-mix(in srgb, var(--color-surface) var(--look-glass, 86%), transparent); }
+  /* The white pills on the green "you did it" screens were drawn light-on-dark
+     and stay that way in every look. */
+  & .bg-white.text-juniper-deep { background-color: #fff; }
+  & .border-white { border-color: var(--color-surface); }
+  & .ring-white { --tw-ring-color: var(--color-surface); }
+
+  /* Text on a brand fill follows the palette: white on most, ink on lime.
+     A disabled design-system button swaps its fill for a muted one, so it
+     keeps its muted label. Older buttons only dim, and stay a brand fill. */
+  & :is(.bg-brand, .bg-brand-dark, .hover\:bg-brand:hover, .hover\:bg-brand-dark:hover):not(.fm-btn:disabled),
+  & .bg-brand:not(.fm-btn:disabled) .text-white {
+    color: var(--look-on-primary);
+  }
+
+  /* Older screens set faint text and links in stock greys and blues, which
+     were tuned for a white page. On a look they use its own muted text and
+     link colours, which are checked for contrast on every ground. */
+  & :is(.text-gray-400, .text-gray-500) { color: var(--color-text-secondary); }
+  & .text-sky-600 { color: var(--color-link); }
+  & :is(.text-sky-700, .hover\:text-sky-700:hover, .hover\:text-sky-800:hover) { color: var(--color-link-dark); }
+  & :is(.text-red-500, .text-red-600) { color: var(--color-error); }
+  & :is(.text-green-500, .text-green-600, .text-emerald-600) { color: var(--color-success); }
+  & :is(.text-amber-500, .text-amber-600, .text-orange-600) { color: var(--color-warning); }
+
+  /* Stock green-600 is 3.3:1 under the white label older buttons put on it.
+     Every look draws those buttons one shade darker (same values as
+     SOLID_FILLS in lib/themes/looks.ts, which covers the night palette). */
+  & .bg-green-600 { background-color: #15803D; }
+  & :is(.bg-green-700, .hover\:bg-green-700:hover) { background-color: #166534; }
+
+  /* The same screens draw their main buttons and selected tabs in stock sky
+     blue, the brand colour from before the trail palette. On a look they use
+     its brand fill and label colour, like every newer button. */
+  & :is(.bg-sky-600, .bg-sky-700) {
+    background-color: var(--color-primary);
+    color: var(--look-on-primary);
+  }
+  & :is(.hover\:bg-sky-600:hover, .hover\:bg-sky-700:hover, .hover\:bg-sky-800:hover) {
+    background-color: var(--color-primary-dark);
+  }
+
+  /* The active tab is the look's highlight colour. */
+  & :is(.fm-tab, .fm-tab-desktop)[aria-current="page"] {
+    background-color: var(--look-spark);
+    color: var(--look-on-spark);
+  }
+}
+
+/* ── Explorer (ages 12 and under) ──────────────────────────────────────────
+   Toy-like: everything is a little bigger and rounder, buttons and cards have
+   a solid lip you can almost press, and each tab has its own colour. */
+:is(html[data-look="kid"], html:has([data-look-root="kid"])) {
+  /* Scales every rem-based size (text, padding, tap targets) by about 6%. */
+  font-size: 106.25%;
+
+  & [class*="var(--font-display)"] { font-weight: 700; }
+
+  & .fm-btn {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    border-radius: 20px;
+    transition: transform 80ms ease-out, box-shadow 80ms ease-out, background-color 150ms ease-out;
+  }
+  & .fm-btn-primary:not(:disabled) { box-shadow: 0 5px 0 var(--color-primary-dark); }
+  & .fm-btn-secondary:not(:disabled) { border-width: 2px; box-shadow: 0 4px 0 var(--color-border); }
+  & .fm-btn-ink:not(:disabled) { box-shadow: 0 5px 0 #171345; }
+  & .fm-btn-light:not(:disabled) { box-shadow: 0 5px 0 rgb(0 0 0 / 0.22); }
+  & :is(.fm-btn-primary, .fm-btn-secondary, .fm-btn-ink, .fm-btn-light):not(:disabled):active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--color-primary-dark);
+  }
+
+  /* Cards: a thicker outline and a lip, like a game tile. */
+  & .rounded-card.border {
+    border-width: 2px;
+    box-shadow: var(--shadow-card);
+  }
+
+  & .fm-topbar { border-bottom-width: 2px; }
+
+  & .fm-tabbar {
+    background-color: var(--color-surface);
+    border: 2px solid var(--color-border);
+    box-shadow: 0 5px 0 var(--color-border), 0 14px 30px rgb(31 27 75 / 0.16);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  & .fm-tab {
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    color: var(--color-text);
+  }
+  & .fm-tab svg { width: 26px; height: 26px; }
+  & .fm-tab[data-tab="home"]:not([aria-current]) svg { color: #D4452A; }
+  & .fm-tab[data-tab="explore"]:not([aria-current]) svg { color: #167A4A; }
+  & .fm-tab[data-tab="ranks"]:not([aria-current]) svg { color: #B85C00; }
+  & .fm-tab[data-tab="hunts"]:not([aria-current]) svg { color: #B85C00; }
+  & .fm-tab[data-tab="profile"]:not([aria-current]) svg { color: #2554D9; }
+
+  & .fm-minibar { border-radius: 24px; box-shadow: 0 5px 0 #171345; }
+
+  /* Feature cards trade the contour lines for a scatter of stars. */
+  & .fm-cover-ink {
+    background-color: var(--color-ink-raised);
+    background-image:
+      radial-gradient(circle at 14px 16px, rgb(255 212 94 / 0.85) 2.2px, transparent 2.8px),
+      radial-gradient(circle at 44px 40px, rgb(255 255 255 / 0.55) 1.6px, transparent 2.2px),
+      radial-gradient(circle at 70px 14px, rgb(125 229 169 / 0.7) 1.8px, transparent 2.4px);
+    background-size: 88px 56px;
+  }
+
+  /* Generated hunt covers: big soft shapes in the Explorer colours. */
+  & .fm-cover-blaze {
+    background-color: #FFE7A3;
+    background-image:
+      radial-gradient(circle at 18% 110%, #FFC233 0 34%, transparent 35%),
+      radial-gradient(circle at 88% -10%, #FF9B6B 0 30%, transparent 31%);
+  }
+  & .fm-cover-juniper {
+    background-color: #CFF3DE;
+    background-image:
+      radial-gradient(circle at 20% 115%, #5FD39A 0 36%, transparent 37%),
+      radial-gradient(circle at 92% -12%, #FFD45E 0 28%, transparent 29%);
+  }
+  & .fm-cover-sky {
+    background-color: #D5E6FF;
+    background-image:
+      radial-gradient(circle at 80% 112%, #7FB2FF 0 36%, transparent 37%),
+      radial-gradient(circle at 8% -14%, #FFD45E 0 28%, transparent 29%);
+  }
+}
+
+/* ── Pulse (ages 13 to 17), day and night ──────────────────────────────────
+   Tighter corners, heavier type, flat cards. The lime highlight marks where
+   you are and what to do next. */
+:is(html[data-look^="teen"], html:has([data-look-root^="teen"])) {
+  & [class*="var(--font-display)"] {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  & .fm-btn {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    border-radius: 14px;
+  }
+  & .fm-btn-primary:not(:disabled) { box-shadow: var(--shadow-cta); }
+
+  & .rounded-card.border { box-shadow: var(--shadow-card); }
+
+  & .fm-tabbar { border-radius: 22px; padding: 6px; }
+  & .fm-tab {
+    border-radius: 16px;
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  & .fm-tab[aria-current="page"] { font-weight: 700; }
+  & .fm-minibar { border-radius: 16px; }
+
+  /* Feature cards: a coordinate grid instead of contour lines. */
+  & .fm-cover-ink {
+    background-color: var(--color-ink-raised);
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.09) 1px, transparent 1px),
+      radial-gradient(circle at 82% 30%, rgb(200 242 58 / 0.42), transparent 42%);
+    background-size: 22px 22px, 22px 22px, 100% 100%;
+  }
+
+  /* Generated hunt covers: bold two-colour sweeps over the same grid. */
+  & :is(.fm-cover-blaze, .fm-cover-juniper, .fm-cover-sky) {
+    background-size: 22px 22px, 22px 22px, 100% 100%;
+  }
+  & .fm-cover-blaze {
+    background-color: #FF7A45;
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.14) 1px, transparent 1px),
+      linear-gradient(135deg, #FF5A5F 0%, #FFB23F 100%);
+  }
+  & .fm-cover-juniper {
+    background-color: #17B890;
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.14) 1px, transparent 1px),
+      linear-gradient(135deg, #0FA77B 0%, #C8F23A 100%);
+  }
+  & .fm-cover-sky {
+    background-color: #5335D9;
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.14) 1px, transparent 1px),
+      linear-gradient(135deg, #5335D9 0%, #3BA7FF 100%);
+  }
+}

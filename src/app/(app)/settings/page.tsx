@@ -11,6 +11,7 @@ import SignInSection from "./sign-in-section";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { MascotPicker } from "@/components/play/mascot";
 import { ParentalConsentCard } from "@/components/settings/parental-consent-card";
+import { LookPicker } from "@/components/settings/look-picker";
 
 export default function SettingsPage() {
   const [user, setUser] = useState<{ display_name: string; email: string; role: string } | null>(null);
@@ -154,6 +155,8 @@ export default function SettingsPage() {
 
       {/* Shows nothing unless the server says the feature is on. */}
       <SignInSection email={user.email} />
+      {/* Renders nothing until looks are released (FINDAMINE_LOOKS_ENABLED). */}
+      <LookPicker />
 
       <div className="rounded-2xl bg-white border border-gray-100 shadow-sm p-6 space-y-4">
         <h2 className="font-[family-name:var(--font-display)] font-semibold text-gray-900">More</h2>

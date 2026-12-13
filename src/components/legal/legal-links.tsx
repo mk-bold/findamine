@@ -20,6 +20,8 @@ const LINKS = [
   { href: SAFETY_PATH, label: "How to play safely" },
   { href: CREATOR_GUIDELINES_PATH, label: "Creator guidelines" },
   { href: REMOVAL_REQUEST_PATH, label: "Ask to move a stop" },
+  { href: "/research", label: "Research" },
+  { href: `${FEEDBACK_PATH}?type=idea`, label: "Suggest a feature" },
   { href: FEEDBACK_PATH, label: "Send feedback" },
 ] as const;
 
