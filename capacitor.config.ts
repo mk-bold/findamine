@@ -11,13 +11,12 @@ import { APP_HOSTS } from "./src/lib/native/app-hosts";
  * on Vercel. Native features (location, camera, push, status bar, splash,
  * offline screen) come from the Capacitor plugins wired up in src/lib/native/.
  *
- * APP_URL is the ONE place the site address lives. It moves to
- * https://findamine.app once that domain points at the Vercel project. Because
- * every host below is in allowNavigation, a Vercel redirect from the old host
- * to findamine.app keeps working inside the app without a new build; change
- * APP_URL in the next build so launch skips the redirect.
+ * APP_URL is the ONE place the site address lives. Since version 1.2 it is
+ * https://findamine.app, the production site. Builds 1.0 and 1.1 load
+ * findamine-tanner.vercel.app; every host below is in allowNavigation, so a
+ * Vercel redirect from that host to findamine.app keeps those builds working.
  */
-const APP_URL = "https://findamine-tanner.vercel.app";
+const APP_URL = "https://findamine.app";
 
 const BRAND_PAPER = "#FEFCF6";
 
