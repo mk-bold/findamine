@@ -7,6 +7,7 @@ import {
   researchEligibility,
 } from "@/lib/utils/research-eligibility";
 import { internalError } from "@/lib/utils/internal-error";
+import { stripServerOnlyConsentKeys } from "@/lib/consent/child-permissions";
 
 type Db = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -144,6 +145,13 @@ export async function POST(request: NextRequest) {
           ? (body.metadata as Record<string, unknown>)
           : {};
       let metadata: Record<string, unknown> = clientMetadata;
+
+      // Consent method, permission scopes, notice version and provider
+      // references decide what a child may share (src/lib/consent). Only the
+      // server's verified provider flow may set them, never a client request.
+      if (body.consent_type === "parental") {
+        metadata = stripServerOnlyConsentKeys(clientMetadata);
+      }
 
       // The study is adults-only. Eligibility is decided here, on the server,
       // from the stored role and date of birth — never from the request.
