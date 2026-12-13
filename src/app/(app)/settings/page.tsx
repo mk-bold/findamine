@@ -9,6 +9,7 @@ import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 import DeleteAccountSection from "./delete-account-section";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { MascotPicker } from "@/components/play/mascot";
+import { ParentalConsentCard } from "@/components/settings/parental-consent-card";
 
 export default function SettingsPage() {
   const [user, setUser] = useState<{ display_name: string; email: string; role: string } | null>(null);
@@ -217,6 +218,8 @@ export default function SettingsPage() {
       <MascotPicker />
 
       <NotificationSettings role={user.role} />
+
+      {user.role === "parent" && <ParentalConsentCard />}
 
       <section
         aria-labelledby="legal-heading"
