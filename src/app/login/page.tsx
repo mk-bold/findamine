@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/services/auth-emails";
-import { emailSignInEnabled } from "@/lib/auth/sign-in-settings";
+import { emailSignInEnabled, totpEnabled } from "@/lib/auth/sign-in-settings";
 import LoginForm, { type LoginNotice } from "./login-form";
 import SignOutButton from "./sign-out-button";
 
@@ -47,7 +47,7 @@ async function getAccountState(): Promise<AccountState> {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: Param; error?: Param; notice?: Param }>;
+  searchParams: Promise<{ next?: Param; error?: Param; notice?: Param; mfa?: Param }>;
 }) {
   const params = await searchParams;
   const next = resolveNext(first(params.next));
@@ -96,6 +96,8 @@ export default async function LoginPage({
       next={next}
       notice={resolveNotice(first(params.error), first(params.notice))}
       emailSignIn={emailSignInEnabled()}
+      totpEnabled={totpEnabled()}
+      mfaRequired={first(params.mfa) === "1"}
     />
   );
 }

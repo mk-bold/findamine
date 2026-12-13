@@ -30,6 +30,23 @@ export function emailSignInEnabled(): boolean {
 }
 
 /**
+ * Authenticator app (TOTP) second factor. Off unless FINDAMINE_TOTP_ENABLED
+ * is exactly "1". With it off, Settings shows nothing new and no TOTP gate
+ * runs.
+ */
+export function totpEnabled(): boolean {
+  return process.env.FINDAMINE_TOTP_ENABLED === "1";
+}
+
+/**
+ * Who may enroll an authenticator app: everyone except a child. A child's
+ * account is managed by a parent or teacher.
+ */
+export function mayUseTotp(role: string): boolean {
+  return !passwordIsAdultManaged(role);
+}
+
+/**
  * Who may sign in with an emailed code: everyone except a child. A child's
  * account is looked after by a parent or teacher and signs in with a password
  * only.

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { postJson } from "@/app/login/auth-client";
 import { forgetPushDevice } from "@/lib/native/push";
 import { PASSWORD_LENGTH_HINT, PASSWORD_MIN_LENGTH, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/auth/password-rules";
+import TotpSetup from "@/components/settings/totp-setup";
 
 const INPUT_CLASS =
   "block w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm focus:bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition";
@@ -16,6 +17,7 @@ interface SignInMethods {
   enabled: true;
   password: { can_change: boolean };
   email_code?: { available: boolean };
+  totp?: { available: boolean };
 }
 
 function isSignInMethods(data: unknown): data is SignInMethods {
@@ -272,6 +274,8 @@ export default function SignInSection({ email }: { email: string }) {
           </p>
         </div>
       )}
+
+      {methods.totp?.available && <TotpSetup />}
 
       <SignOutEverywhere />
     </section>

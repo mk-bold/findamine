@@ -164,6 +164,7 @@ describe("what the Settings page is told", () => {
         enabled: true,
         password: { can_change: true },
         email_code: { available: false },
+        totp: { available: false },
       });
     }
   });
@@ -174,6 +175,7 @@ describe("what the Settings page is told", () => {
       enabled: true,
       password: { can_change: false },
       email_code: { available: false },
+      totp: { available: false },
     });
   });
 

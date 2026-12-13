@@ -95,6 +95,30 @@ export default function AdminUsersPage() {
     }
   }
 
+  async function removeMfa(u: UserRow) {
+    if (!window.confirm(`Remove authenticator app for ${u.email}? Only do this after verifying their identity.`)) return;
+    setBusyId(u.id);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/v1/admin/users/${u.id}/mfa`, { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { removed?: number; error?: string };
+      if (!res.ok) {
+        setActionError(`${u.email} was not changed: ${data.error || `request failed (${res.status})`}`);
+        return;
+      }
+      const count = data.removed ?? 0;
+      window.alert(
+        count > 0
+          ? `Removed authenticator app for ${u.email}.`
+          : `${u.email} did not have an authenticator app set up.`
+      );
+    } catch {
+      setActionError(`${u.email} was not changed: network error.`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <main className="mx-auto max-w-5xl px-4 py-4">
       <Link href="/admin" className="text-sm text-brand hover:underline mb-4 inline-block">
@@ -192,26 +216,37 @@ export default function AdminUsersPage() {
                             <span className="text-xs text-gray-400" title="Another admin must change your own account">
                               —
                             </span>
-                          ) : status === "active" ? (
-                            <button
-                              onClick={() =>
-                                updateUser(u, { status: "inactive" }, `Deactivate ${u.email}? Their status becomes "inactive".`)
-                              }
-                              disabled={busy}
-                              className="rounded-md border border-amber-300 px-2 py-1 text-xs text-amber-700 hover:bg-amber-50 disabled:opacity-50"
-                            >
-                              Deactivate
-                            </button>
                           ) : (
-                            <button
-                              onClick={() =>
-                                updateUser(u, { status: "active" }, `Set ${u.email} (currently ${status}) back to active?`)
-                              }
-                              disabled={busy}
-                              className="rounded-md border border-green-300 px-2 py-1 text-xs text-green-700 hover:bg-green-50 disabled:opacity-50"
-                            >
-                              Activate
-                            </button>
+                            <div className="flex flex-wrap gap-1.5">
+                              {status === "active" ? (
+                                <button
+                                  onClick={() =>
+                                    updateUser(u, { status: "inactive" }, `Deactivate ${u.email}? Their status becomes "inactive".`)
+                                  }
+                                  disabled={busy}
+                                  className="rounded-md border border-amber-300 px-2 py-1 text-xs text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                                >
+                                  Deactivate
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() =>
+                                    updateUser(u, { status: "active" }, `Set ${u.email} (currently ${status}) back to active?`)
+                                  }
+                                  disabled={busy}
+                                  className="rounded-md border border-green-300 px-2 py-1 text-xs text-green-700 hover:bg-green-50 disabled:opacity-50"
+                                >
+                                  Activate
+                                </button>
+                              )}
+                              <button
+                                onClick={() => removeMfa(u)}
+                                disabled={busy}
+                                className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                              >
+                                Reset MFA
+                              </button>
+                            </div>
                           )}
                         </td>
                       )}
