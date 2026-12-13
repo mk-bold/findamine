@@ -127,10 +127,18 @@ describe("GET /api/auth/confirm (opening the emailed link)", () => {
 });
 
 describe("POST /api/auth/confirm (pressing Confirm my email)", () => {
+  /**
+   * What a real browser sends when the button on /confirm-email is pressed.
+   * That page asks for no referrer, so the browser sends `Origin: null`, no
+   * Referer, and says "same-origin" in Sec-Fetch-Site. (Seen in Chromium on
+   * 2026-12-08. A plain `Origin: https://...` never comes from that page.)
+   */
+  const FROM_THE_CONFIRM_PAGE = { origin: "null", "sec-fetch-site": "same-origin" };
+
   function press(fields: Record<string, string>, headers: Record<string, string> = {}): NextRequest {
     return new NextRequest(`${ORIGIN}/api/auth/confirm`, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", origin: ORIGIN, ...headers },
+      headers: { "content-type": "application/x-www-form-urlencoded", ...FROM_THE_CONFIRM_PAGE, ...headers },
       body: new URLSearchParams(fields).toString(),
     });
   }
@@ -245,6 +253,41 @@ describe("POST /api/auth/confirm (pressing Confirm my email)", () => {
     expect(await outcome({})).toBe("link_invalid");
     // A cross-site Origin loses even with a friendly-looking Referer.
     expect(await outcome({ origin: "https://evil.example", referer: `${ORIGIN}/confirm-email` })).toBe("link_invalid");
+    // Our own origin, stated plainly, is enough by itself.
+    expect(await outcome({ origin: ORIGIN })).toBe("/dashboard");
+    expect(h.verifyOtp).toHaveBeenCalledTimes(3);
+  });
+
+  it("treats `Origin: null` as saying nothing, and lets the next header decide", async () => {
+    h.verifyOtp.mockResolvedValue({ error: null });
+    const outcome = async (headers: Record<string, string>) => {
+      const res = await confirmPress(
+        new NextRequest(`${ORIGIN}/api/auth/confirm`, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
+          body: new URLSearchParams({ token_hash: "tok", type: "signup" }).toString(),
+        })
+      );
+      const url = locationOf(res);
+      return url.searchParams.get("error") ?? url.pathname;
+    };
+
+    // The real button press.
+    expect(await outcome({ origin: "null", "sec-fetch-site": "same-origin" })).toBe("/dashboard");
+    // An older browser that sends a Referer but no Sec-Fetch-Site.
+    expect(await outcome({ origin: "null", referer: `${ORIGIN}/confirm-email?token_hash=tok` })).toBe("/dashboard");
+    expect(h.verifyOtp).toHaveBeenCalledTimes(2);
+
+    // Another site's form, whatever referrer policy it picked.
+    expect(await outcome({ origin: "null", "sec-fetch-site": "cross-site" })).toBe("link_invalid");
+    expect(await outcome({ origin: "null", "sec-fetch-site": "same-site" })).toBe("link_invalid");
+    expect(await outcome({ origin: "null", "sec-fetch-site": "none" })).toBe("link_invalid");
+    expect(await outcome({ origin: "null", referer: "https://evil.example/form" })).toBe("link_invalid");
+    // Sec-Fetch-Site still outranks a friendly-looking Referer.
+    expect(await outcome({ origin: "null", "sec-fetch-site": "cross-site", referer: `${ORIGIN}/confirm-email` })).toBe("link_invalid");
+    // Nothing to go on at all.
+    expect(await outcome({ origin: "null" })).toBe("link_invalid");
+    expect(await outcome({ origin: "NULL" })).toBe("link_invalid");
     expect(h.verifyOtp).toHaveBeenCalledTimes(2);
   });
 
