@@ -165,3 +165,35 @@ export async function sendPasswordResetEmail(opts: {
     }),
   });
 }
+
+/**
+ * Accounts a parent or teacher makes without an email get a made-up address
+ * at this domain. Nobody reads mail sent there.
+ */
+const PLACEHOLDER_EMAIL_DOMAIN = "@child.findamine.app";
+
+/** False for the made-up address of an account that has no email. */
+export function hasRealInbox(email: string): boolean {
+  return !email.trim().toLowerCase().endsWith(PLACEHOLDER_EMAIL_DOMAIN);
+}
+
+/**
+ * Sent after a password is changed in Settings. If the owner did not make the
+ * change, this is how they find out, and the button is the way back in.
+ */
+export async function sendPasswordChangedEmail(opts: { to: string; siteUrl: string }): Promise<SendResult> {
+  return sendEmail({
+    to: opts.to,
+    subject: "Your findamine password was changed",
+    html: authEmailHtml({
+      greeting: "Hi there,",
+      body: "The password for this findamine account was just changed in Settings. If that was you, there is nothing else to do.",
+      cta: "That wasn't me: reset my password",
+      url: `${opts.siteUrl}/forgot-password`,
+      code: null,
+      codeHint: "",
+      footnote:
+        "If you did not change your password, use the button above to choose a new one. Other devices are then signed out within an hour.",
+    }),
+  });
+}
