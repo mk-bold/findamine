@@ -18,7 +18,7 @@ function getResend(): Resend {
   return _resend;
 }
 
-const FROM_ADDRESS = process.env.EMAIL_FROM || "findamine <noreply@findamine.app>";
+const FROM_ADDRESS = process.env.EMAIL_FROM || "Findamine <no-reply@findamine.app>";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://findamine.app";
 
 /**
