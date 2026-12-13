@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardList, Copy, Check, ExternalLink } from "lucide-react";
+import { ClipboardList, Copy, Check, CloudUpload, ExternalLink } from "lucide-react";
 import { BackButton } from "@/components/ui/back-button";
-import { useStudySurveys, type StudyWave } from "@/components/study/use-study-surveys";
+import { useStudySurveys, type MarkDoneResult, type StudyWave } from "@/components/study/use-study-surveys";
+import { QUEUED_SURVEY_MESSAGE, pendingText, useOutboxPending } from "@/lib/offline/outbox-client";
 import { CONTACT_EMAIL } from "@/lib/constants/legal";
 import { notYetText } from "@/lib/research/qualtrics";
 import WithdrawControl from "@/components/study/withdraw-control";
@@ -16,6 +17,8 @@ import WithdrawControl from "@/components/study/withdraw-control";
  */
 export default function StudyPage() {
   const { state, openWave, markDone, reload } = useStudySurveys();
+  // Survey taps saved on this phone while it had no signal (lib/offline/outbox.ts).
+  const pendingSurvey = useOutboxPending().filter((i) => i.kind === "survey");
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-6">
@@ -62,12 +65,25 @@ export default function StudyPage() {
               Surveys open in your browser. Your Study ID is filled in for you. When you’re done, come back
               and tap “I finished it”.
             </p>
+            {pendingSurvey.length > 0 && (
+              <p role="status" className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                <CloudUpload aria-hidden="true" className="h-4 w-4 shrink-0 text-brand" />
+                {pendingText(pendingSurvey.length)}. It will send automatically when you have signal.
+              </p>
+            )}
             {state.waves.some((w) => w.status !== "not_assigned") ? (
               <ul className="divide-y divide-gray-100">
                 {state.waves
                   .filter((w) => w.status !== "not_assigned")
                   .map((w) => (
-                    <WaveRow key={w.wave} wave={w} findGated={state.findGated} onOpen={openWave} onDone={markDone} />
+                    <WaveRow
+                      key={w.wave}
+                      wave={w}
+                      findGated={state.findGated}
+                      onOpen={openWave}
+                      onDone={markDone}
+                      doneWaiting={pendingSurvey.some((i) => i.tag?.wave === w.wave && i.tag?.action === "marked_done")}
+                    />
                   ))}
               </ul>
             ) : (
@@ -139,12 +155,15 @@ function WaveRow({
   findGated,
   onOpen,
   onDone,
+  doneWaiting,
 }: {
   wave: StudyWave;
   /** Survey 2 and 3 open on finds for this participant (see notYetText). */
   findGated: boolean;
   onOpen: (w: StudyWave) => void;
-  onDone: (w: StudyWave) => Promise<boolean>;
+  onDone: (w: StudyWave) => Promise<MarkDoneResult>;
+  /** "I finished it" is saved on this phone and waiting for signal to send. */
+  doneWaiting: boolean;
 }) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -152,9 +171,9 @@ function WaveRow({
   async function done() {
     setSaving(true);
     setFailed(false);
-    const ok = await onDone(wave);
+    const result = await onDone(wave);
     setSaving(false);
-    if (!ok) setFailed(true);
+    if (result === "failed") setFailed(true);
   }
 
   return (
@@ -184,13 +203,13 @@ function WaveRow({
         <div className="mt-3">
           <button
             onClick={done}
-            disabled={saving}
+            disabled={saving || doneWaiting}
             className="min-h-11 rounded-lg border border-gray-200 px-4 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-60"
           >
-            {saving ? "Saving…" : "I finished it"}
+            {saving ? "Saving…" : doneWaiting ? "Saved on this phone" : "I finished it"}
           </button>
-          <p role="status" className="mt-1 text-xs text-red-600">
-            {failed ? "That didn’t save. Try again in a moment." : ""}
+          <p role="status" className={`mt-1 text-xs ${doneWaiting ? "text-gray-600" : "text-red-600"}`}>
+            {doneWaiting ? QUEUED_SURVEY_MESSAGE : failed ? "That didn’t save. Try again in a moment." : ""}
           </p>
         </div>
       )}

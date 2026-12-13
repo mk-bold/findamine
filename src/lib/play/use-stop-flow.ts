@@ -16,6 +16,11 @@ import { navigationAids } from "@/lib/play/navigation-help";
 import { maxAttemptsFor } from "@/lib/hunts/attempt-limits";
 import { isStopClosedMessage } from "@/lib/play/stop-closed";
 import type { AnswerFeedback, Find, HotCold, LocationConsent, StopStep } from "@/lib/play/play-types";
+import { getOutbox, useOutboxPending } from "@/lib/offline/outbox-client";
+
+const SUBMIT_FALLBACK = "Failed to submit answer";
+/** How long "Your saved answer was sent." stays up. */
+const DELIVERED_NOTE_MS = 6_000;
 
 export interface StopFlow extends GeoTracking, CheckIn {
   step: StopStep;
@@ -42,6 +47,12 @@ export interface StopFlow extends GeoTracking, CheckIn {
   privacyNotice: PrivacyNotice | null;
   closePrivacyNotice: () => void;
   submitting: boolean;
+  /** This stop's answer is saved on the phone, waiting for signal (lib/offline/outbox.ts). */
+  answerQueued: boolean;
+  /** A saved answer for this stop just reached the server. */
+  answerDelivered: boolean;
+  /** Everything waiting to send on this phone (answers and survey taps). */
+  pendingCount: number;
   finishing: boolean;
   uploadingPhoto: boolean;
   hints: StopHints;
@@ -111,6 +122,10 @@ export function useStopFlow(
   const challengeLoadingRef = useRef(false);
   const challengeRequestedForRef = useRef<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [answerDelivered, setAnswerDelivered] = useState(false);
+  const pending = useOutboxPending();
+  const answerQueued =
+    !!currentFind && pending.some((i) => i.kind === "answer" && i.tag?.findId === currentFind.id);
 
   const setError = useCallback((message: string | null) => setErrorState(message), []);
   const hints = useStopHints(huntId, currentFind, setError);
@@ -165,6 +180,7 @@ export function useStopFlow(
     setOutOfTries(false);
     setHotCold(null);
     setArrivedCelebrated(false);
+    setAnswerDelivered(false);
     resetHints();
     setGpsStatus("waiting");
     setErrorState(null);
@@ -238,20 +254,25 @@ export function useStopFlow(
   const onCheckedIn = useCallback(() => setStep("challenge"), []);
   const checkIn = useCheckIn({ huntId, currentFind, userPos, locationConsent, setError, onArrived: onCheckedIn });
 
-  const handleSubmitAnswer = useCallback(async () => {
-    if (!currentFind || !answer || submittingRef.current) return;
-    submittingRef.current = true;
-    setSubmitting(true);
-    setErrorState(null);
-
-    try {
-      const data = await postJsonStrict<Record<string, unknown>>(`/api/v1/play/${huntId}/answer`, {
-        find_id: currentFind.id,
-        answer,
-      });
+  /**
+   * Show the server's grading of an answer. `findId` is the stop it was for:
+   * an answer saved during a lost signal may arrive after the player has
+   * moved on, and then only the progress (stop done, points) is applied.
+   */
+  const applyAnswerResult = useCallback(
+    (findId: string, data: Record<string, unknown>) => {
       const resultFeedback = data.feedback as AnswerFeedback | null;
       const resultScore = data.score as number;
       const resultBreakdown = data.breakdown as Record<string, number> | null;
+
+      if (resetForFindRef.current !== findId) {
+        if (data.is_complete) {
+          setCompletedFinds((prev) => new Set([...prev, findId]));
+          if (typeof resultScore === "number" && !huntMeta.hide_scores) setSessionScore((s) => s + resultScore);
+          refreshStops().catch(() => undefined);
+        }
+        return;
+      }
 
       setFeedback(resultFeedback);
       setScore(resultScore);
@@ -264,7 +285,7 @@ export function useStopFlow(
       if (data.is_complete) {
         // A miss on the last try: the results screen says so.
         setOutOfTries(resultFeedback?.type !== "correct");
-        setCompletedFinds((prev) => new Set([...prev, currentFind.id]));
+        setCompletedFinds((prev) => new Set([...prev, findId]));
         void hapticSuccess();
         // Surface the payoff immediately — points land in the celebration, not
         // buried behind the optional photo step.
@@ -295,13 +316,69 @@ export function useStopFlow(
         // next stop reloads itself when the player reaches it.
         refreshStops().catch(() => undefined);
       }
+    },
+    [huntMeta.hide_scores, celebrate, setCompletedFinds, setSessionScore, refreshStops]
+  );
+
+  // Answers saved during a lost signal are sent by the outbox later (on
+  // reconnect, foreground, app load or its timer): show their result then.
+  const applyAnswerResultRef = useRef(applyAnswerResult);
+  useEffect(() => {
+    applyAnswerResultRef.current = applyAnswerResult;
+  }, [applyAnswerResult]);
+  useEffect(() => {
+    if (!huntId) return;
+    return getOutbox().subscribe((event) => {
+      if (event.type === "changed" || event.item.kind !== "answer") return;
+      const findId = event.item.tag?.findId;
+      if (!findId || event.item.tag?.huntId !== String(huntId)) return;
+      const current = resetForFindRef.current === findId;
+      if (event.type === "sent") {
+        applyAnswerResultRef.current(findId, (event.data ?? {}) as Record<string, unknown>);
+        if (current) setAnswerDelivered(true);
+      } else if (current) {
+        setErrorState(event.message || SUBMIT_FALLBACK);
+      }
+    });
+  }, [huntId]);
+
+  useEffect(() => {
+    if (!answerDelivered) return;
+    const timer = window.setTimeout(() => setAnswerDelivered(false), DELIVERED_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [answerDelivered]);
+
+  const handleSubmitAnswer = useCallback(async () => {
+    if (!currentFind || !answer || submittingRef.current) return;
+    const findId = currentFind.id;
+    // One answer at a time per stop: a saved one must reach the server first.
+    if (getOutbox().pending().some((i) => i.kind === "answer" && i.tag?.findId === findId)) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setErrorState(null);
+    setAnswerDelivered(false);
+
+    try {
+      // Tried now; with no signal (or a temporary server error) it is saved on
+      // the phone and sent automatically, with the same Idempotency-Key, so a
+      // retry is never graded as a second try.
+      const result = await getOutbox().send({
+        kind: "answer",
+        url: `/api/v1/play/${huntId}/answer`,
+        body: { find_id: findId, answer },
+        tag: { huntId: String(huntId), findId },
+      });
+      if (result.status === "sent") applyAnswerResult(findId, (result.data ?? {}) as Record<string, unknown>);
+      // The server refused it (a 4xx): its own message, as before.
+      else if (result.status === "rejected") setErrorState(result.message || SUBMIT_FALLBACK);
+      // "queued": answerQueued shows the saved-on-this-phone message.
     } catch (err) {
-      setErrorState(errorMessage(err, "Failed to submit answer"));
+      setErrorState(errorMessage(err, SUBMIT_FALLBACK));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [currentFind, huntId, answer, huntMeta.hide_scores, celebrate, setCompletedFinds, setSessionScore, refreshStops]);
+  }, [currentFind, huntId, answer, applyAnswerResult]);
 
   const handleCapturePhoto = useCallback(
     async (file: File) => {
@@ -376,6 +453,9 @@ export function useStopFlow(
     privacyNotice,
     closePrivacyNotice,
     submitting,
+    answerQueued,
+    answerDelivered,
+    pendingCount: pending.length,
     finishing,
     uploadingPhoto,
     hints,

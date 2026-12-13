@@ -1,10 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CircleAlert, RotateCcw, SatelliteDish, WifiOff, X } from "lucide-react";
+import { CircleAlert, CloudCheck, CloudUpload, RotateCcw, SatelliteDish, WifiOff, X } from "lucide-react";
 import { PermissionDeniedNotice } from "@/components/permissions/permission-primer";
 import { isWeakAccuracy } from "@/lib/play/proximity";
 import type { GpsStatus } from "@/lib/play/play-types";
+import { QUEUED_ANSWER_MESSAGE, pendingText } from "@/lib/offline/outbox-client";
 
 interface BannerProps {
   icon: ReactNode;
@@ -48,6 +49,31 @@ export function OfflineBanner() {
   return (
     <PlayBanner icon={<WifiOff className="h-6 w-6 text-[#9A3412]" aria-hidden="true" />}>
       You&apos;re offline. We&apos;ll keep checking where you are once you&apos;re back.
+    </PlayBanner>
+  );
+}
+
+/**
+ * Answers or survey taps saved on this phone while it had no signal. When
+ * this stop's answer is one of them, the banner says so plainly; otherwise
+ * it counts what is waiting. Both send on their own (lib/offline/outbox.ts).
+ */
+export function PendingSendBanner({ count, answerQueued }: { count: number; answerQueued: boolean }) {
+  if (count <= 0 && !answerQueued) return null;
+  const others = answerQueued ? count - 1 : count;
+  return (
+    <PlayBanner icon={<CloudUpload className="h-6 w-6 text-link" aria-hidden="true" />}>
+      {answerQueued ? QUEUED_ANSWER_MESSAGE : `${pendingText(others)}. It will send automatically when you have signal.`}
+      {answerQueued && others > 0 && <span className="block text-sm font-normal">Also {pendingText(others)}.</span>}
+    </PlayBanner>
+  );
+}
+
+/** A saved answer reached the server. */
+export function DeliveredBanner() {
+  return (
+    <PlayBanner icon={<CloudCheck className="h-6 w-6 text-juniper-deep" aria-hidden="true" />}>
+      Saved. Your answer reached the server.
     </PlayBanner>
   );
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { friendlyErrorMessage } from "@/lib/utils/friendly-error";
+import { clearOutbox } from "@/lib/offline/outbox-client";
 
 const CONFIRM_WORD = "DELETE";
 
@@ -62,6 +63,7 @@ export default function DeleteAccountSection({ role }: DeleteAccountSectionProps
         throw new Error(data.error || "We couldn't delete your account. Please try again.");
       }
       // The server already expired the session cookies; clear local state too.
+      clearOutbox();
       await createSupabaseBrowserClient()
         .auth.signOut({ scope: "local" })
         .catch(() => {});

@@ -128,7 +128,8 @@ export function ChallengeSheet({ huntId, stopNumber, find, flow, errorSlot }: Ch
         answer={answer}
         onAnswerChange={setAnswer}
         onSubmit={handleSubmitAnswer}
-        disabled={submitting}
+        // Locked while this stop's answer waits for signal: it sends on its own.
+        disabled={submitting || flow.answerQueued}
         huntId={huntId}
         findId={find?.id}
         showQuestion={!question}

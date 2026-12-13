@@ -21,6 +21,7 @@ import {
  *      ?notify=1 also posts the bell item for any open survey not yet announced.
  * POST { wave, action: "launched" | "marked_done", platform?, app_version? }
  *      Records that a link was opened, or that the participant says they finished.
+ *      marked_done on a survey already marked finished answers 200 and records nothing.
  */
 
 const ACTIONS = ["launched", "marked_done"] as const;
@@ -79,8 +80,13 @@ export async function POST(request: NextRequest) {
 
     const surveys = await getParticipantSurveys(user.id);
     if (!surveys) throw new ApiError(403, "Not taking part in the study");
-    // Only a wave that is open now can be launched or marked finished.
     const view = surveys.waves.find((w) => w.wave === wave);
+    // Marking a finished survey finished again is a no-op, not an error: the
+    // app's offline outbox repeats the tap when its first reply was lost.
+    if (action === "marked_done" && view?.status === "done") {
+      return Response.json({ ok: true, already_done: true });
+    }
+    // Only a wave that is open now can be launched or marked finished.
     if (!view || view.status !== "open") throw new ApiError(409, "That survey is not open");
 
     await recordQualtricsAction({

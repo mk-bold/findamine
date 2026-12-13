@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { sendPendingThenClear } from "@/lib/offline/outbox-client";
 
 interface SignOutButtonProps {
   className?: string;
@@ -21,6 +22,7 @@ export default function SignOutButton({ className, label = "Sign out" }: SignOut
     setWorking(true);
     setFailed(false);
     try {
+      await sendPendingThenClear();
       const { error } = await createSupabaseBrowserClient().auth.signOut();
       if (error) throw error;
     } catch {
