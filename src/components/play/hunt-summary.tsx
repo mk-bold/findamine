@@ -7,6 +7,7 @@ import { CountUp } from "@/components/ui/count-up";
 import type { HuntSummaryData } from "@/lib/play/play-types";
 import { NextHuntLink } from "@/components/play/next-hunt-link";
 import { HuntRatingPrompt } from "@/components/play/hunt-rating-prompt";
+import { communityPhaseDReady } from "@/lib/social/community-release";
 
 interface HuntSummaryProps {
   /** The finished hunt: after a first hunt the screen points to The Getaway. */
@@ -91,6 +92,11 @@ export function HuntSummary({ huntId, summary, totalStops, hideScores }: HuntSum
       <div className="min-h-8 flex-1" />
 
       {huntId && <NextHuntLink huntId={huntId} />}
+      {huntId && communityPhaseDReady() && (
+        <ButtonLink href={`/hunts/${huntId}/wrapup`} variant="light" size="xl" block className="mb-3">
+          View Campfire Wrap-Up &amp; Memory Board
+        </ButtonLink>
+      )}
       <ButtonLink href="/dashboard" variant="light" size="xl" block>
         Back to Home
       </ButtonLink>

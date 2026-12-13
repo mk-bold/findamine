@@ -35,6 +35,26 @@ async function assertCanManageAccommodations(
   throw new ApiError(403, "Forbidden");
 }
 
+async function teacherOverseesStudent(
+  supabase: Awaited<ReturnType<typeof createSupabaseServiceClient>>,
+  teacherId: string,
+  studentId: string
+): Promise<boolean> {
+  const { data: rosters } = await supabase
+    .from("rosters")
+    .select("id")
+    .eq("teacher_id", teacherId);
+  const rosterIds = (rosters || []).map((r) => r.id as string);
+  if (rosterIds.length === 0) return false;
+  const { data: member } = await supabase
+    .from("roster_members")
+    .select("id")
+    .in("roster_id", rosterIds)
+    .eq("user_id", studentId)
+    .maybeSingle();
+  return Boolean(member);
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
@@ -42,13 +62,11 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("user_id") || user.id;
+    const supabase = await createSupabaseServiceClient();
 
-    // Only teachers/admins can view other users' accommodations
-    if (userId !== user.id && !["teacher", "admin", "researcher"].includes(user.role)) {
+    if (userId !== user.id && !["admin", "researcher"].includes(user.role)) {
       if (user.role === "parent") {
-        // Parents can only view their own children's accommodations
-        const supabaseCheck = await createSupabaseServiceClient();
-        const { data: child } = await supabaseCheck
+        const { data: child } = await supabase
           .from("users")
           .select("id")
           .eq("id", userId)
@@ -57,12 +75,14 @@ export async function GET(request: NextRequest) {
         if (!child) {
           throw new ApiError(403, "Cannot view accommodations for a user who is not your child");
         }
+      } else if (user.role === "teacher") {
+        if (!(await teacherOverseesStudent(supabase, user.id, userId))) {
+          throw new ApiError(403, "Cannot view accommodations for a student outside your rosters");
+        }
       } else {
         throw new ApiError(403, "Cannot view other users' accommodations");
       }
     }
-
-    const supabase = await createSupabaseServiceClient();
 
     const { data } = await supabase
       .from("accommodations")

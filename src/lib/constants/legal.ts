@@ -31,6 +31,7 @@ export const LAST_UPDATED = "2026-12-04";
 
 export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/terms";
+export const MISSION_PATH = "/mission";
 
 /**
  * Version labels stored with every agreement (public.legal_acceptances,

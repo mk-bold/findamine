@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import {
   CREATOR_GUIDELINES_PATH,
+  MISSION_PATH,
   PRIVACY_PATH,
   REMOVAL_REQUEST_PATH,
   SAFETY_PATH,
@@ -13,6 +14,7 @@ import { FEEDBACK_PATH } from "@/lib/feedback/app-feedback";
 const LINK_CLASS = "inline-flex min-h-8 items-center hover:text-gray-700 hover:underline";
 
 const LINKS = [
+  { href: MISSION_PATH, label: "Mission" },
   { href: PRIVACY_PATH, label: "Privacy Policy" },
   { href: TERMS_PATH, label: "Terms of Use" },
   { href: SAFETY_PATH, label: "How to play safely" },
@@ -26,7 +28,7 @@ const COMPANY_URL = "https://agenticlearning.one";
 
 /**
  * Legal and safety footer for the signed-out screens (launch, sign in, sign
- * up, password reset, not found): privacy, terms, safety tips, creator
+ * up, password reset, not found): mission, privacy, terms, safety tips, creator
  * guidelines, the property-owner request form and the feedback form. Each link is at least 32px
  * tall so it is an easy tap target without making the text bigger. The row
  * wraps, centered, on narrow screens. A quiet line under the row names the
