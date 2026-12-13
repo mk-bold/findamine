@@ -7,11 +7,11 @@ import { logger } from "@/lib/utils/logger";
 /**
  * Cloudflare Turnstile: the "are you a person" check on the forms that create
  * an account or send an email to an address the visitor typed (sign-up, resend
- * my confirmation, forgot password).
+ * my confirmation, forgot password, email me a sign-in code).
  *
  * OFF unless both keys are set. With TURNSTILE_SECRET_KEY or
  * NEXT_PUBLIC_TURNSTILE_SITE_KEY missing, nothing here runs: no widget, no
- * call to Cloudflare, and the three routes behave exactly as before.
+ * call to Cloudflare, and the routes behave exactly as before.
  *
  * Settings (the names match Mark's other sites, which share one widget):
  *   NEXT_PUBLIC_TURNSTILE_SITE_KEY  the widget's public key
@@ -35,7 +35,7 @@ const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 export const TURNSTILE_TIMEOUT_MS = 3000;
 
 /** One per form. A token made for one form is refused on the others. */
-export type TurnstileAction = "signup" | "resend_confirmation" | "password_reset";
+export type TurnstileAction = "signup" | "resend_confirmation" | "password_reset" | "email_sign_in";
 
 export type TurnstileFailure = "no_token" | "timeout" | "error" | "rejected" | "hostname" | "action";
 export type TurnstileResult = { ok: true } | { ok: false; reason: TurnstileFailure };
@@ -48,7 +48,7 @@ export interface TurnstileConfig {
   reportOnly: TurnstileReportOnly;
 }
 
-/** The body field the three forms send the token in. */
+/** The body field the forms send the token in. */
 export const TURNSTILE_TOKEN_FIELD = "turnstile_token";
 
 /** A token of a believable shape. Says nothing about whether it is valid. */

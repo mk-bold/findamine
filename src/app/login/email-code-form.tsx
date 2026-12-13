@@ -12,7 +12,8 @@ import {
 import { AUTH_INPUT_CLASS } from "./auth-shell";
 
 /**
- * "email" confirms a new account (from a signup or a resent magic-link email);
+ * "email" confirms a new account (from a signup or a resent magic-link email)
+ * or signs in with an emailed sign-in code;
  * "recovery" signs in from a password-reset email.
  */
 export type EmailCodePurpose = "email" | "recovery";
@@ -27,6 +28,8 @@ interface EmailCodeFormProps {
   failureHint?: React.ReactNode;
   /** Focus the code box on mount (when it appears after a tap). */
   autoFocus?: boolean;
+  /** Words on the button. Default: "Continue" for a reset, "Confirm my account" otherwise. */
+  submitLabel?: string;
 }
 
 /** Re-enable the button if the page has not navigated away by then. */
@@ -38,7 +41,7 @@ const NAVIGATION_GRACE_MS = 5000;
  * them in the app. It is the same one-time token as the link, so using either
  * one spends both.
  */
-export default function EmailCodeForm({ email, purpose, onVerified, failureHint, autoFocus }: EmailCodeFormProps) {
+export default function EmailCodeForm({ email, purpose, onVerified, failureHint, autoFocus, submitLabel }: EmailCodeFormProps) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -102,7 +105,7 @@ export default function EmailCodeForm({ email, purpose, onVerified, failureHint,
         </div>
       )}
       <Button type="submit" block disabled={loading}>
-        {loading ? "Checking..." : purpose === "recovery" ? "Continue" : "Confirm my account"}
+        {loading ? "Checking..." : submitLabel ?? (purpose === "recovery" ? "Continue" : "Confirm my account")}
       </Button>
     </form>
   );

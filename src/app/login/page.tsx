@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/services/auth-emails";
+import { emailSignInEnabled } from "@/lib/auth/sign-in-settings";
 import LoginForm, { type LoginNotice } from "./login-form";
 import SignOutButton from "./sign-out-button";
 
@@ -13,6 +14,7 @@ function first(value: Param): string | undefined {
 
 function resolveNotice(error: string | undefined, notice: string | undefined): LoginNotice {
   if (notice === "confirmed") return "confirmed";
+  if (error === "signin_link_invalid") return "signin_link_invalid";
   if (error === "confirm_link_invalid" || error === "link_invalid") return "link_invalid";
   if (error === "auth_callback_failed") return "callback_failed";
   return null;
@@ -89,5 +91,11 @@ export default async function LoginPage({
     );
   }
 
-  return <LoginForm next={next} notice={resolveNotice(first(params.error), first(params.notice))} />;
+  return (
+    <LoginForm
+      next={next}
+      notice={resolveNotice(first(params.error), first(params.notice))}
+      emailSignIn={emailSignInEnabled()}
+    />
+  );
 }

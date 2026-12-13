@@ -1,6 +1,11 @@
 import { NextRequest } from "next/server";
 import { ApiError, errorResponse, getAuthUser } from "@/lib/utils/api-auth";
-import { passwordIsAdultManaged, signInSettingsEnabled } from "@/lib/auth/sign-in-settings";
+import {
+  emailSignInEnabled,
+  mayUseEmailSignIn,
+  passwordIsAdultManaged,
+  signInSettingsEnabled,
+} from "@/lib/auth/sign-in-settings";
 
 /**
  * What the "Ways to sign in" part of Settings should show for this person.
@@ -18,6 +23,8 @@ export async function GET(request: NextRequest) {
     return Response.json({
       enabled: true,
       password: { can_change: !passwordIsAdultManaged(user.role) },
+      // Signing in with an emailed code has its own switch.
+      email_code: { available: emailSignInEnabled() && mayUseEmailSignIn(user.role) },
     });
   } catch (error) {
     return errorResponse(error);

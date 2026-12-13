@@ -15,6 +15,7 @@ const QUIET_BUTTON_CLASS =
 interface SignInMethods {
   enabled: true;
   password: { can_change: boolean };
+  email_code?: { available: boolean };
 }
 
 function isSignInMethods(data: unknown): data is SignInMethods {
@@ -261,6 +262,16 @@ export default function SignInSection({ email }: { email: string }) {
           </p>
         )}
       </div>
+
+      {methods.email_code?.available && (
+        <div>
+          <h3 className="text-sm font-semibold text-gray-900">Emailed code</h3>
+          <p className="mt-1 text-sm text-gray-600">
+            You can also sign in without your password. On the sign-in page, choose &ldquo;Email me a sign-in
+            code&rdquo; and we&apos;ll send one to <strong className="break-all">{email}</strong>.
+          </p>
+        </div>
+      )}
 
       <SignOutEverywhere />
     </section>

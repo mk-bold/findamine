@@ -59,6 +59,27 @@ export function buildAuthConfirmUrl(
 /** Query parameter marking an emailed link as asked for from the phone app. */
 export const FROM_APP_PARAM = "app";
 
+/**
+ * Query parameter marking an emailed link as a sign-in link, not a
+ * confirmation link. Both are Supabase "magiclink" tokens. The mark only
+ * picks the words the person reads, so adding or removing it by hand gains
+ * nothing.
+ */
+export const SIGN_IN_INTENT_PARAM = "intent";
+export const SIGN_IN_INTENT = "signin";
+
+/** The link in a "sign in with an emailed code" message. */
+export function buildSignInUrl(
+  siteUrl: string,
+  tokenHash: string,
+  next: string,
+  authUserId: string,
+  fromApp = false
+): string {
+  const url = buildAuthConfirmUrl(siteUrl, tokenHash, "magiclink", next, authUserId, fromApp);
+  return `${url}&${SIGN_IN_INTENT_PARAM}=${SIGN_IN_INTENT}`;
+}
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -98,17 +119,20 @@ function authEmailHtml(opts: {
   code: string | null;
   codeHint: string;
   footnote: string;
+  /** Put the code above the button, for a message where the code comes first. */
+  codeFirst?: boolean;
 }): string {
+  const codeBlock = opts.code ? codeBlockHtml(opts.code, opts.codeHint) : "";
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
       <p style="color: #4B5563; font-size: 14px; line-height: 1.6;">${opts.greeting}</p>
-      <p style="color: #4B5563; font-size: 14px; line-height: 1.6;">${opts.body}</p>
+      <p style="color: #4B5563; font-size: 14px; line-height: 1.6;">${opts.body}</p>${opts.codeFirst ? codeBlock : ""}
       <div style="margin: 24px 0;">
         <a href="${escapeHtml(opts.url)}"
            style="display: inline-block; background-color: #0EA5E9; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: 600;">
           ${opts.cta}
         </a>
-      </div>${opts.code ? codeBlockHtml(opts.code, opts.codeHint) : ""}
+      </div>${opts.codeFirst ? "" : codeBlock}
       <p style="color: #9CA3AF; font-size: 12px; line-height: 1.6;">${opts.footnote}</p>
       <hr style="border: none; border-top: 1px solid #E5E7EB; margin: 24px 0;" />
       <p style="color: #9CA3AF; font-size: 11px;">findamine — GPS scavenger hunts</p>
@@ -194,6 +218,38 @@ export async function sendPasswordChangedEmail(opts: { to: string; siteUrl: stri
       codeHint: "",
       footnote:
         "If you did not change your password, use the button above to choose a new one. Other devices are then signed out within an hour.",
+    }),
+  });
+}
+
+/**
+ * Sent when someone asks to sign in with an emailed code. The code comes
+ * first: it works on the website and in the phone app. The button is the same
+ * one-time token, so using either one spends both.
+ */
+export async function sendSignInEmail(opts: {
+  to: string;
+  signInUrl: string;
+  /** Supabase's email_otp for the same token as the link. */
+  code?: string | null;
+}): Promise<SendResult> {
+  const code = displayableEmailCode(opts.code);
+  return sendEmail({
+    to: opts.to,
+    subject: "Your findamine sign-in code",
+    html: authEmailHtml({
+      greeting: "Hi there,",
+      body: code
+        ? "Someone asked to sign in to this findamine account without a password. Type this code on the sign-in page, or use the button below."
+        : "Someone asked to sign in to this findamine account without a password. Use the button below to sign in.",
+      cta: "Sign in to findamine",
+      url: opts.signInUrl,
+      code,
+      codeHint: "Your sign-in code:",
+      codeFirst: true,
+      footnote: code
+        ? "The code and the button work once and expire in 1 hour. If you did not ask for this, you can ignore this email. Your password has not changed."
+        : "This button works once and expires in 1 hour. If you did not ask for this, you can ignore this email. Your password has not changed.",
     }),
   });
 }

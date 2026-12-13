@@ -160,13 +160,35 @@ describe("what the Settings page is told", () => {
   it("lets an adult and a teen change their own password", async () => {
     for (const role of ["adult", "teen", "parent", "teacher"]) {
       signedInAs(role);
-      expect(await (await methods()).json()).toEqual({ enabled: true, password: { can_change: true } });
+      expect(await (await methods()).json()).toEqual({
+        enabled: true,
+        password: { can_change: true },
+        email_code: { available: false },
+      });
     }
   });
 
   it("does not offer a child a password change", async () => {
     signedInAs("child");
-    expect(await (await methods()).json()).toEqual({ enabled: true, password: { can_change: false } });
+    expect(await (await methods()).json()).toEqual({
+      enabled: true,
+      password: { can_change: false },
+      email_code: { available: false },
+    });
+  });
+
+  it("lists the emailed code only when that setting is on too, and never for a child", async () => {
+    vi.stubEnv("FINDAMINE_EMAIL_SIGNIN_ENABLED", "1");
+    for (const role of ["adult", "teen", "parent", "teacher"]) {
+      signedInAs(role);
+      expect((await (await methods()).json()).email_code).toEqual({ available: true });
+    }
+    signedInAs("child");
+    expect((await (await methods()).json()).email_code).toEqual({ available: false });
+
+    vi.stubEnv("FINDAMINE_EMAIL_SIGNIN_ENABLED", "true");
+    signedInAs("adult");
+    expect((await (await methods()).json()).email_code).toEqual({ available: false });
   });
 });
 

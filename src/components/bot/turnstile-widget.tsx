@@ -33,7 +33,7 @@ export const HUMAN_CHECK_UNSUPPORTED_MESSAGE =
   "This browser can't run the check that you're a person. Please update it or try another browser.";
 
 /** Must match TurnstileAction in src/lib/bot/turnstile.ts. */
-export type HumanCheckAction = "signup" | "resend_confirmation" | "password_reset";
+export type HumanCheckAction = "signup" | "resend_confirmation" | "password_reset" | "email_sign_in";
 
 export type HumanCheckResult =
   /** `token` is absent when the check is off on this build. */
