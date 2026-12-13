@@ -13,7 +13,7 @@ export default async function LeaderboardPage() {
           Leaderboard
         </h1>
         <p className="mt-1 text-base text-themed-muted">
-          See where you stand — then go climb.
+          See where you stand, then go climb.
         </p>
       </header>
       {/* Only admins and researchers are offered real names. */}

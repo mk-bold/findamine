@@ -161,7 +161,7 @@ export default function Leaderboard({ huntId, canShowRealNames = false }: Leader
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-[family-name:var(--font-display)] text-lg font-semibold text-themed-text flex items-center gap-2 text-balance">
             <Trophy className="w-5 h-5 text-brand-dark" aria-hidden="true" />
-            {huntId ? "Hunt Leaderboard" : "Leaderboard"}
+            {huntId ? "Hunt Leaderboard" : "Top explorers"}
           </h3>
           <span className="text-sm text-secondary flex items-center gap-1.5 font-medium">
             <span className="w-2 h-2 rounded-full bg-secondary motion-safe:animate-pulse" aria-hidden="true" />

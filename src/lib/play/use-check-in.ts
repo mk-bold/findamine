@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { getCurrentLocation, locationSupported } from "@/lib/native/geolocation";
 import { errorMessage, postJsonStrict, safeFetch } from "@/lib/play/play-api";
 import { interpretCheckIn, type PhotoCheckInReason } from "@/lib/play/check-in";
 import { isChildAccount } from "@/lib/play/child-account";
+import { freshPosition } from "@/lib/play/fresh-fix";
 import { clearLegStart } from "@/lib/play/leg-start";
 import type { UserPosition } from "@/lib/play/use-geo-tracking";
 import type { Find, LocationConsent } from "@/lib/play/play-types";
@@ -25,22 +25,6 @@ export interface CheckIn {
   handleCheckIn: () => Promise<void>;
   handlePhotoCheckIn: (file: File) => Promise<void>;
   cancelPhotoCheckIn: () => void;
-}
-
-/**
- * A fresh, high-accuracy fix for the tap, or null. No fallback to the last
- * tracked position: it may be from before the player walked away. Null sends
- * the player to the photo check-in instead.
- */
-async function freshPosition(consent: LocationConsent): Promise<UserPosition | null> {
-  // Without consent from the primer, asking now would raise the OS prompt cold.
-  if (consent !== "granted" || !locationSupported()) return null;
-  try {
-    const fix = await getCurrentLocation({ enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
-    return { lat: fix.latitude, lng: fix.longitude, accuracy: fix.accuracy };
-  } catch {
-    return null;
-  }
 }
 
 /**
