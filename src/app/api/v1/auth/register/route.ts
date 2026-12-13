@@ -19,6 +19,7 @@ import {
 } from "@/lib/utils/registration";
 import { logger } from "@/lib/utils/logger";
 import { isLongEnoughPassword, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/auth/password-rules";
+import { requireHuman, TURNSTILE_TOKEN_FIELD } from "@/lib/bot/turnstile";
 import { recordLegalAcceptances, type LegalAcceptanceInput } from "@/lib/legal/records";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/constants/legal";
 import { minorBindingMetadata, termsBindingForAccount } from "@/lib/legal/age-assurance";
@@ -194,6 +195,10 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
   // Resolve before creating anything so a misconfigured deploy leaves no orphans.
   const siteUrl = resolveSiteUrl(request.nextUrl.origin);
   const supabase = await createSupabaseServiceClient();
+  // The "are you a person" check (off unless its keys are set). After the
+  // form is valid, so a typo does not use up the visitor's one-time token, and
+  // before the inbox limit, so a script with no token cannot spend it.
+  await requireHuman(request, body[TURNSTILE_TOKEN_FIELD], "signup");
   // Counted only once the form is valid: from here on every attempt can put a
   // message in this inbox, whoever is asking.
   await registerEmailLimiter.checkKey(emailRateLimitKey(email));
