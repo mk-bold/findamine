@@ -8,6 +8,7 @@ import { restartOnboardingTour } from "@/components/layout/onboarding";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 import DeleteAccountSection from "./delete-account-section";
 import { NotificationSettings } from "@/components/settings/notification-settings";
+import { MascotPicker } from "@/components/play/mascot";
 
 export default function SettingsPage() {
   const [user, setUser] = useState<{ display_name: string; email: string; role: string } | null>(null);
@@ -213,6 +214,8 @@ export default function SettingsPage() {
       </div>
 
       {/* Every platform; holds the iOS push opt-in in the iOS app. */}
+      <MascotPicker />
+
       <NotificationSettings role={user.role} />
 
       <section
