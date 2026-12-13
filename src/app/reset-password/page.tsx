@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { NETWORK_ERROR_MESSAGE, describePasswordUpdateError } from "@/app/login/auth-client";
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/app/login/auth-shell";
 import { isPhoneBrowserOutsideApp } from "@/lib/native/user-agent";
+import { PASSWORD_LENGTH_HINT, PASSWORD_MIN_LENGTH, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/auth/password-rules";
 
 const backToSignIn = (
   <p>
@@ -17,8 +18,6 @@ const backToSignIn = (
     </Link>
   </p>
 );
-
-const MIN_PASSWORD_LENGTH = 8;
 
 type LinkStatus = "checking" | "ready" | "invalid" | "done";
 
@@ -71,8 +70,8 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      setError(PASSWORD_TOO_SHORT_MESSAGE);
       return;
     }
 
@@ -196,11 +195,11 @@ export default function ResetPasswordPage() {
             type="password"
             required
             autoComplete="new-password"
-            minLength={MIN_PASSWORD_LENGTH}
+            minLength={PASSWORD_MIN_LENGTH}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={AUTH_INPUT_CLASS}
-            placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+            placeholder={PASSWORD_LENGTH_HINT}
           />
         </div>
 

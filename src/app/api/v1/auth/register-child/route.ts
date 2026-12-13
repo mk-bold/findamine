@@ -18,6 +18,7 @@ import { recordLegalAcceptances } from "@/lib/legal/records";
 import { CHILD_SUPERVISION_VERSION } from "@/lib/constants/legal";
 import { logger } from "@/lib/utils/logger";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
+import { isLongEnoughPassword, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/auth/password-rules";
 import { bandForUser } from "@/lib/utils/age-band";
 import {
   NON_PARTICIPANT_DEFAULTS_KEY,
@@ -54,6 +55,11 @@ export async function POST(request: NextRequest) {
 
     if (!display_name) {
       throw new ApiError(400, "Display name is required for child accounts");
+    }
+    // A password is optional here (a random one is set when none is sent).
+    // One the adult chooses follows the same rule as everyone else's.
+    if (password !== undefined && password !== null && password !== "" && !isLongEnoughPassword(password)) {
+      throw new ApiError(400, PASSWORD_TOO_SHORT_MESSAGE);
     }
     // Child accounts get the strict filter (teens created here are filtered at
     // the same level: a parent/teacher is choosing the name for a minor).

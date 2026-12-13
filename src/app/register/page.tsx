@@ -11,6 +11,7 @@ import EmailCodeForm from "@/app/login/email-code-form";
 import { safeNextPath } from "@/lib/utils/safe-next-path";
 import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
+import { PASSWORD_LENGTH_HINT, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-rules";
 
 type Outcome = { resent: boolean; referralApplied: boolean | null };
 
@@ -246,11 +247,11 @@ function RegisterForm() {
             id="password"
             type="password"
             required
-            minLength={8}
+            minLength={PASSWORD_MIN_LENGTH}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={AUTH_INPUT_CLASS}
-            placeholder="At least 8 characters"
+            placeholder={PASSWORD_LENGTH_HINT}
           />
         </div>
 

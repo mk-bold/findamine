@@ -208,6 +208,24 @@ describe("POST /api/v1/auth/register", () => {
     expect(h.service.auth.admin.generateLink).not.toHaveBeenCalled();
   });
 
+  it("refuses a new password under 10 characters before creating anything", async () => {
+    install();
+    for (const password of ["123456789", "eight-ch", 1234567890, ""]) {
+      const res = await register(post("/api/v1/auth/register", { ...ADULT, password }));
+      expect(res.status).toBe(400);
+    }
+    const res = await register(post("/api/v1/auth/register", { ...ADULT, password: "nine-char" }));
+    expect((await res.json()).error).toBe("Password must be at least 10 characters");
+    expect(h.service.auth.admin.generateLink).not.toHaveBeenCalled();
+  });
+
+  it("accepts a password of exactly 10 characters", async () => {
+    install({ users: [NO_PROFILE, { data: { id: "u1", email: ADULT.email, display_name: "Ana", role: "adult" }, error: null }] });
+    h.service.auth.admin.generateLink.mockResolvedValue(freshLink("tok"));
+    const res = await register(post("/api/v1/auth/register", { ...ADULT, password: "ten-chars!" }));
+    expect(res.status).toBe(201);
+  });
+
   it("refuses a full name longer than 120 characters", async () => {
     install();
     const res = await register(post("/api/v1/auth/register", { ...ADULT, full_name: "x".repeat(121) }));
