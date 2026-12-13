@@ -225,7 +225,9 @@ export function profileLinksFor(
     ...(ADMIN_ROLES.includes(role)
       ? [{ href: "/admin", label: "Admin", description: "Research and moderation tools", icon: "admin" as const }]
       : []),
+    { href: "/feedback?type=idea", label: "Suggest a feature", description: "Recommend a game or learning idea", icon: "feedback" },
     { href: "/feedback", label: "Send feedback", description: "Something broken? An idea? Tell us", icon: "feedback" },
+    { href: "/research", label: "Research & design", description: "The science behind Findamine", icon: "policy" },
     { href: "/privacy", label: "Privacy Policy", icon: "policy" },
     { href: "/terms", label: "Terms of Use", icon: "terms" },
   ];

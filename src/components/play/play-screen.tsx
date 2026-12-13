@@ -1,12 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Compass, MapPinned } from "lucide-react";
 import { useGoogleMaps } from "@/components/maps/use-google-maps";
 import { PlayMap } from "@/components/play/play-map";
 import { PlayHud } from "@/components/play/play-hud";
 import { HINT_COSTS, readScoringVersion } from "@/lib/hunts/scoring-version";
 import { ProximityPanel } from "@/components/play/proximity-panel";
+import { HeadsUpToggleButton, HeadsUpTransitOverlay } from "@/components/play/heads-up-transit";
 import { ErrorBanner, GpsBanners, OfflineBanner, PlayBanner } from "@/components/play/play-banners";
 import { ThumbZone } from "@/components/play/thumb-zone";
 import { ChallengeSheet } from "@/components/play/challenge-sheet";
@@ -15,6 +16,8 @@ import { PrimeStep, ReadyGate, ReadingCheckStep } from "@/components/play/steps/
 import { ClueBoard } from "@/components/play/clue-board";
 import { useWakeLock } from "@/lib/play/use-wake-lock";
 import { useHeatHaptics, useOnlineStatus } from "@/lib/play/use-play-feedback";
+import { useHeadsUpTransit } from "@/lib/play/use-heads-up-transit";
+import { bearingDegrees } from "@/lib/play/proximity";
 import { useTicker } from "@/lib/play/use-ticker";
 import { NAVIGATION_HELP_PLAY_NOTES, navigationAids } from "@/lib/play/navigation-help";
 import type { PlaySession } from "@/lib/play/use-play-session";
@@ -77,6 +80,15 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
   const target =
     place && place.latitude != null && place.longitude != null ? { lat: place.latitude, lng: place.longitude } : null;
   const meterReading = aids.meter ? hotCold : null;
+  const [headsUpMode, setHeadsUpMode] = useState(false);
+  const headsUpActive = headsUpMode && navigating && granted && gpsOk && !boardOpen;
+  const transitBearing = userPos && target ? bearingDegrees(userPos, target) : null;
+  const { audioEnabled, toggleAudio } = useHeadsUpTransit({
+    active: headsUpActive,
+    zone: meterReading?.zone,
+    distanceLabel: meterReading?.distanceLabel,
+    bearing: transitBearing,
+  });
 
   useWakeLock(true);
   useHeatHaptics(navigating ? meterReading?.zone : null);
@@ -118,6 +130,9 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
         {navigating && granted && gpsOk && aids.meter && (
           <ProximityPanel hotCold={meterReading} gpsStatus={gpsStatus} userPos={userPos} target={target} />
         )}
+        {navigating && granted && gpsOk && !headsUpActive && !boardOpen && (
+          <HeadsUpToggleButton onEnable={() => setHeadsUpMode(true)} />
+        )}
         {/* Says why an aid is missing: with the clue, and in place of the meter on Hard. */}
         {(step === "clue" || (navigating && !aids.meter)) && helpNote && (
           <PlayBanner icon={<Compass className="h-6 w-6 text-link" aria-hidden="true" />}>{helpNote}</PlayBanner>
@@ -134,7 +149,21 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
         )}
       </div>
 
-      {(step === "clue" || navigating) && !boardOpen && <ThumbZone find={currentFind} flow={flow} />}
+      {(step === "clue" || navigating) && !boardOpen && !headsUpActive && <ThumbZone find={currentFind} flow={flow} />}
+
+      {headsUpActive && (
+        <HeadsUpTransitOverlay
+          stopNumber={stopNumber}
+          totalStops={finds.length}
+          hotCold={meterReading}
+          gpsStatus={gpsStatus}
+          userPos={userPos}
+          target={target}
+          audioEnabled={audioEnabled}
+          onToggleAudio={toggleAudio}
+          onExit={() => setHeadsUpMode(false)}
+        />
+      )}
 
       {boardOpen && (
         <ClueBoard

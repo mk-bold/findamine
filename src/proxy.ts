@@ -25,8 +25,9 @@ const CONSENT_ALLOWED_PATHS = [
   "/safety",
   "/creators/guidelines",
   "/removal-request",
-  // App feedback: anyone can tell us something is broken, signed in or not.
+  // App feedback & research: anyone can read how Findamine is designed or share an idea.
   "/feedback",
+  "/research",
 ];
 
 /** Matches BLOCKED_STATUSES in src/lib/utils/api-auth.ts. */

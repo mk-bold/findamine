@@ -278,7 +278,7 @@
   --heat-hot-tint: #3B2219;
 }
 
-:is(html[data-look="teen-night"], html:has([data-look-root="teen-night"])) :is(.bg-gray-800) { background-color: #1F2937; }
+:is(html[data-look="teen-night"], html:has([data-look-root="teen-night"])) :is(.bg-gray-800, .hover\:bg-gray-800:hover) { background-color: #1F2937; }
 :is(html[data-look="teen-night"], html:has([data-look-root="teen-night"])) :is(.bg-gray-900, .hover\:bg-gray-900:hover) { background-color: #0A0D18; }
 :is(html[data-look="teen-night"], html:has([data-look-root="teen-night"])) :is(.bg-green-600) { background-color: #15803D; }
 :is(html[data-look="teen-night"], html:has([data-look-root="teen-night"])) :is(.bg-red-600) { background-color: #DC2626; }
@@ -439,7 +439,7 @@
     --heat-cold-tint: #15243C;
     --heat-hot-tint: #3B2219;
   }
-  :is(html[data-look="teen"], html:has([data-look-root="teen"])) :is(.bg-gray-800) { background-color: #1F2937; }
+  :is(html[data-look="teen"], html:has([data-look-root="teen"])) :is(.bg-gray-800, .hover\:bg-gray-800:hover) { background-color: #1F2937; }
   :is(html[data-look="teen"], html:has([data-look-root="teen"])) :is(.bg-gray-900, .hover\:bg-gray-900:hover) { background-color: #0A0D18; }
   :is(html[data-look="teen"], html:has([data-look-root="teen"])) :is(.bg-green-600) { background-color: #15803D; }
   :is(html[data-look="teen"], html:has([data-look-root="teen"])) :is(.bg-red-600) { background-color: #DC2626; }

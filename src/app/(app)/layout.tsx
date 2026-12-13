@@ -96,9 +96,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       privacyFriction = assigned === "low" || assigned === "high" ? assigned : null;
     }
 
-    // The stored age band came with the profile lookup.
+    // The stored age band came with the profile lookup, and birth date
+    // advances the skin automatically at 13 (Pulse) and 18 (Field Guide).
     if (profile) {
-      ageBand = bandForUser(data?.effective_band, profile.role);
+      ageBand = bandForUser(data?.effective_band, profile.role, data?.date_of_birth);
 
       // Anyone outside the study starts private-leaning instead of with an
       // empty map (which is enforced as "everyone"). Skips enrolled users.
