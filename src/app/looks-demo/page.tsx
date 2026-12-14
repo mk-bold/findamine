@@ -880,6 +880,73 @@ export default function LooksDemoPage() {
               )}
             </motion.div>
           </AnimatePresence>
+
+          {/* Coordinated Pilot Set (Tool: Media Generator + Research: App UI & UX Design) */}
+          <section
+            aria-label="Media Generator Pilot Set"
+            className="mt-6 w-full max-w-md rounded-2xl p-4"
+            style={{ backgroundColor: t.card, border: `1px solid ${t.border}` }}
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: t.muted }}>
+              New Pilot Media Set (FM-01–FM-03 Compliant)
+            </div>
+            <p className="mt-1 text-xs" style={{ color: t.muted }}>
+              Recraft V3 WebP sprites (30–69 KB), stationary SVG arrival beat, and 8s 9:16 Heads-Up onboarding clip.
+            </p>
+            <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+              <div className="rounded-xl p-2" style={{ border: `1px solid ${t.border}` }}>
+                <img
+                  src="/looks/pilot/sprite_explorer_sprout.webp"
+                  alt="Explorer Sprout pilot sprite"
+                  className="mx-auto h-14 w-14 object-contain"
+                />
+                <div className="mt-1 text-[10px] font-semibold">Explorer</div>
+              </div>
+              <div className="rounded-xl p-2" style={{ border: `1px solid ${t.border}` }}>
+                <img
+                  src="/looks/pilot/sprite_pulse_solis.webp"
+                  alt="Pulse Solis pilot sprite"
+                  className="mx-auto h-14 w-14 object-contain"
+                />
+                <div className="mt-1 text-[10px] font-semibold">Pulse</div>
+              </div>
+              <div className="rounded-xl p-2" style={{ border: `1px solid ${t.border}` }}>
+                <img
+                  src="/looks/pilot/sprite_field_guide_emblem.webp"
+                  alt="Field Guide woodcut emblem"
+                  className="mx-auto h-14 w-14 object-contain"
+                />
+                <div className="mt-1 text-[10px] font-semibold">Field Guide</div>
+              </div>
+              <div className="rounded-xl p-2" style={{ border: `1px solid ${t.border}` }}>
+                <img
+                  src="/looks/pilot/arrival_trail_burst.svg"
+                  alt="Stationary arrival celebration SVG"
+                  className="mx-auto h-14 w-14 object-contain"
+                />
+                <div className="mt-1 text-[10px] font-semibold">Arrival Beat</div>
+              </div>
+            </div>
+            <div className="mt-3 overflow-hidden rounded-xl" style={{ border: `1px solid ${t.border}` }}>
+              <video
+                src="/looks/pilot/findamine_onboarding_9x16.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+                controls
+                className="mx-auto max-h-64 w-auto rounded-lg"
+              >
+                <track
+                  kind="captions"
+                  src="/looks/pilot/findamine_onboarding_9x16.vtt"
+                  srcLang="en"
+                  label="English"
+                  default
+                />
+              </video>
+            </div>
+          </section>
         </div>
       </div>
     </MotionConfig>

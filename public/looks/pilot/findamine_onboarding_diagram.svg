@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1100" viewBox="0 0 720 1100" role="img" aria-labelledby="onb-t onb-d">
+  <title id="onb-t">Findamine 2-Step Trail Onboarding</title>
+  <desc id="onb-d">Two-step mobile onboarding showing read-only top 25% HUD and lower-45% one-thumb Start Walking action zone.</desc>
+  <rect x="0" y="0" width="720" height="1100" fill="#FCFBF9" />
+  <g class="diagram-node" data-node-id="hud_top">
+    <rect class="node-outer" x="60" y="60" width="600" height="220" rx="20" fill="#F8FAFC" stroke="#1E293B" stroke-width="3" />
+    <text x="360" y="145" text-anchor="middle" font-size="28" font-weight="700" fill="#0F172A">Top 25%: Eyes-Up Trail HUD</text>
+    <text x="360" y="195" text-anchor="middle" font-size="22" fill="#334155">Read-only distance + 40px sprite badge. Zero clutter while walking.</text>
+  </g>
+  <g class="diagram-node" data-node-id="thumb_bottom">
+    <rect class="node-outer" x="60" y="620" width="600" height="340" rx="24" fill="#ECFDF5" stroke="#065F46" stroke-width="3.5" />
+    <text x="360" y="720" text-anchor="middle" font-size="30" font-weight="700" fill="#065F46">Lower 45%: One-Thumb Action Zone</text>
+    <text x="360" y="775" text-anchor="middle" font-size="22" fill="#1E293B">Tap Start Walking or Scan Clue (44x44pt+ targets)</text>
+    <rect x="160" y="830" width="400" height="76" rx="16" fill="#065F46" />
+    <text x="360" y="878" text-anchor="middle" font-size="26" font-weight="700" fill="#FFFFFF">Start Walking</text>
+  </g>
+  <g class="diagram-edge" data-edge-id="e_flow" data-source="hud_top" data-target="thumb_bottom">
+    <path class="edge-shaft" d="M 360,280 L 360,608" fill="none" stroke="#1D4ED8" stroke-width="4" stroke-linecap="butt" />
+    <polygon class="edge-arrowhead" points="360,620 350,602 370,602" fill="#1D4ED8" />
+  </g>
+</svg>

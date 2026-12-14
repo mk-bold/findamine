@@ -1,0 +1,600 @@
+{
+  "schema_version": "1.2.0",
+  "generator": "media-generator@1.0.0",
+  "updated_at": "2026-12-14T20:58:40.467851+00:00",
+  "images": {
+    "sprite_explorer_sprout.png": {
+      "asset_id": "sprite_explorer_sprout",
+      "exemplar_id": "social_editorial_concept",
+      "claim_key": null,
+      "alt_text": "Sprout trail companion sprite for Explorer (under 13) look: warm forest-green and amber storybook character.",
+      "track": "track2_raster_illustration",
+      "consumer": "social_media",
+      "width": 1024,
+      "height": 1024,
+      "aspect_ratio": "1:1",
+      "sha256": "a6a56c52e240be60e634838add84826e32b7bba94b2c915e977e72823e605548",
+      "adapter": "recraft_v3",
+      "conceptual_disclosure": true,
+      "qa_disposition": "PASS_WITH_NONBLOCKING_NOTES"
+    },
+    "sprite_pulse_solis.png": {
+      "asset_id": "sprite_pulse_solis",
+      "exemplar_id": "social_editorial_concept",
+      "claim_key": null,
+      "alt_text": "Solis collectible trail badge sprite for Pulse (13-17) look: geometric amber sunbird emblem.",
+      "track": "track2_raster_illustration",
+      "consumer": "social_media",
+      "width": 1024,
+      "height": 1024,
+      "aspect_ratio": "1:1",
+      "sha256": "a69a212a1eecaf9279a5734a1cc31377d58dee74752b39352612c421c19acbc8",
+      "adapter": "recraft_v3",
+      "conceptual_disclosure": true,
+      "qa_disposition": "PASS"
+    },
+    "sprite_field_guide_emblem.png": {
+      "asset_id": "sprite_field_guide_emblem",
+      "exemplar_id": "social_editorial_concept",
+      "claim_key": null,
+      "alt_text": "Field Guide (18+) cartographic trail emblem: high-contrast charcoal compass rose and juniper ridge.",
+      "track": "track2_raster_illustration",
+      "consumer": "social_media",
+      "width": 1024,
+      "height": 1024,
+      "aspect_ratio": "1:1",
+      "sha256": "8a4107fef05ead661cf5ca9cf00e25e5f1501cc1408ece3ed725c3e3e4562df3",
+      "adapter": "recraft_v3",
+      "conceptual_disclosure": true,
+      "qa_disposition": "PASS"
+    },
+    "findamine_onboarding_9x16.mp4": {
+      "asset_id": "findamine_onboarding_9x16",
+      "exemplar_id": "social_short_explainer_video",
+      "claim_key": null,
+      "alt_text": "Two-step mobile onboarding clip showing eyes-up top HUD and lower-45% one-thumb Start Walking zone.",
+      "track": "track2_short_video",
+      "consumer": "social_media",
+      "width": 720,
+      "height": 1280,
+      "aspect_ratio": "9:16",
+      "sha256": "187eb3f21886c6dbbcb1e73dea095413bd5d24210ac064fbd9f3ebe9f305d6c2",
+      "adapter": "svg_whiteboard_stroke_draw(disabled)",
+      "conceptual_disclosure": false,
+      "qa_disposition": "PASS",
+      "me:name": "Findamine One-Thumb Onboarding",
+      "me:duration": "8",
+      "duration_seconds": 8,
+      "duration_display": "00:08"
+    }
+  },
+  "assets": [
+    {
+      "asset_id": "sprite_pulse_solis",
+      "fileref": "sprite_pulse_solis.png",
+      "track": "track2_raster_illustration",
+      "consumer": "social_media",
+      "exemplar_id": "social_editorial_concept",
+      "alt_text": "Solis collectible trail badge sprite for Pulse (13-17) look: geometric amber sunbird emblem.",
+      "text_equivalent": "",
+      "conceptual_disclosure": true,
+      "style_dna": "linkedin_bold_tufte",
+      "diagram_type": "editorial_photo",
+      "output_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/sprite_pulse_solis.png",
+      "sha256": "a69a212a1eecaf9279a5734a1cc31377d58dee74752b39352612c421c19acbc8",
+      "width": 1024,
+      "height": 1024,
+      "aspect_ratio": "1:1",
+      "adapter": "recraft_v3",
+      "pacing_beats": [],
+      "storyline_ids": [],
+      "canonical_terms": [],
+      "qa_receipt": {
+        "inspected_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/sprite_pulse_solis.png",
+        "sha256": "a69a212a1eecaf9279a5734a1cc31377d58dee74752b39352612c421c19acbc8",
+        "consumer": "social_media",
+        "track": "track2_raster_illustration",
+        "width": 1024,
+        "height": 1024,
+        "aspect_ratio": 1.0,
+        "disposition": "PASS",
+        "inspection_scales": [
+          "whole_composition",
+          "100_percent",
+          "target_display_size"
+        ],
+        "editable_geometry_checked": false,
+        "rendered_pixel_checked": true,
+        "accessibility_checked": true,
+        "outer_whitespace_audit": {
+          "width": 1024,
+          "height": 1024,
+          "canvas_ratio": 1.0,
+          "content_box": [
+            11,
+            35,
+            1022,
+            1024
+          ],
+          "content_ratio": 1.022245,
+          "margins": {
+            "left": 0.010742,
+            "top": 0.03418,
+            "right": 0.001953,
+            "bottom": 0.0
+          },
+          "content_area_fraction": 0.953559,
+          "uniform_border_candidate": true,
+          "status": "PASS"
+        },
+        "geometry_metrics": {},
+        "contrast_metrics": {
+          "primary_ink_on_canvas": 17.74,
+          "secondary_ink_on_canvas": 10.31,
+          "accent_title_on_accent_fill": 9.52,
+          "wcag_aa_threshold": 4.5,
+          "passes_wcag_aa": true
+        },
+        "cvd_grayscale_audit": {
+          "grayscale_contrast_span": 0.9532,
+          "grayscale_std": 0.2812,
+          "grayscale_readable": true,
+          "red_green_ambiguous_area_frac": 0.0011,
+          "protanopia_contrast_span": 0.959,
+          "deuteranopia_contrast_span": 0.9609,
+          "tritanopia_contrast_span": 0.9232,
+          "cvd_safe": true
+        },
+        "anti_ai_tell_audit": {
+          "anti_ai_craft_score": 100,
+          "tells_flagged": [],
+          "min_body_font_px": null,
+          "min_body_font_ratio": null,
+          "distinct_card_roles_count": 0,
+          "max_recommended_hues": 99,
+          "max_outer_margin_fraction": 0.0342,
+          "pixel_forensics": {
+            "neon_cyan_purple_area_frac": 0.0,
+            "neon_ai_gradient_slop_detected": false,
+            "micro_texture_energy": 0.28808,
+            "over_smoothed_plastic_surface_tell": false
+          }
+        },
+        "scidiag_rubric": {
+          "diagram_type": "editorial_photo",
+          "label": "Conceptual / Documentary Editorial Illustration",
+          "focus_checks": [
+            "Zero garbled embedded micro-text; fills destination canvas without dead borders",
+            "Authentic natural lighting/texture without glossy AI clich\u00e9s",
+            "Conceptual disclosure attached in caption/manifest"
+          ],
+          "max_distinct_card_hues": 99
+        },
+        "tufte_checks": {},
+        "storyline_alignment": {},
+        "blocking_defects": [],
+        "nonblocking_notes": [],
+        "three_family_required": false,
+        "three_family_lanes": {
+          "openai": {
+            "family": "openai",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          },
+          "anthropic": {
+            "family": "anthropic",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          },
+          "google": {
+            "family": "google",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          }
+        },
+        "vlm_temperature_enforced": 0.0,
+        "checked_at": "2026-12-14T20:58:17.241838+00:00"
+      },
+      "created_at": "2026-12-14T20:58:17.241864+00:00"
+    },
+    {
+      "asset_id": "sprite_field_guide_emblem",
+      "fileref": "sprite_field_guide_emblem.png",
+      "track": "track2_raster_illustration",
+      "consumer": "social_media",
+      "exemplar_id": "social_editorial_concept",
+      "alt_text": "Field Guide (18+) cartographic trail emblem: high-contrast charcoal compass rose and juniper ridge.",
+      "text_equivalent": "",
+      "conceptual_disclosure": true,
+      "style_dna": "misq_editorial",
+      "diagram_type": "editorial_photo",
+      "output_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/sprite_field_guide_emblem.png",
+      "sha256": "8a4107fef05ead661cf5ca9cf00e25e5f1501cc1408ece3ed725c3e3e4562df3",
+      "width": 1024,
+      "height": 1024,
+      "aspect_ratio": "1:1",
+      "adapter": "recraft_v3",
+      "pacing_beats": [],
+      "storyline_ids": [],
+      "canonical_terms": [],
+      "qa_receipt": {
+        "inspected_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/sprite_field_guide_emblem.png",
+        "sha256": "8a4107fef05ead661cf5ca9cf00e25e5f1501cc1408ece3ed725c3e3e4562df3",
+        "consumer": "social_media",
+        "track": "track2_raster_illustration",
+        "width": 1024,
+        "height": 1024,
+        "aspect_ratio": 1.0,
+        "disposition": "PASS",
+        "inspection_scales": [
+          "whole_composition",
+          "100_percent",
+          "target_display_size"
+        ],
+        "editable_geometry_checked": false,
+        "rendered_pixel_checked": true,
+        "accessibility_checked": true,
+        "outer_whitespace_audit": {
+          "width": 1024,
+          "height": 1024,
+          "canvas_ratio": 1.0,
+          "content_box": [
+            44,
+            27,
+            984,
+            995
+          ],
+          "content_ratio": 0.971074,
+          "margins": {
+            "left": 0.042969,
+            "top": 0.026367,
+            "right": 0.039062,
+            "bottom": 0.02832
+          },
+          "content_area_fraction": 0.867767,
+          "uniform_border_candidate": true,
+          "status": "PASS"
+        },
+        "geometry_metrics": {},
+        "contrast_metrics": {
+          "primary_ink_on_canvas": 17.74,
+          "secondary_ink_on_canvas": 10.31,
+          "accent_title_on_accent_fill": 9.52,
+          "wcag_aa_threshold": 4.5,
+          "passes_wcag_aa": true
+        },
+        "cvd_grayscale_audit": {
+          "grayscale_contrast_span": 0.826,
+          "grayscale_std": 0.283,
+          "grayscale_readable": true,
+          "red_green_ambiguous_area_frac": 0.0,
+          "protanopia_contrast_span": 0.8738,
+          "deuteranopia_contrast_span": 0.8916,
+          "tritanopia_contrast_span": 0.8065,
+          "cvd_safe": true
+        },
+        "anti_ai_tell_audit": {
+          "anti_ai_craft_score": 100,
+          "tells_flagged": [],
+          "min_body_font_px": null,
+          "min_body_font_ratio": null,
+          "distinct_card_roles_count": 0,
+          "max_recommended_hues": 99,
+          "max_outer_margin_fraction": 0.043,
+          "pixel_forensics": {
+            "neon_cyan_purple_area_frac": 0.0,
+            "neon_ai_gradient_slop_detected": false,
+            "micro_texture_energy": 0.32958,
+            "over_smoothed_plastic_surface_tell": false
+          }
+        },
+        "scidiag_rubric": {
+          "diagram_type": "editorial_photo",
+          "label": "Conceptual / Documentary Editorial Illustration",
+          "focus_checks": [
+            "Zero garbled embedded micro-text; fills destination canvas without dead borders",
+            "Authentic natural lighting/texture without glossy AI clich\u00e9s",
+            "Conceptual disclosure attached in caption/manifest"
+          ],
+          "max_distinct_card_hues": 99
+        },
+        "tufte_checks": {},
+        "storyline_alignment": {},
+        "blocking_defects": [],
+        "nonblocking_notes": [],
+        "three_family_required": false,
+        "three_family_lanes": {
+          "openai": {
+            "family": "openai",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          },
+          "anthropic": {
+            "family": "anthropic",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          },
+          "google": {
+            "family": "google",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          }
+        },
+        "vlm_temperature_enforced": 0.0,
+        "checked_at": "2026-12-14T20:58:22.065123+00:00"
+      },
+      "created_at": "2026-12-14T20:58:22.065148+00:00"
+    },
+    {
+      "asset_id": "findamine_onboarding_9x16",
+      "fileref": "findamine_onboarding_9x16.mp4",
+      "track": "track2_short_video",
+      "consumer": "social_media",
+      "exemplar_id": "social_short_explainer_video",
+      "alt_text": "Two-step mobile onboarding clip showing eyes-up top HUD and lower-45% one-thumb Start Walking zone.",
+      "text_equivalent": "",
+      "conceptual_disclosure": false,
+      "source_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/findamine_onboarding_diagram.svg",
+      "output_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/findamine_onboarding_9x16.mp4",
+      "sha256": "187eb3f21886c6dbbcb1e73dea095413bd5d24210ac064fbd9f3ebe9f305d6c2",
+      "width": 720,
+      "height": 1280,
+      "aspect_ratio": "9:16",
+      "adapter": "svg_whiteboard_stroke_draw(disabled)",
+      "me:name": "Findamine One-Thumb Onboarding",
+      "me:duration": "8",
+      "duration_seconds": 8,
+      "duration_display": "00:08",
+      "pacing_beats": [
+        {
+          "step": 1,
+          "title": "1. Keep Eyes Up While Walking",
+          "duration_seconds": 3.95,
+          "focus_node_ids": [
+            "hud_top"
+          ],
+          "focus_edge_ids": [],
+          "caption": "Top bar stays read-only with zero clutter while you walk.",
+          "word_timestamps_count": 0
+        },
+        {
+          "step": 2,
+          "title": "2. Tap Start Walking in the Thumb Zone",
+          "duration_seconds": 4.45,
+          "focus_node_ids": [
+            "thumb_bottom"
+          ],
+          "focus_edge_ids": [],
+          "caption": "Every action sits in the lower thumb zone for easy one-hand reach.",
+          "word_timestamps_count": 0
+        }
+      ],
+      "captions_text": "Top bar stays read-only with zero clutter while you walk. Every action sits in the lower thumb zone for easy one-hand reach.",
+      "storyline_ids": [],
+      "canonical_terms": [],
+      "qa_receipt": {
+        "inspected_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/findamine_onboarding_9x16.mp4",
+        "sha256": "187eb3f21886c6dbbcb1e73dea095413bd5d24210ac064fbd9f3ebe9f305d6c2",
+        "consumer": "social_media",
+        "track": "track2_short_video",
+        "width": 1280,
+        "height": 720,
+        "aspect_ratio": 1.7778,
+        "disposition": "PASS",
+        "inspection_scales": [
+          "whole_composition",
+          "100_percent",
+          "target_display_size"
+        ],
+        "editable_geometry_checked": false,
+        "rendered_pixel_checked": true,
+        "accessibility_checked": true,
+        "outer_whitespace_audit": {},
+        "geometry_metrics": {},
+        "contrast_metrics": {
+          "primary_ink_on_canvas": 17.74,
+          "secondary_ink_on_canvas": 10.31,
+          "accent_title_on_accent_fill": 9.52,
+          "wcag_aa_threshold": 4.5,
+          "passes_wcag_aa": true
+        },
+        "cvd_grayscale_audit": {},
+        "anti_ai_tell_audit": {},
+        "scidiag_rubric": {
+          "diagram_type": "multi_level_theory",
+          "label": "Multi-Level Causal Theory Model",
+          "focus_checks": [
+            "Clear visual separation between background/grand theories and focal theoretical extension",
+            "Explicit directional causal arrows with hypothesis IDs and polarities (+ / - / moderation)",
+            "Neutral baseline cards vs. single focal accent hue (no rainbow per-card colors)",
+            "Consistent construct labels matching canonical terminology lock"
+          ],
+          "max_distinct_card_hues": 3
+        },
+        "tufte_checks": {},
+        "storyline_alignment": {},
+        "blocking_defects": [],
+        "nonblocking_notes": [],
+        "three_family_required": false,
+        "three_family_lanes": {
+          "openai": {
+            "family": "openai",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          },
+          "anthropic": {
+            "family": "anthropic",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          },
+          "google": {
+            "family": "google",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          }
+        },
+        "vlm_temperature_enforced": 0.0,
+        "checked_at": "2026-12-14T20:58:24.734827+00:00"
+      },
+      "created_at": "2026-12-14T20:58:24.734959+00:00"
+    },
+    {
+      "asset_id": "sprite_explorer_sprout",
+      "fileref": "sprite_explorer_sprout.png",
+      "track": "track2_raster_illustration",
+      "consumer": "social_media",
+      "exemplar_id": "social_editorial_concept",
+      "alt_text": "Sprout trail companion sprite for Explorer (under 13) look: warm forest-green and amber storybook character.",
+      "text_equivalent": "",
+      "conceptual_disclosure": true,
+      "style_dna": "textbook_ctml_warm",
+      "diagram_type": "editorial_photo",
+      "output_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/sprite_explorer_sprout.png",
+      "sha256": "a6a56c52e240be60e634838add84826e32b7bba94b2c915e977e72823e605548",
+      "width": 1024,
+      "height": 1024,
+      "aspect_ratio": "1:1",
+      "adapter": "recraft_v3",
+      "pacing_beats": [],
+      "storyline_ids": [],
+      "canonical_terms": [],
+      "qa_receipt": {
+        "inspected_file": "/Users/markkeith/dev/findamine-journal/public/looks/pilot/sprite_explorer_sprout.png",
+        "sha256": "a6a56c52e240be60e634838add84826e32b7bba94b2c915e977e72823e605548",
+        "consumer": "social_media",
+        "track": "track2_raster_illustration",
+        "width": 1024,
+        "height": 1024,
+        "aspect_ratio": 1.0,
+        "disposition": "PASS_WITH_NONBLOCKING_NOTES",
+        "inspection_scales": [
+          "whole_composition",
+          "100_percent",
+          "target_display_size"
+        ],
+        "editable_geometry_checked": false,
+        "rendered_pixel_checked": true,
+        "accessibility_checked": true,
+        "outer_whitespace_audit": {
+          "width": 1024,
+          "height": 1024,
+          "canvas_ratio": 1.0,
+          "content_box": [
+            88,
+            37,
+            935,
+            987
+          ],
+          "content_ratio": 0.891579,
+          "margins": {
+            "left": 0.085938,
+            "top": 0.036133,
+            "right": 0.086914,
+            "bottom": 0.036133
+          },
+          "content_area_fraction": 0.767374,
+          "uniform_border_candidate": true,
+          "status": "REVIEW"
+        },
+        "geometry_metrics": {},
+        "contrast_metrics": {
+          "primary_ink_on_canvas": 17.74,
+          "secondary_ink_on_canvas": 10.31,
+          "accent_title_on_accent_fill": 9.52,
+          "wcag_aa_threshold": 4.5,
+          "passes_wcag_aa": true
+        },
+        "cvd_grayscale_audit": {
+          "grayscale_contrast_span": 0.8719,
+          "grayscale_std": 0.2353,
+          "grayscale_readable": true,
+          "red_green_ambiguous_area_frac": 0.0003,
+          "protanopia_contrast_span": 0.8354,
+          "deuteranopia_contrast_span": 0.8212,
+          "tritanopia_contrast_span": 0.8872,
+          "cvd_safe": true
+        },
+        "anti_ai_tell_audit": {
+          "anti_ai_craft_score": 80,
+          "tells_flagged": [
+            "excessive_outer_whitespace"
+          ],
+          "min_body_font_px": null,
+          "min_body_font_ratio": null,
+          "distinct_card_roles_count": 0,
+          "max_recommended_hues": 3,
+          "max_outer_margin_fraction": 0.0869,
+          "pixel_forensics": {
+            "neon_cyan_purple_area_frac": 0.0,
+            "neon_ai_gradient_slop_detected": false,
+            "micro_texture_energy": 0.19374,
+            "over_smoothed_plastic_surface_tell": false
+          }
+        },
+        "scidiag_rubric": {
+          "diagram_type": "multi_level_theory",
+          "label": "Multi-Level Causal Theory Model",
+          "focus_checks": [
+            "Clear visual separation between background/grand theories and focal theoretical extension",
+            "Explicit directional causal arrows with hypothesis IDs and polarities (+ / - / moderation)",
+            "Neutral baseline cards vs. single focal accent hue (no rainbow per-card colors)",
+            "Consistent construct labels matching canonical terminology lock"
+          ],
+          "max_distinct_card_hues": 3
+        },
+        "tufte_checks": {},
+        "storyline_alignment": {},
+        "blocking_defects": [],
+        "nonblocking_notes": [
+          "Outer whitespace review trigger (8.7% margin, content_area=76.7%); verify breathing room at destination size.",
+          "Outer whitespace is excessive (max_margin=8.7%, content_area=76.7%); tighten margins so the visual fills the canvas cleanly without losing breathing room."
+        ],
+        "three_family_required": false,
+        "three_family_lanes": {
+          "openai": {
+            "family": "openai",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          },
+          "anthropic": {
+            "family": "anthropic",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          },
+          "google": {
+            "family": "google",
+            "status": "not_required",
+            "saw_rendered_pixels": false,
+            "blockers": [],
+            "notes": []
+          }
+        },
+        "vlm_temperature_enforced": 0.0,
+        "checked_at": "2026-12-14T20:58:40.467129+00:00"
+      },
+      "created_at": "2026-12-14T20:58:10.481078+00:00"
+    }
+  ]
+}
