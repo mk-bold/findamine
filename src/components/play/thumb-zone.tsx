@@ -9,6 +9,7 @@ import { ClueCard } from "@/components/play/clue-card";
 import { ReportProblem } from "@/components/play/report-problem";
 import { PhotoPicker } from "@/components/native/photo-picker";
 import { AiPhotoCheckGate } from "@/components/play/ai-photo-check-gate";
+import { HeadsUpToggleButton } from "@/components/play/heads-up-transit";
 import { PHOTO_CHECK_IN_COPY } from "@/lib/play/check-in";
 import type { Find } from "@/lib/play/play-types";
 import type { StopFlow } from "@/lib/play/use-stop-flow";
@@ -16,6 +17,7 @@ import type { StopFlow } from "@/lib/play/use-stop-flow";
 interface ThumbZoneProps {
   find: Find | undefined;
   flow: StopFlow;
+  onEnableHeadsUp?: () => void;
 }
 
 /**
@@ -28,7 +30,7 @@ interface ThumbZoneProps {
  * GPS arrival still opens the challenge on its own (useGeoTracking). When GPS
  * can't confirm the player, a photo check-in card takes the button's place.
  */
-export function ThumbZone({ find, flow }: ThumbZoneProps) {
+export function ThumbZone({ find, flow, onEnableHeadsUp }: ThumbZoneProps) {
   const { step, locationConsent, setLocationConsent, handleCheckIn, handleClueRead, hints, photoCheckIn } = flow;
   const [checkingIn, setCheckingIn] = useState(false);
   const navigating = step === "navigate";
@@ -115,6 +117,7 @@ export function ThumbZone({ find, flow }: ThumbZoneProps) {
         </Button>
       )}
       {/* Hidden while the primer is up, so the primer's only way on is Continue. */}
+      {navigating && !primerUp && onEnableHeadsUp && <HeadsUpToggleButton onEnable={onEnableHeadsUp} />}
       {navigating && !primerUp && checkInControl}
     </div>
   );

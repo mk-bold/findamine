@@ -141,3 +141,17 @@ Every feature below is designed to ship behind `src/lib/services/randomization.t
 4. **Thread Division of Labor:**
    * **`App: Findamine`** (this workspace) owns **engineering architecture, UI/UX, mobile/emulator QA, and PRs**.
    * **[Findamine Research](t3-thread://v2/cf2f78fe-e5f4-46b9-9e5b-efbbea74c52c/mcp:69a6d0c7-3227-4704-a9e9-16cd5c00b89a)** owns **all ongoing literature searches, theory validation, citation verification, and RCT/efficacy evaluation** (monthly lit updates arrive on the 1st of each month).
+   * **[Research: App UI & UX Design](t3-thread://v2/cf2f78fe-e5f4-46b9-9e5b-efbbea74c52c/mcp:51ec87e4-ccbd-4a42-ab2d-32e4f871e681)** owns cross-app UI/UX theory (`THEORY_CONTRACT.json`) and empirical design rules (`FM-01`–`FM-03`).
+
+---
+
+## 5. Gate 4 Empirically Validated UI/UX Rules (`FM-01`–`FM-03`)
+
+Received from [Research: App UI & UX Design](t3-thread://v2/cf2f78fe-e5f4-46b9-9e5b-efbbea74c52c/mcp:51ec87e4-ccbd-4a42-ab2d-32e4f871e681) (`/Users/markkeith/.t3/projects/orchestration/research/app_ui_ux/THEORY_CONTRACT.json`):
+
+1. **`FM-01` — Progressive Challenge Ramp with Non-Punitive Recovery:**
+   * Dynamically scale difficulty to maintain the 70–85% flow band (`W4242883546`, `W4285389990`); provide hint/recovery paths (`Pure Discovery` vs. `Teamwork Assist`) that preserve streak dignity without coercive paywalls or variable-ratio dark patterns (`W3137377860`, FTC Dark Patterns).
+2. **`FM-02` — One-Thumb Ergonomic Action Zone:**
+   * Anchor all primary game actions, hints, and feedback pills in the lower 45% thumb-arc (`ThumbZone`, bottom controls in `HeadsUpTransitOverlay`); keep the top 25% strictly read-only for score/progress state (`PlayHud`, `ProximityPanel`). Enforce `>=44x44pt` touch targets with `>=8pt` spacing (WCAG 2.2 / Apple HIG). *(Follow-up: relocate `HeadsUpToggleButton` from the top HUD stack into the lower thumb-arc.)*
+3. **`FM-03` — Immediate Dual-Channel Micro-Feedback:**
+   * Pair visual state transitions (`<150ms`) with optional haptic/audio cues (`useHeatHaptics`, `useHeadsUpTransit`); never block next-turn input with modal celebration overlays.

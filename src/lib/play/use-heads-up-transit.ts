@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { heatLevel } from "@/lib/native/haptics";
+import { hapticImpact, heatLevel } from "@/lib/native/haptics";
 import { compassWord, heatDisplay } from "@/lib/play/proximity";
 
 interface UseHeadsUpTransitOptions {
@@ -69,6 +69,7 @@ export function useHeadsUpTransit({ active, zone, distanceLabel, bearing }: UseH
   const lastSpokenAtRef = useRef<number>(0);
 
   const toggleAudio = useCallback(() => {
+    void hapticImpact("light");
     setAudioEnabled((prev) => {
       const next = !prev;
       if (next) {
@@ -79,6 +80,13 @@ export function useHeadsUpTransit({ active, zone, distanceLabel, bearing }: UseH
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    if (active) {
+      void hapticImpact("light");
+      if (audioEnabled) playTone(493.88);
+    }
+  }, [active, audioEnabled]);
 
   useEffect(() => {
     if (!active || !audioEnabled) return;

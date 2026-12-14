@@ -17,10 +17,10 @@ export function HeadsUpToggleButton({ onEnable }: HeadsUpToggleButtonProps) {
     <button
       type="button"
       onClick={onEnable}
-      className="inline-flex min-h-[44px] items-center justify-center gap-2 self-start rounded-full border border-ink/15 bg-white/95 px-4 py-2 text-sm font-bold text-ink shadow-sm backdrop-blur transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-ink/15 bg-white/95 px-4 py-2.5 text-sm font-bold text-ink shadow-sm backdrop-blur transition duration-100 active:scale-[0.98] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       <Eye className="h-4 w-4 text-juniper-deep" aria-hidden="true" />
-      <span>Heads-Up Transit</span>
+      <span>Heads-Up Transit (Audio + Haptic)</span>
     </button>
   );
 }
@@ -63,18 +63,11 @@ export function HeadsUpTransitOverlay({
       aria-label="Heads-up outdoor transit"
       className="fixed inset-0 z-30 flex flex-col justify-between bg-ink px-6 pt-[calc(24px+env(safe-area-inset-top))] pb-[calc(28px+env(safe-area-inset-bottom))] text-white"
     >
-      <div className="flex items-center justify-between gap-3">
+      {/* Top 25%: strictly read-only progress state (FM-02) */}
+      <div className="flex items-center justify-center">
         <span className="inline-flex min-h-[36px] items-center rounded-full border border-white/20 bg-white/10 px-3.5 text-xs font-bold uppercase tracking-wider text-white/90">
           Eyes Up &middot; Stop {stopNumber} of {totalStops}
         </span>
-        <button
-          type="button"
-          onClick={onExit}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          <MapIcon className="h-4 w-4" aria-hidden="true" />
-          <span>Show Map</span>
-        </button>
       </div>
 
       <div className="mx-auto flex max-w-sm flex-col items-center text-center">
@@ -109,11 +102,12 @@ export function HeadsUpTransitOverlay({
         </p>
       </div>
 
+      {/* Lower 45% one-thumb action zone with >=44px targets and >=8pt gap (FM-02, FM-03) */}
       <div className="mx-auto flex w-full max-w-sm flex-col gap-3">
         <button
           type="button"
           onClick={onToggleAudio}
-          className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl bg-white px-5 text-base font-bold text-ink shadow-sm transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl bg-white px-5 text-base font-bold text-ink shadow-sm transition duration-100 active:scale-[0.98] hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           {audioEnabled ? (
             <>
@@ -126,6 +120,14 @@ export function HeadsUpTransitOverlay({
               <span>Audio &amp; Voice Cues: Muted</span>
             </>
           )}
+        </button>
+        <button
+          type="button"
+          onClick={onExit}
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-5 text-sm font-bold text-white transition duration-100 active:scale-[0.98] hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <MapIcon className="h-4 w-4" aria-hidden="true" />
+          <span>Show Map</span>
         </button>
       </div>
     </section>

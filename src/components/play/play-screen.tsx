@@ -7,7 +7,7 @@ import { PlayMap } from "@/components/play/play-map";
 import { PlayHud } from "@/components/play/play-hud";
 import { HINT_COSTS, readScoringVersion } from "@/lib/hunts/scoring-version";
 import { ProximityPanel } from "@/components/play/proximity-panel";
-import { HeadsUpToggleButton, HeadsUpTransitOverlay } from "@/components/play/heads-up-transit";
+import { HeadsUpTransitOverlay } from "@/components/play/heads-up-transit";
 import { DeliveredBanner, ErrorBanner, GpsBanners, OfflineBanner, PendingSendBanner, PlayBanner } from "@/components/play/play-banners";
 import { ThumbZone } from "@/components/play/thumb-zone";
 import { ChallengeSheet } from "@/components/play/challenge-sheet";
@@ -138,9 +138,6 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
         {navigating && granted && gpsOk && aids.meter && (
           <ProximityPanel hotCold={meterReading} gpsStatus={gpsStatus} userPos={userPos} target={target} />
         )}
-        {navigating && granted && gpsOk && !headsUpActive && !boardOpen && (
-          <HeadsUpToggleButton onEnable={() => setHeadsUpMode(true)} />
-        )}
         {/* Says why an aid is missing: with the clue, and in place of the meter on Hard. */}
         {(step === "clue" || (navigating && !aids.meter)) && helpNote && (
           <PlayBanner icon={<Compass className="h-6 w-6 text-link" aria-hidden="true" />}>{helpNote}</PlayBanner>
@@ -158,7 +155,13 @@ export function PlayScreen({ huntId, session, flow, overlays }: PlayScreenProps)
         )}
       </div>
 
-      {(step === "clue" || navigating) && !boardOpen && !headsUpActive && <ThumbZone find={currentFind} flow={flow} />}
+      {(step === "clue" || navigating) && !boardOpen && !headsUpActive && (
+        <ThumbZone
+          find={currentFind}
+          flow={flow}
+          onEnableHeadsUp={navigating && granted && gpsOk ? () => setHeadsUpMode(true) : undefined}
+        />
+      )}
 
       {headsUpActive && (
         <HeadsUpTransitOverlay
