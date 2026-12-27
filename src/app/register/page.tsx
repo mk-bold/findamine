@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { postJson } from "@/app/login/auth-client";
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/app/login/auth-shell";
 import EmailCodeForm from "@/app/login/email-code-form";
+import OAuthButtons from "@/components/auth/oauth-buttons";
 import { safeNextPath } from "@/lib/utils/safe-next-path";
 import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
@@ -180,6 +181,7 @@ function RegisterForm() {
         </p>
       }
     >
+      <OAuthButtons next={next || "/dashboard"} mode="signup" />
       <form onSubmit={handleRegister} className="space-y-4">
         {error && (
           <div role="alert" className="rounded-xl bg-red-50 border border-red-100 p-3 text-sm text-red-700">

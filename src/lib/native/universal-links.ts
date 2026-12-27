@@ -33,6 +33,7 @@ export function appleAppSiteAssociation(): AppleAppSiteAssociation {
           appIDs: [IOS_APP_ID],
           components: [
             { "/": "/api/auth/confirm", comment: "Emailed confirmation and password-reset links" },
+            { "/": "/api/auth/callback", comment: "OAuth PKCE callback links" },
             { "/": "/api/*", exclude: true, comment: "Other API routes stay in the browser" },
             { "/": "/*", comment: "Every page of the site" },
           ],
