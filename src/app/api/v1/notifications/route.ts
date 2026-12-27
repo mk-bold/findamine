@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("notifications")
-      .select("*")
+      .select("id, type, title, body, entity_type, entity_id, read, read_at, created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(50);

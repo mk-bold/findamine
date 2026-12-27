@@ -11,11 +11,11 @@ export async function GET(request: NextRequest) {
     const supabase = await createSupabaseServiceClient();
 
     const [streak, tier, points, badges, goals, hunts] = await Promise.all([
-      supabase.from("streaks").select("*").eq("user_id", user.id).maybeSingle(),
-      supabase.from("user_tiers").select("*").eq("user_id", user.id).maybeSingle(),
+      supabase.from("streaks").select("current_streak, longest_streak, last_activity_date, streak_start_date, freezes_used, freezes_available").eq("user_id", user.id).maybeSingle(),
+      supabase.from("user_tiers").select("tier, total_points, promoted_at").eq("user_id", user.id).maybeSingle(),
       supabase.from("points_ledger").select("amount").eq("user_id", user.id),
-      supabase.from("user_badges").select("*, badge_types(*)").eq("user_id", user.id),
-      supabase.from("session_goals").select("*").eq("user_id", user.id).eq("achieved", true),
+      supabase.from("user_badges").select("id, badge_type_id, hunt_id, earned_at, badge_types(id, code, name, description, icon_url, category)").eq("user_id", user.id).limit(100),
+      supabase.from("session_goals").select("id").eq("user_id", user.id).eq("achieved", true).limit(200),
       supabase
         .from("play_sessions")
         .select("id", { count: "exact", head: true })

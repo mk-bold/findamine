@@ -92,13 +92,13 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("user_id");
     const eventType = searchParams.get("event_type");
-    const limit = parseInt(searchParams.get("limit") || "100");
+    const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "100") || 100, 1), 500);
 
     const supabase = await createSupabaseServiceClient();
 
     let query = supabase
       .from("privacy_events")
-      .select("*")
+      .select("id, user_id, event_type, page, old_value, new_value, duration_ms, click_count, session_id, norm_exposure_id, metadata, created_at")
       .order("created_at", { ascending: false })
       .limit(limit);
 

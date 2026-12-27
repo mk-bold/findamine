@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
 
     const { data: streak } = await supabase
       .from("streaks")
-      .select("*")
+      .select("freezes_available, freezes_used")
       .eq("user_id", user.id)
       .single();
 

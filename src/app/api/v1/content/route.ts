@@ -35,17 +35,19 @@ export async function GET(request: NextRequest) {
       }
       const { data } = await supabase
         .from("content_submissions")
-        .select("*, users(id, display_name)")
+        .select("id, user_id, submission_type, title, content, media_url, review_status, hunt_id, created_at, users(id, display_name)")
         .eq("review_status", "pending")
-        .order("created_at");
+        .order("created_at")
+        .limit(100);
       return Response.json({ submissions: data || [] });
     }
 
     const { data } = await supabase
       .from("content_submissions")
-      .select("*")
+      .select("id, user_id, submission_type, title, content, media_url, review_status, review_notes, hunt_id, created_at, updated_at")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(100);
 
     return Response.json({ submissions: data || [] });
   } catch (error) {

@@ -11,9 +11,10 @@ export async function GET(request: NextRequest) {
 
     const { data } = await supabase
       .from("session_goals")
-      .select("*")
+      .select("id, user_id, hunt_id, goal_text, achieved, created_at, updated_at")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(100);
 
     return Response.json({ goals: data || [] });
   } catch (error) {

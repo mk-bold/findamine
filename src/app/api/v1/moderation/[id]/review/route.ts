@@ -45,7 +45,7 @@ export async function POST(
 
     const { data: report, error: readError } = await supabase
       .from("moderation_reports")
-      .select("*")
+      .select("id, reporter_id, reported_user_id, entity_type, entity_id, status")
       .eq("id", id)
       .maybeSingle();
     if (readError) {

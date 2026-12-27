@@ -18,8 +18,9 @@ export async function GET(request: NextRequest) {
       requireRole(user, "teacher", "admin");
       const { data } = await supabase
         .from("feedback_templates")
-        .select("*")
-        .order("category", { ascending: true });
+        .select("id, name, category, template_text, variables")
+        .order("category", { ascending: true })
+        .limit(100);
       return Response.json({ templates: data || [] });
     }
 

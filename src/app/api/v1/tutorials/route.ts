@@ -10,8 +10,8 @@ export async function GET(request: NextRequest) {
     const supabase = await createSupabaseServiceClient();
 
     const [tutorials, progress] = await Promise.all([
-      supabase.from("tutorials").select("*").order("sort_order"),
-      supabase.from("tutorial_progress").select("tutorial_id").eq("user_id", user.id),
+      supabase.from("tutorials").select("id, title, description, video_url, target_roles, sort_order").order("sort_order").limit(100),
+      supabase.from("tutorial_progress").select("tutorial_id").eq("user_id", user.id).limit(200),
     ]);
 
     const viewedIds = new Set((progress.data || []).map((p: { tutorial_id: string }) => p.tutorial_id));

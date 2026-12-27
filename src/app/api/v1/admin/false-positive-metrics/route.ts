@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     // Relabel history
     const { data: relabels } = await supabase
       .from("threat_label_history")
-      .select("*")
+      .select("previous_label, new_label")
       .order("created_at", { ascending: false })
       .limit(50);
 

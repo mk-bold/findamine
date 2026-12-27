@@ -11,9 +11,10 @@ export async function GET(request: NextRequest) {
 
     const { data } = await supabase
       .from("treatment_dimensions")
-      .select("*")
+      .select("id, name, description, levels, is_active, created_at")
       .eq("is_active", true)
-      .order("name");
+      .order("name")
+      .limit(100);
 
     return Response.json({ dimensions: data || [] });
   } catch (error) {
