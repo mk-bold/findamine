@@ -19,8 +19,9 @@ export async function GET(request: NextRequest) {
     if (types === "true") {
       const { data } = await supabase
         .from("badge_types")
-        .select("*")
-        .order("name");
+        .select("id, code, name, description, icon_url, category, criteria")
+        .order("name")
+        .limit(100);
 
       return Response.json({ badge_types: data || [] }, { headers: PUBLIC_CACHE });
     }
@@ -47,9 +48,10 @@ export async function GET(request: NextRequest) {
 
     const { data } = await supabase
       .from("user_badges")
-      .select("*, badge_types(*)")
+      .select("id, badge_type_id, hunt_id, earned_at, badge_types(id, code, name, description, icon_url, category)")
       .eq("user_id", targetUserId)
-      .order("earned_at", { ascending: false });
+      .order("earned_at", { ascending: false })
+      .limit(100);
 
     return Response.json({ badges: data || [] });
   } catch (error) {

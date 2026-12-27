@@ -104,10 +104,11 @@ export async function GET(request: NextRequest) {
 
     const consent = await supabase
       .from("consent_records")
-      .select("*")
+      .select("id, user_id, consent_type, form_version, granted, signed_at, signature_name, metadata, revoked_at, created_at")
       .eq("user_id", user.id)
       .is("revoked_at", null)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(50);
 
     return Response.json({
       consent_records: consent.data || [],

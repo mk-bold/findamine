@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createSupabaseServiceClient();
     const { data } = await supabase
       .from("streaks")
-      .select("*")
+      .select("id, current_streak, longest_streak, last_activity_date, streak_start_date, freezes_used, freezes_available")
       .eq("user_id", user.id)
       .maybeSingle();
 

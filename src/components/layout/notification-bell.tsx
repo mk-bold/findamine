@@ -80,7 +80,7 @@ export default function NotificationBell() {
     fetchNotifications();
   }, []);
 
-  // Poll for new notifications every 30s, but only while the tab is visible;
+  // Poll for new notifications every 60s, but only while the tab is visible;
   // coming back to the tab refetches immediately and restarts the timer.
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
@@ -91,7 +91,7 @@ export default function NotificationBell() {
       }
     };
     const start = () => {
-      if (interval === null) interval = setInterval(fetchNotifications, 30000);
+      if (interval === null) interval = setInterval(fetchNotifications, 60000);
     };
     const onVisibility = () => {
       if (document.hidden) {

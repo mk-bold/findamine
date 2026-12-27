@@ -86,7 +86,8 @@ export async function GET(request: NextRequest) {
         .select("*")
         .eq("created_by", user.id)
         .is("deleted_at", null)
-        .order("updated_at", { ascending: false });
+        .order("updated_at", { ascending: false })
+        .limit(100);
 
       if (error) throw internalError("/api/v1/hunts", error);
       return Response.json({ hunts: data });

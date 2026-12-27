@@ -10,9 +10,10 @@ export async function GET() {
 
     const { data } = await supabase
       .from("app_events")
-      .select("*")
+      .select("id, name, description, event_type, start_at, end_at, is_active, metadata")
       .eq("is_active", true)
-      .order("start_at", { ascending: true });
+      .order("start_at", { ascending: true })
+      .limit(50);
 
     return Response.json({ events: data || [] });
   } catch (error) {

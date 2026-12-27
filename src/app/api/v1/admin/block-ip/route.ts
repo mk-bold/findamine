@@ -62,9 +62,10 @@ export async function GET(request: NextRequest) {
     const supabase = await createSupabaseServiceClient();
     const { data, error } = await supabase
       .from("blocked_ips")
-      .select("*")
+      .select("id, ip_hash, reason, blocked_by, expires_at, is_active, created_at")
       .eq("is_active", true)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(200);
     if (error) throw internalError("admin.block_ip.list", error);
 
     return Response.json({ blocked_ips: data || [] });

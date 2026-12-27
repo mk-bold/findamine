@@ -86,9 +86,10 @@ export async function GET(request: NextRequest) {
 
     const { data } = await supabase
       .from("accommodations")
-      .select("*")
+      .select("id, user_id, accommodation_type, settings, active, created_by, created_at")
       .eq("user_id", userId)
-      .eq("active", true);
+      .eq("active", true)
+      .limit(50);
 
     return Response.json({ accommodations: data || [] });
   } catch (error) {

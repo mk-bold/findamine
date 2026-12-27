@@ -1,4 +1,8 @@
 {
+  "git": {
+    "deploymentEnabled": false
+  },
+  "fluid": true,
   "regions": ["sfo1"],
   "crons": [
     { "path": "/api/cron/class-norms", "schedule": "30 7 * * *" },

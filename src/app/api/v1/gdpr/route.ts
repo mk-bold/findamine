@@ -14,13 +14,13 @@ export async function GET(request: NextRequest) {
     const [exports, deletions] = await Promise.all([
       supabase
         .from("data_export_requests")
-        .select("*")
+        .select("id, user_id, status, file_url, expires_at, created_at, completed_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(5),
       supabase
         .from("data_deletion_requests")
-        .select("*")
+        .select("id, user_id, status, reason, scheduled_purge_at, completed_at, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(5),
