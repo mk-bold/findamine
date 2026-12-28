@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage, { ContactEmail, LegalSection } from "@/components/legal/legal-page";
 import {
+  COMPLIANCE_PATH,
   CONTACT_PHONE,
   CREATOR_GUIDELINES_PATH,
   GOVERNING_STATE,
@@ -453,7 +454,10 @@ export default function TermsOfUsePage() {
       </LegalSection>
 
       <LegalSection id="contact" title={numbered("contact")}>
-        <p>Questions about these terms, or something to report: <ContactEmail />.</p>
+        <p>Questions about these terms, or something to report: <ContactEmail />. You can also
+          review our{" "}
+          <Link href={COMPLIANCE_PATH} className={linkClass}>Federal &amp; State Compliance
+          summary</Link>.</p>
         <p><strong>Electronic communications (CAN-SPAM &amp; FTC).</strong>{" "}We send
           transactional emails needed for your account, safety or legal notices. Any optional
           marketing or re-engagement messages include an unsubscribe link or opt-out in{" "}

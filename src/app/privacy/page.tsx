@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage, { ContactEmail, LegalSection } from "@/components/legal/legal-page";
 import {
+  COMPLIANCE_PATH,
   MAILING_ADDRESS,
   CONTACT_PHONE,
   OPERATOR_LEGAL_FORM,
@@ -402,7 +403,9 @@ export default function PrivacyPolicyPage() {
       </LegalSection>
 
       <LegalSection id="contact" title="11. Contact us">
-        <p>Questions, requests or concerns about privacy: <ContactEmail />.</p>
+        <p>Questions, requests or concerns about privacy: <ContactEmail />. See our{" "}
+          <Link href={COMPLIANCE_PATH} className="text-brand hover:underline">Compliance
+          overview</Link> for a summary of applicable Federal and State privacy controls.</p>
         <p>If a hunt stop is on or next to your property and you want it moved, use our{" "}
           <Link href={REMOVAL_REQUEST_PATH} className="text-brand hover:underline">removal request
           form</Link>{" "}or email us with the address. We hide the stop from new players while we
