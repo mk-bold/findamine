@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage, { ContactEmail, LegalSection } from "@/components/legal/legal-page";
 import {
+  CONTACT_PHONE,
   CREATOR_GUIDELINES_PATH,
   GOVERNING_STATE,
+  MAILING_ADDRESS,
   OPERATOR_LEGAL_FORM,
   OPERATOR_LEGAL_NAME,
   OPERATOR_NAME,
@@ -322,6 +324,13 @@ export default function TermsOfUsePage() {
             or email us at <ContactEmail /> with the address. We hide the stop from new players
             while we look into it, normally within 2 business days, and we remove any stop on or
             within 40 meters of a private home on request.</li>
+          <li><strong>Copyright and DMCA notices.</strong>{" "}If you believe content on{" "}
+            {OPERATOR_NAME} infringes your copyright under the Digital Millennium Copyright Act
+            (17 U.S.C. § 512), send a written notice to {OPERATOR_LEGAL_NAME}&apos;s Designated
+            Copyright Agent at <ContactEmail />, {MAILING_ADDRESS}, or {CONTACT_PHONE}, identifying
+            the copyrighted work, the allegedly infringing material, your contact details, and a
+            good-faith statement under penalty of perjury. We terminate repeat infringers where
+            appropriate.</li>
         </ul>
       </LegalSection>
 
@@ -330,6 +339,10 @@ export default function TermsOfUsePage() {
           the text you give it. It has never seen your stops, and it can be wrong about places,
           distances, opening hours and safety. Treat what it writes as a draft. Whoever publishes a
           hunt is responsible for every word in it.</p>
+        <p><strong>AI disclaimers.</strong>{" "}AI-generated suggestions and optional adult AI photo
+          checks are provided &quot;as is&quot; without warranty of accuracy, legality or safety.
+          Do not rely on AI output as safety, legal or professional advice. {OPERATOR_LEGAL_NAME}{" "}
+          does not use user or student content to train third-party or internal AI models.</p>
       </LegalSection>
 
       {/* IRB-approved wording: do not edit the paragraph below. Only the number may change. */}
@@ -441,6 +454,11 @@ export default function TermsOfUsePage() {
 
       <LegalSection id="contact" title={numbered("contact")}>
         <p>Questions about these terms, or something to report: <ContactEmail />.</p>
+        <p><strong>Electronic communications (CAN-SPAM &amp; FTC).</strong>{" "}We send
+          transactional emails needed for your account, safety or legal notices. Any optional
+          marketing or re-engagement messages include an unsubscribe link or opt-out in{" "}
+          <strong>Settings</strong>, and we comply with the Federal Trade Commission (FTC) Act and
+          CAN-SPAM Act.</p>
       </LegalSection>
     </LegalPage>
   );
