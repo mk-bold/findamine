@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CreditCard, Sparkles } from "lucide-react";
 import { PLAN_CATALOG, type PaidPlanKey } from "@/lib/billing/plans";
+import { isNativeApp } from "@/lib/native/platform";
 
 interface BillingStatus {
   plan_key: string;
@@ -15,6 +16,11 @@ interface BillingStatus {
 
 export default function PricingCards({ checkoutParam }: { checkoutParam?: string }) {
   const [annual, setAnnual] = useState(true);
+  const nativeApp = useSyncExternalStore(
+    () => () => {},
+    () => isNativeApp(),
+    () => false
+  );
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -99,7 +105,7 @@ export default function PricingCards({ checkoutParam }: { checkoutParam?: string
               Up to {billing.max_players_per_hunt} players per hunt ({billing.plan_key.replace(/_/g, " ")})
             </span>
           </div>
-          {billing.has_customer && (
+          {billing.has_customer && !nativeApp && (
             <button
               type="button"
               disabled={busy !== null}
@@ -193,7 +199,13 @@ export default function PricingCards({ checkoutParam }: { checkoutParam?: string
               </div>
 
               <div className="mt-6">
-                {planKey ? (
+                {nativeApp ? (
+                  planKey ? (
+                    <p className="rounded-xl bg-gray-50 px-3 py-2.5 text-center text-xs text-gray-600">
+                      Plans and educator licenses are managed on your account via a web browser.
+                    </p>
+                  ) : null
+                ) : planKey ? (
                   <button
                     type="button"
                     disabled={busy !== null}

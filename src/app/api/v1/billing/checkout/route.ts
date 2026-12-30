@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { ApiError, errorResponse, getAuthUser } from "@/lib/utils/api-auth";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { resolveSiteUrl } from "@/lib/services/auth-emails";
+import { isAppUserAgent } from "@/lib/native/user-agent";
 import { getStripe } from "@/lib/billing/stripe";
 import {
   checkoutModeForPlan,
@@ -17,6 +18,9 @@ export async function POST(request: NextRequest) {
     if (!user) throw new ApiError(401, "Not authenticated");
     if (user.role === "child") {
       throw new ApiError(403, "Child accounts cannot purchase plans.");
+    }
+    if (isAppUserAgent(request.headers.get("user-agent"))) {
+      throw new ApiError(403, "Web checkout is not available inside the mobile app.");
     }
 
     const body = (await request.json().catch(() => null)) as {
