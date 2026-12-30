@@ -3,6 +3,7 @@ import { FEEDBACK_PATH } from "@/lib/feedback/app-feedback";
 import Image from "next/image";
 import { BackButton } from "@/components/ui/back-button";
 import {
+  COMPLIANCE_PATH,
   CONTACT_EMAIL,
   CREATOR_GUIDELINES_PATH,
   LAST_UPDATED,
@@ -117,6 +118,7 @@ export default function LegalPage({ title, intro, sections, children, lastUpdate
             <Link href="/" className="inline-flex min-h-8 items-center hover:text-gray-700">Home</Link>
             <Link href={PRIVACY_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Privacy Policy</Link>
             <Link href={TERMS_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Terms of Use</Link>
+            <Link href={COMPLIANCE_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Compliance</Link>
             <Link href={SAFETY_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">How to play safely</Link>
             <Link href={CREATOR_GUIDELINES_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Creator guidelines</Link>
             <Link href={REMOVAL_REQUEST_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Ask to move a stop</Link>
