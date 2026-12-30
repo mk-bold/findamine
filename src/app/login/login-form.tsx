@@ -11,6 +11,7 @@ import { NETWORK_ERROR_MESSAGE, describeSignInError, postJson } from "./auth-cli
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "./auth-shell";
 import EmailCodeForm from "./email-code-form";
 import TotpChallenge from "./totp-challenge";
+import OAuthButtons from "@/components/auth/oauth-buttons";
 import { TurnstileWidget, humanToken, type HumanCheckHandle } from "@/components/bot/turnstile-widget";
 
 export type LoginNotice = "confirmed" | "link_invalid" | "signin_link_invalid" | "callback_failed" | null;
@@ -338,7 +339,9 @@ export default function LoginForm({
           </div>
         </section>
       ) : (
-        <form onSubmit={handleLogin} className="space-y-4">
+        <>
+          <OAuthButtons next={next} mode="signin" showPasskey />
+          <form onSubmit={handleLogin} className="space-y-4">
           {notice === "confirmed" && !error && (
             <div role="status" className="rounded-xl bg-green-50 border border-green-100 p-3 text-sm text-green-800">
               Your email is confirmed. Please sign in to continue.
@@ -441,6 +444,7 @@ export default function LoginForm({
             </div>
           )}
         </form>
+        </>
       )}
 
       {/* Stays in one place while the form and the code panel swap, so the

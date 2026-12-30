@@ -60,6 +60,7 @@ describe("universal links", () => {
     const paths = detail.components.map((c) => [c["/"], c.exclude === true]);
     expect(paths).toEqual([
       ["/api/auth/confirm", false],
+      ["/api/auth/callback", false],
       ["/api/*", true],
       ["/*", false],
     ]);

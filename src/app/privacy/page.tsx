@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage, { ContactEmail, LegalSection } from "@/components/legal/legal-page";
 import {
+  COMPLIANCE_PATH,
   MAILING_ADDRESS,
   CONTACT_PHONE,
   OPERATOR_LEGAL_FORM,
@@ -305,6 +306,10 @@ export default function PrivacyPolicyPage() {
           or by phone at {CONTACT_PHONE}.</p>
         <p><strong>Teens (13 to 17)</strong>{" "}can create their own accounts. They are not eligible
           for the research study.</p>
+        <p><strong>Schools and teachers (FERPA).</strong>{" "}When a school or teacher uses{" "}
+          {OPERATOR_NAME} with students, the school or teacher acts as the authorized school official
+          and consent agent. Student data is used solely for educational gameplay, is never sold or
+          used for targeted advertising, and is never used to train AI models.</p>
       </LegalSection>
 
       <LegalSection id="choices" title="7. Your choices and rights">
@@ -322,6 +327,14 @@ export default function PrivacyPolicyPage() {
           <li><strong>Get a copy of, or correct, your information</strong>{" "}by emailing us at <ContactEmail />.</li>
           <li><strong>Leave the research study</strong>{" "}at any time (section 5).</li>
         </ul>
+        <p><strong>U.S. State Privacy Rights (Utah UCPA &amp; California CCPA/CPRA).</strong>{" "}
+          {OPERATOR_LEGAL_NAME} does not sell personal information or share it for cross-context
+          behavioral or targeted advertising. Residents of Utah, California and other states with
+          comprehensive privacy laws may request to know/access, obtain a portable copy of,
+          correct, or delete their personal information (or opt out of any non-transactional
+          communications under CAN-SPAM) via <strong>Settings → Delete account</strong> or by
+          emailing <ContactEmail />. We will not discriminate against you for exercising these
+          rights.</p>
         <p>Depending on where you live, you may have further legal rights over your information.
           Contact us and we will help; we will not treat you differently for using them.</p>
       </LegalSection>
@@ -390,7 +403,9 @@ export default function PrivacyPolicyPage() {
       </LegalSection>
 
       <LegalSection id="contact" title="11. Contact us">
-        <p>Questions, requests or concerns about privacy: <ContactEmail />.</p>
+        <p>Questions, requests or concerns about privacy: <ContactEmail />. See our{" "}
+          <Link href={COMPLIANCE_PATH} className="text-brand hover:underline">Compliance
+          overview</Link> for a summary of applicable Federal and State privacy controls.</p>
         <p>If a hunt stop is on or next to your property and you want it moved, use our{" "}
           <Link href={REMOVAL_REQUEST_PATH} className="text-brand hover:underline">removal request
           form</Link>{" "}or email us with the address. We hide the stop from new players while we

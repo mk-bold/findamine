@@ -8,6 +8,7 @@ import { restartOnboardingTour } from "@/components/layout/onboarding";
 import { MISSION_PATH, PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 import DeleteAccountSection from "./delete-account-section";
 import SignInSection from "./sign-in-section";
+import ConnectedAccounts from "@/components/settings/connected-accounts";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { MascotPicker } from "@/components/play/mascot";
 import { ParentalConsentCard } from "@/components/settings/parental-consent-card";
@@ -153,6 +154,8 @@ export default function SettingsPage() {
         </form>
       </div>
 
+      {/* Connected OAuth providers (Google, Apple, Facebook, LinkedIn) & Passkeys */}
+      <ConnectedAccounts />
       {/* Shows nothing unless the server says the feature is on. */}
       <SignInSection email={user.email} />
       {/* Renders nothing until looks are released (FINDAMINE_LOOKS_ENABLED). */}
