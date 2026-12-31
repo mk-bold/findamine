@@ -7,7 +7,8 @@ import ReportDialog, { type ReportOutcome } from "@/components/moderation/report
 import StreakDisplay from "@/components/gamification/streak-display";
 import FollowsPanel from "@/components/social/follows-panel";
 import { buildKudosRecipients, type RecipientGroup } from "@/lib/social/recipients";
-import { RECRUIT_BONUS, WELCOME_BONUS } from "@/lib/utils/referral-rewards";
+import { useClientFlags } from "@/lib/features/client-flags";
+import { referralCopy } from "@/lib/utils/referral-rewards";
 import {
   answerFriendRequest,
   fetchFriendRows,
@@ -107,6 +108,8 @@ function FriendIdentity({ person }: { person: FriendRow["friend"] }) {
 }
 
 export default function SocialPage() {
+  const { referralPoints: pointsOn } = useClientFlags();
+  const copy = referralCopy(pointsOn);
   const [friends, setFriends] = useState<FriendRow[]>([]);
   const [friendBusy, setFriendBusy] = useState(false);
   const [friendMsg, setFriendMsg] = useState("");
@@ -153,7 +156,7 @@ export default function SocialPage() {
     if (res.ok) {
       // Show the new recruiter straight away (this also hides the code box).
       setReferral((prev) => (prev ? { ...prev, recruiter: data.recruiter ?? { created_at: new Date().toISOString(), user: null } } : prev));
-      setRedeemMsg(`You joined a crew: +${WELCOME_BONUS} bonus points added.`);
+      setRedeemMsg(copy.joined);
       setRedeemCode("");
     } else {
       setRedeemMsg(
@@ -177,11 +180,10 @@ export default function SocialPage() {
     if (!referral?.code) return;
     // The register page reads ?ref= and redeems the code at signup.
     const link = `${window.location.origin}/register?ref=${encodeURIComponent(referral.code)}`;
-    const text = `Join my crew on findamine! Sign up with my link and you start with ${WELCOME_BONUS} bonus points.`;
     setShareLink("");
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
-        await navigator.share({ title: "Join me on findamine", text, url: link });
+        await navigator.share({ title: "Join me on findamine", text: copy.share, url: link });
         return;
       } catch (err) {
         // Closing the share sheet is a choice, not a failure: copy nothing.
@@ -281,11 +283,9 @@ export default function SocialPage() {
           <section className="relative overflow-hidden rounded-xl bg-brand-dark p-5 sm:p-6 mb-6 text-white shadow-[var(--shadow-card)]">
             <div className="flex flex-wrap items-start justify-between gap-5">
               <div className="min-w-0 max-w-md">
-                <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">Recruit &amp; earn</h2>
+                <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">{copy.heading}</h2>
                 <p className="text-base text-white/90 mt-1">
-                  Share your invite link. Friends who join with it start with {WELCOME_BONUS} bonus
-                  points and become part of your crew. You earn {RECRUIT_BONUS} points when they
-                  finish their first find, plus a share every time they score.
+                  {copy.invite}
                 </p>
                 {referral?.code && (
                   <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -318,10 +318,13 @@ export default function SocialPage() {
                   <div className="font-[family-name:var(--font-display)] text-4xl font-bold tabular-nums">{referral?.minion_count ?? 0}</div>
                   <div className="text-sm text-white/90 mt-0.5">in your crew</div>
                 </div>
-                <div className="text-center">
-                  <div className="font-[family-name:var(--font-display)] text-4xl font-bold tabular-nums">{referral?.referral_points ?? 0}</div>
-                  <div className="text-sm text-white/90 mt-0.5">points earned</div>
-                </div>
+                {/* With points off, only points already earned are worth showing. */}
+                {(pointsOn || (referral?.referral_points ?? 0) > 0) && (
+                  <div className="text-center">
+                    <div className="font-[family-name:var(--font-display)] text-4xl font-bold tabular-nums">{referral?.referral_points ?? 0}</div>
+                    <div className="text-sm text-white/90 mt-0.5">points earned</div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -367,8 +370,8 @@ export default function SocialPage() {
                   </Link>
                 ) : (
                   <span className="font-semibold text-white">your recruiter</span>
-                )}{" "}
-                — score well to reward them.
+                )}
+                {copy.recruitedBySuffix}
               </p>
             )}
             {referral?.recruiter && redeemMsg && (

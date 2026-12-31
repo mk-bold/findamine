@@ -6,6 +6,7 @@ import {
   getOrCreateReferralCode,
   redeemReferral,
   isDisclosureEligible,
+  referralPointsEnabled,
   referralSwitchesFor,
 } from "@/lib/services/referral";
 import { getIsActiveParticipant } from "@/lib/services/participant-conditions";
@@ -113,9 +114,11 @@ export async function GET(request: NextRequest) {
     );
     // The gate status and forfeit notice are study manipulations: only active
     // participants get them. If participation can't be read, show nothing —
-    // never pressure someone who may not be in the study.
+    // never pressure someone who may not be in the study. With referral points
+    // off there is nothing to miss, so everyone gets the silent policy.
     const myMeta = me?.metadata as Record<string, unknown> | undefined;
-    const studyParticipant = await getIsActiveParticipant(user.id, myMeta, supabase).catch(() => false);
+    const studyParticipant =
+      referralPointsEnabled() && (await getIsActiveParticipant(user.id, myMeta, supabase).catch(() => false));
     const switches = referralSwitchesFor(myMeta, studyParticipant);
 
     // Storyline S3 (migration 059): under `silent` the recruiter is never told

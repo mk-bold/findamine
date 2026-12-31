@@ -19,6 +19,16 @@ export const REFERRAL_FRACTION = 0.15;
 
 export { RECRUIT_BONUS, WELCOME_BONUS };
 
+/**
+ * Whether referral points are paid at all (recruit bonus, welcome bonus and
+ * ongoing share). Off unless FINDAMINE_REFERRAL_POINTS_ENABLED=1. While off
+ * nothing is paid, forfeited or offered; codes, crews and points already
+ * earned are untouched.
+ */
+export function referralPointsEnabled(): boolean {
+  return process.env.FINDAMINE_REFERRAL_POINTS_ENABLED === "1";
+}
+
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
 /**
@@ -196,19 +206,22 @@ export async function redeemReferral(
     }
 
     // Joining a crew is rewarded once (one recruiter per minion).
-    await supabase.from("points_ledger").insert({
-      user_id: minionUserId,
-      amount: WELCOME_BONUS,
-      source_type: "bonus",
-      source_id: null,
-      hunt_id: null,
-      description: `Welcome bonus for joining a crew (+${WELCOME_BONUS})`,
-    });
+    const welcomeBonus = referralPointsEnabled() ? WELCOME_BONUS : 0;
+    if (welcomeBonus > 0) {
+      await supabase.from("points_ledger").insert({
+        user_id: minionUserId,
+        amount: welcomeBonus,
+        source_type: "bonus",
+        source_id: null,
+        hunt_id: null,
+        description: `Welcome bonus for joining a crew (+${welcomeBonus})`,
+      });
+    }
 
     await trackEvent({
       userId: minionUserId,
       eventType: "referral_redeemed",
-      payload: { recruiter_id: recruiterId, code: normalized, welcome_bonus: WELCOME_BONUS },
+      payload: { recruiter_id: recruiterId, code: normalized, welcome_bonus: welcomeBonus },
     });
 
     // The recruiter decides whether this member joins their "My Crew" audience.
@@ -241,6 +254,7 @@ export async function awardReferralPoints(
   sourceId: string | null,
   huntId: string | null
 ): Promise<void> {
+  if (!referralPointsEnabled()) return;
   try {
     const share = computeReferralPoints(basePoints);
     if (share <= 0) return;

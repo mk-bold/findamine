@@ -31,6 +31,16 @@ GPS-powered educational scavenger hunts for classrooms and families.
 
 Open [http://localhost:3000](http://localhost:3000).
 
+## Feature flags
+
+Flags are server environment variables that count as on only when set to exactly `1`.
+
+- `FINDAMINE_REFERRAL_POINTS_ENABLED`: pays referral points (recruit bonus,
+  welcome bonus and ongoing share) and shows the offers and missed-points
+  notices that go with them. Off by default. Invite codes, crews and points
+  already earned work either way. A study that uses the `referral_gate` or
+  `forfeit_notice` dimension needs it on.
+
 ## Project Structure
 
 ```

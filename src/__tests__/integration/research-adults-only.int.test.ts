@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/support/supabase-double";
 
@@ -241,6 +241,8 @@ describe("non-participant defaults", () => {
 
 describe("referral gate applies to active study participants only", () => {
   const share = Math.round(100 * REFERRAL_FRACTION);
+  beforeEach(() => void vi.stubEnv("FINDAMINE_REFERRAL_POINTS_ENABLED", "1"));
+  afterEach(() => vi.unstubAllEnvs());
 
   it("pays a hidden non-participant recruiter (a teen) with no forfeit", async () => {
     const db = seed();

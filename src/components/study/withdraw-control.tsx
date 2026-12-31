@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useClientFlags } from "@/lib/features/client-flags";
+import { referralCopy } from "@/lib/utils/referral-rewards";
 
 type WithdrawOutcome = "withdrawn" | "already_withdrawn" | "not_enrolled";
 
@@ -14,6 +16,7 @@ type WithdrawOutcome = "withdrawn" | "already_withdrawn" | "not_enrolled";
  * their crew, and stayed disabled after a network error.
  */
 export default function WithdrawControl() {
+  const copy = referralCopy(useClientFlags().referralPoints);
   const [confirming, setConfirming] = useState(false);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -68,8 +71,8 @@ export default function WithdrawControl() {
           <p className="text-sm text-gray-700 mb-2">
             Withdraw from the research study? Your study data won&apos;t be collected or analyzed
             after this. Withdrawing also removes your crew links: the people you recruited leave
-            your crew and you leave your recruiter&apos;s, so crew points stop in both
-            directions. You can keep playing Findamine.
+            your crew and you leave your recruiter&apos;s{copy.withdrawSuffix} You can
+            keep playing Findamine.
           </p>
           <div className="flex gap-2">
             <button

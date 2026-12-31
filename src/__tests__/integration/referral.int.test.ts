@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { installDouble, type SupabaseDouble } from "@/__tests__/support/supabase-double";
 
 vi.mock("@/lib/supabase/server", async () => {
@@ -22,7 +22,9 @@ const SHARE_100 = Math.round(100 * REFERRAL_FRACTION);
 
 describe("referral economy against the Supabase double", () => {
   let db: SupabaseDouble;
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
+    vi.stubEnv("FINDAMINE_REFERRAL_POINTS_ENABLED", "1");
     db = installDouble({
       users: [
         { id: "rec", profile_visibility: { ...VISIBLE }, metadata: {} },

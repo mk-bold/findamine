@@ -18,6 +18,7 @@ import { bandForUser } from "@/lib/utils/age-band";
 import { LOOK_COOKIE, isLooksEnabled, resolveLook } from "@/lib/themes/looks";
 import { ClientFlagsProvider } from "@/lib/features/client-flags";
 import { isJournalEnabled } from "@/lib/journal/entry";
+import { referralPointsEnabled } from "@/lib/services/referral";
 import { researchEligibility } from "@/lib/utils/research-eligibility";
 import { applyNonParticipantDefaults } from "@/lib/services/non-participant-defaults";
 import TermsUpdateGate from "@/components/legal/terms-update-gate";
@@ -161,7 +162,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
       {/* Release flags for entry points only; each feature checks its own flag. */}
-      <ClientFlagsProvider flags={{ journal: isJournalEnabled() }}>
+      <ClientFlagsProvider flags={{ journal: isJournalEnabled(), referralPoints: referralPointsEnabled() }}>
         <AppChrome user={profile ? { role: profile.role } : null}>{children}</AppChrome>
       </ClientFlagsProvider>
     </AgeBandProvider>

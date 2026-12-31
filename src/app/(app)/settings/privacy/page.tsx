@@ -16,6 +16,8 @@ import {
   logPrivacyEvent, diffVisibility, classifyChange, countOptionsShown,
 } from "@/lib/utils/privacy-tracking";
 import { computePrivacyIndex } from "@/lib/utils/privacy-index";
+import { referralCopy } from "@/lib/utils/referral-rewards";
+import { useClientFlags } from "@/lib/features/client-flags";
 import SchemePreview, { type SchemePreviewSubmission } from "@/components/privacy/scheme-preview";
 import SchemeSwitch from "@/components/privacy/scheme-switch";
 import { BackButton } from "@/components/ui/back-button";
@@ -73,6 +75,7 @@ function levelsWhenUnset(defaultCondition: unknown): Record<string, VisibilityLe
 }
 
 export default function PrivacySettingsPage() {
+  const { referralPoints } = useClientFlags();
   const [visibility, setVisibility] = useState<Record<string, VisibilityLevel>>({});
   const [treatment, setTreatment] = useState<PrivacyTreatment>("moderate");
   const [saving, setSaving] = useState(false);
@@ -966,8 +969,7 @@ export default function PrivacySettingsPage() {
               classmates to find you.
             </p>
             <p className="text-sm text-gray-600 mb-4">
-              Explorers with visible profiles tend to grow their crew — and crew
-              activity earns you points.
+              {referralCopy(referralPoints).hideWarning}
             </p>
             <div className="flex flex-col gap-2">
               <button
