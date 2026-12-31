@@ -17,6 +17,7 @@ function resolveNotice(error: string | undefined, notice: string | undefined): L
   if (error === "signin_link_invalid") return "signin_link_invalid";
   if (error === "confirm_link_invalid" || error === "link_invalid") return "link_invalid";
   if (error === "auth_callback_failed") return "callback_failed";
+  if (error === "social_signup_closed") return "social_signup_closed";
   return null;
 }
 

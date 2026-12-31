@@ -6,6 +6,9 @@ import {
 } from "@/lib/utils/non-participant-defaults";
 import { bandForUser } from "@/lib/utils/age-band";
 import { logger } from "@/lib/utils/logger";
+import { isConsumerOAuthProvider } from "@/lib/auth/oauth-providers";
+import { socialSignUpEnabled } from "@/lib/auth/sign-in-settings";
+import { deleteAuthUser } from "@/lib/services/account-deletion";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -18,23 +21,60 @@ export function isAutoAdminUser(authUser: Pick<User, "email" | "email_confirmed_
   return Boolean(authUser.email_confirmed_at || authUser.confirmed_at);
 }
 
+export type OAuthProfileResult =
+  | { status: "ready"; id: string }
+  | { status: "deleted" }
+  /** Nobody has an account for this sign-in, and new ones need an email sign-up. */
+  | { status: "signup_closed" };
+
 /**
- * Ensures every OAuth-authenticated `auth.users` record has a corresponding
- * `public.users` profile row. When Supabase Automatic Identity Linking merges
- * a new OAuth provider into an existing verified-email account, the existing
- * `public.users` row (matched by `auth_id` or normalized `email`) is reused.
+ * Removes the sign-in Supabase made for someone who has no Findamine account.
+ * Left behind, it would hold their email address, and signing up by email
+ * would answer "an account with this email already exists".
+ *
+ * Only a sign-in made of nothing but consumer providers and with no profile
+ * row at all (live or closed) is removed: deleting an auth user also deletes
+ * the profile that points at it.
+ */
+export async function discardUnusedSocialSignIn(supabase: ServiceClient, authUserId: string): Promise<boolean> {
+  const { data: found, error: lookupError } = await supabase.auth.admin.getUserById(authUserId);
+  const identities = found?.user?.identities ?? [];
+  if (lookupError || identities.length === 0) return false;
+  if (!identities.every((identity) => isConsumerOAuthProvider(identity.provider))) return false;
+
+  const { data: profile, error } = await supabase
+    .from("users")
+    .select("id")
+    .eq("auth_id", authUserId)
+    .maybeSingle();
+  if (error || profile) return false;
+
+  return deleteAuthUser(supabase, authUserId);
+}
+
+/**
+ * The Findamine profile for someone who just signed in with a provider. When
+ * Supabase Automatic Identity Linking merges a new OAuth provider into an
+ * existing verified-email account, the existing `public.users` row is reused.
+ * Someone with no profile gets one only while social sign-up is on
+ * (socialSignUpEnabled). Throws if the profile can't be read or written.
  */
 export async function ensureOAuthUserProfile(
   supabase: ServiceClient,
   authUser: User
-): Promise<{ id: string; deleted: boolean }> {
+): Promise<OAuthProfileResult> {
   const shouldBeAdmin = isAutoAdminUser(authUser);
 
-  const { data: byAuthId } = await supabase
+  const { data: byAuthId, error: lookupError } = await supabase
     .from("users")
     .select("id, role, deleted_at")
     .eq("auth_id", authUser.id)
     .maybeSingle();
+  // A failed read must not look like "no account yet".
+  if (lookupError) {
+    logger.error("oauth.profile_lookup_failed", { authUserId: authUser.id, error: lookupError.message });
+    throw new Error("Could not read the profile for this sign-in");
+  }
 
   if (byAuthId) {
     if (shouldBeAdmin && !byAuthId.deleted_at && byAuthId.role !== "admin") {
@@ -43,8 +83,10 @@ export async function ensureOAuthUserProfile(
         .update({ role: "admin" })
         .eq("id", byAuthId.id);
     }
-    return { id: byAuthId.id as string, deleted: Boolean(byAuthId.deleted_at) };
+    return byAuthId.deleted_at ? { status: "deleted" } : { status: "ready", id: byAuthId.id as string };
   }
+
+  if (!socialSignUpEnabled()) return { status: "signup_closed" };
 
   const normalizedEmail = (authUser.email ?? "").trim().toLowerCase();
   if (normalizedEmail) {
@@ -65,7 +107,7 @@ export async function ensureOAuthUserProfile(
           .update(updates)
           .eq("id", byEmail.id);
       }
-      return { id: byEmail.id as string, deleted: false };
+      return { status: "ready", id: byEmail.id as string };
     }
   }
 
@@ -106,7 +148,7 @@ export async function ensureOAuthUserProfile(
       .eq("auth_id", authUser.id)
       .maybeSingle();
     if (raced) {
-      return { id: raced.id as string, deleted: Boolean(raced.deleted_at) };
+      return raced.deleted_at ? { status: "deleted" } : { status: "ready", id: raced.id as string };
     }
     logger.error("oauth.profile_provision_failed", {
       authUserId: authUser.id,
@@ -115,5 +157,5 @@ export async function ensureOAuthUserProfile(
     throw error;
   }
 
-  return { id: inserted.id as string, deleted: false };
+  return { status: "ready", id: inserted.id as string };
 }
