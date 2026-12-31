@@ -59,6 +59,20 @@ function printFindings(heading, findings) {
   }
 }
 
+/** Asks each question once, with the stops it applies to. */
+function printQuestions(questions) {
+  const stopsFor = new Map();
+  for (const { id, stopIndex, question } of questions) {
+    const line = `[${id}] ${question}`;
+    stopsFor.set(line, [...(stopsFor.get(line) ?? []), stopIndex]);
+  }
+  console.log("\n  Needs a reader");
+  for (const [line, stops] of stopsFor) {
+    const who = stops.length === 1 ? where(stops[0]) : `Stops ${stops.map((s) => s + 1).join(", ")}`;
+    console.log(`  - ${who} ${line}`);
+  }
+}
+
 const STATUS = {
   fail: "FAIL: at least one gate failed",
   needs_review: "NEEDS REVIEW: no gate failed, but code could not confirm everything",
@@ -73,8 +87,7 @@ function printReport(report) {
   printFindings("Must fix", bySeverity("gate"));
   printFindings("Would raise a score", bySeverity("score"));
   printFindings("Worth knowing", bySeverity("info"));
-  console.log("\n  Needs a reader");
-  for (const q of report.needsJudge) console.log(`  - ${where(q.stopIndex)} [${q.id}] ${q.question}`);
+  printQuestions(report.needsJudge);
 }
 
 async function main() {

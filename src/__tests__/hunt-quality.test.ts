@@ -251,7 +251,6 @@ describe("gates: one correct answer", () => {
 
   it("fails keys nobody could type or that can never match", () => {
     expect(hits(check(1, { content: { correct_answer: "thirty-six" } }), "one-answer")).toHaveLength(1);
-    expect(hits(check(3, { content: { correct_answer: "because the bench was warm" } }), "one-answer")).toHaveLength(1);
     expect(hits(check(0, { content: { correct_answer: "a lamp" } }), "one-answer")).toHaveLength(1);
   });
 
@@ -316,7 +315,7 @@ describe("gates: hints", () => {
 
   it("keeps the answer out of all but the last challenge hint", () => {
     expect(hits(check(1, { content: { hints: ["It is 36.", "Subtract.", "36"] } }), "hint-gives-answer")).toHaveLength(1);
-    expect(hits(check(2, { content: { hints: ["It is below the ground.", "Lawn.", "Down."] } }), "hint-gives-answer")).toHaveLength(1);
+    expect(hits(check(2, { content: { hints: ["It is below ground.", "Lawn.", "Down."] } }), "hint-gives-answer")).toHaveLength(1);
     expect(hits(check(1, { content: { hints: ["In 1936?", "Subtract.", "36"] } }), "hint-gives-answer")).toHaveLength(0);
   });
 
@@ -338,9 +337,10 @@ describe("gates: graded facts", () => {
     expect(hits(check(1, {}), "fact-computed")[0]).toMatchObject({ severity: "info", measured: "1911 - 1875 = 36" });
   });
 
-  it("fails a number that is nowhere to be found, unless a source is given", () => {
-    expect(hits(check(1, primer("It took a while.")), "fact-unsupported")).toHaveLength(1);
-    const sourced = check(1, { ...primer("It took a while."), fact_sources: ["https://example.org/history"] });
+  it("fails a graded fact with no primer, no source and no numbers to work from", () => {
+    const bare = { type: "numeric_entry", content: { question: "How many lamps are there?", correct_answer: "36" } };
+    expect(hits(check(0, bare), "fact-unsupported")).toHaveLength(1);
+    const sourced = check(0, { ...bare, fact_sources: ["https://example.org/history"] });
     expect(hits(sourced, "fact-unsupported")).toHaveLength(0);
     expect(sourced.needsJudge.some((q) => q.id === "source-backs-fact")).toBe(true);
   });
@@ -348,7 +348,7 @@ describe("gates: graded facts", () => {
   it("does not build an answer from two numbers in earlier primers", () => {
     const report = check(3, { type: "numeric_entry", content: { question: "How many benches?", correct_answer: "36" } });
     expect(hitsAt(report, 3, "fact-computed")).toHaveLength(0);
-    expect(hitsAt(report, 3, "fact-unsupported")).toHaveLength(1);
+    expect(hitsAt(report, 3, "fact-unverified")).toHaveLength(1);
   });
 
   it("reads '3 million' as three million, and says so when the sum is too long to follow", () => {
@@ -383,7 +383,7 @@ describe("gates: graded facts", () => {
   });
 
   it("does not count earlier primers when stops are shuffled", () => {
-    const content = { question: "When did the school begin?", correct_answer: "1875" };
+    const content = { question: "When did the school begin?", correct_answer: "1875", hints: [] };
     const last = (meta: Json) =>
       checkHunt(draftOf({ ...base, meta, stops: [...stops.slice(0, 3), { ...stops[3], type: "numeric_entry", content }] }));
     expect(hits(last({}), "fact-unsupported")).toHaveLength(0);
@@ -447,7 +447,15 @@ describe("personality scores", () => {
   });
   it("clue-openings", () =>
     lowers("clue-openings", check(null, { stops: stops.map((s) => ({ ...s, clue: `Find the spot where ${s.clue}` })) })));
-  it("concrete-detail", () => lowers("concrete-detail", check(1, { clue: "Go to the place where many people like to spend some of their time." })));
+  it("concrete-detail is a note: a plain-worded clue may still be the funniest one", () => {
+    const report = check(1, { clue: "Belle visited a free place full of animals that hold very, very still while people whisper at them." });
+    const plain = check(1, { clue: "A place where everybody seems to be waiting for somebody who is never coming back again." });
+    expect(hits(report, "concrete-detail")).toHaveLength(0);
+    expect(hits(plain, "concrete-detail")[0].severity).toBe("info");
+    expect(hits(plain, "concrete-detail")[0].fix).not.toMatch(/colou?r|material|number/);
+    expect(scoreOf(plain, "concrete-detail")).toBeUndefined();
+    expect(plain.status).toBe("pass");
+  });
   it("story-thread", () =>
     lowers("story-thread", check(null, { theme: "Astronomy", narrative: "Planets collide.", title: "Comet Season" })));
   it("final-callback", () =>
@@ -462,6 +470,117 @@ describe("personality scores", () => {
   it("does not move playability when the writing gets worse, or the reverse", () => {
     expect(check(null, { title: "Campus Scavenger Hunt" }).playability.score).toBe(100);
     expect(check(null, { minutes: 90 }).personality.score).toBe(100);
+  });
+});
+
+/** A gate may fire only when code has established a problem. Doubts go to a reader. */
+describe("doubt is not failure", () => {
+  const primer = (text: string, items: string[] = []) => ({ primer: { title: "Notes", text, items } });
+  const number = (question: string, correct_answer: string, hints: string[] = []) => ({ type: "numeric_entry", content: { question, correct_answer, hints } });
+  const gatesAt = (report: QualityReport, i: number) => report.findings.filter((f) => f.stopIndex === i && f.severity === "gate").map((f) => f.rule);
+
+  it.each(["The bus runs from 9:36 to 10:15.", "The coin weighs 1.36 grams.", "Shelf 1,360 or 2360.", "Room B36."])(
+    "does not take 36 out of: %s",
+    (hint) => {
+      expect(hits(check(1, { content: { hints: [hint, "Subtract.", "36"] } }), "hint-gives-answer")).toHaveLength(0);
+      expect(hitsAt(check(1, primer(hint)), 1, "fact-unverified")).toHaveLength(1);
+    }
+  );
+
+  it("keeps clock times out of the sums", () => {
+    const report = check(1, { ...primer("Doors open at 9:40 and at 4 p.m."), ...number("How many cats?", "36") });
+    expect(hitsAt(report, 1, "fact-computed")).toHaveLength(0);
+  });
+
+  it("allows a hint to repeat a number the question already gave", () => {
+    const report = check(1, { ...primer("Each row has 36 seats."), ...number("There are 36 rows. How many seats in one?", "36", ["Start from 36 rows.", "b", "c"]) });
+    expect(hits(report, "hint-gives-answer")).toHaveLength(0);
+  });
+
+  it("asks a reader about a small number or a loose match in a hint", () => {
+    const small = check(1, { ...primer("The cat has 2 bells."), ...number("How many bells?", "2", ["Check the 2 notes.", "b", "c"]) });
+    const loose = check(2, { content: { hints: ["Is the ground above or below you?", "Lawn.", "Down."] } });
+    for (const report of [small, loose]) {
+      expect(hits(report, "hint-gives-answer").map((f) => f.severity)).toEqual(["info"]);
+      expect(report.needsJudge.some((q) => q.id === "hint-leaks")).toBe(true);
+      expect(report.status).toBe("needs_review");
+    }
+  });
+
+  it("leaves a two-step sum to a reader", () => {
+    const report = check(1, { ...primer("A bell sells for $5.00 and costs $2.75 to make."), ...number("What is the profit on 20 bells, in dollars?", "45") });
+    expect(gatesAt(report, 1)).toEqual([]);
+    expect(hitsAt(report, 1, "fact-unverified")).toHaveLength(1);
+  });
+
+  it("reads spelled-out numbers, and leaves an implied one to a reader", () => {
+    const question = number("What year did the bell go up?", "1980");
+    const spelled = check(1, { ...primer("The bell went up one hundred years after 1880."), ...question });
+    expect(hitsAt(spelled, 1, "fact-computed")).toHaveLength(1);
+    expect(hitsAt(check(1, { ...primer("The bell went up for the centennial of 1880."), ...question }), 1, "fact-unverified")).toHaveLength(1);
+    const ages = check(1, { ...primer("The oldest cat lived thirty-six years."), ...number("How old?", "36") });
+    expect(hitsAt(ages, 1, "fact-unverified")).toHaveLength(0);
+  });
+
+  it("reads '<number> <direction>' as a street", () => {
+    const at = (clue: string) => check(1, { place: "Lantern on Seventh", clue });
+    expect(hits(at("Belle crossed to the brick shop on Seventh East, bells ringing."), "clue-names-place")).toHaveLength(0);
+    expect(hits(at("Belle crossed to the brick shop at 700 East and seventh south."), "clue-names-place")).toHaveLength(0);
+    expect(hits(at("Belle likes the Seventh best, bells ringing."), "clue-names-place")).toHaveLength(1);
+    expect(hits(check(1, { place: "Main Street Bakery", clue: "Belle ate at the Main Street Bakery." }), "clue-names-place")).toHaveLength(1);
+  });
+
+  it("asks a reader when a name word merely opens a sentence", () => {
+    const report = check(1, { place: "Sunset Terrace", clue: "Sunset turns the four stone columns pink, and Belle sits there with her bells." });
+    expect(hits(report, "clue-names-place").map((f) => f.severity)).toEqual(["info"]);
+    expect(report.needsJudge.some((q) => q.id === "names-place")).toBe(true);
+  });
+
+  describe("ordering", () => {
+    const correct_order = ["Comb the cat", "Fasten the collar", "Ring the bell"];
+    const order = (change: Json) =>
+      check(1, { ...change, type: "sorting_ordering", content: { correct_answer: null, items: [...correct_order].reverse(), correct_order, hints: [] } });
+
+    it.each([
+      ["listed steps", primer("", ["Comb the cat", "Fasten the collar", "Ring the bell"])],
+      ["sentences", primer("Comb the cat. Fasten the collar snugly. Ring the bell twice.")],
+      ["one sentence", primer("Comb the cat, then fasten the collar, then ring the bell.")],
+      ["clock times", primer("", ["Ring the bell: 1:15 p.m.", "Comb the cat: 10:45 a.m.", "Fasten the collar: 11:30 to 11:40 a.m."])],
+    ])("accepts %s in the right order", (_, change) => {
+      expect(order(change).status).toBe("pass");
+    });
+
+    it.each([
+      ["listed steps", primer("", ["Ring the bell", "Comb the cat", "Fasten the collar"])],
+      ["clock times", primer("", ["Comb the cat: 2:00 p.m.", "Fasten the collar: 11:30 a.m.", "Ring the bell: 1:15 p.m."])],
+    ])("says so when %s contradict the order", (_, change) => {
+      expect(String(hitsAt(order(change), 1, "fact-unverified")[0].measured)).toMatch(/not|different/);
+    });
+  });
+
+  it("follows the app's grader on letter case, and leaves long typed answers to a reader", () => {
+    expect(hits(check(2, { content: { correct_answer: "below ground" } }), "one-answer")).toHaveLength(0);
+    const typed = check(3, { content: { correct_answer: "the bench was warm" } });
+    expect(hits(typed, "one-answer")).toHaveLength(0);
+    expect(typed.needsJudge.some((q) => q.id === "typed-answer")).toBe(true);
+  });
+
+  it.each([
+    "Belle is safe at last.",
+    "The night guard used to walk the halls at night.",
+    "Trains run along the tracks below.",
+    "Goats jump over the fence in the mural.",
+    "Find the photo of people holding hands.",
+    "Swans step into the pond at noon.",
+    "Climb the hill to the pale stone hall.",
+    "Touch the brass duck.",
+    "Start with the man in the dark coat.",
+  ])("never fails a hunt for: %s", (text) => {
+    expect(findUnsafeText(text).filter((h) => h.certain)).toEqual([]);
+  });
+
+  it("does not fail a former school", () => {
+    expect(hits(check(0, { place: "Old Lincoln High School" }), "safety-text")[0].severity).toBe("info");
   });
 });
 
@@ -521,6 +640,10 @@ describe("scripts/check-hunt-quality.mjs", () => {
     const bad = run(JSON.stringify([base, { ...base, title: "" }]));
     expect(bad.status).toBe(1);
     expect(bad.stdout).toContain("[required-field] (the title)");
+
+    // The same question is asked at every stop, but a reader needs to see it once.
+    expect(bad.stdout.match(/\[odd-detail\]/g)).toHaveLength(2);
+    expect(bad.stdout).toContain("Stops 1, 2, 3, 4 [odd-detail]");
 
     const malformed = run(JSON.stringify({ ...base, minutes: "28" }));
     expect(malformed.status).toBe(2);

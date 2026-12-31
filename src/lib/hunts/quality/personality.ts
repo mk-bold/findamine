@@ -72,18 +72,17 @@ function concreteWords(text: string): number {
   return names.size + others.length;
 }
 
-function concreteDetail(hunt: HuntDraft): ScoredRule {
-  const clues = hunt.stops.map((s) => s.clue).filter(Boolean);
-  if (clues.length === 0) return rule("concrete-detail", null, null);
-  const thin = hunt.stops.flatMap((stop, stopIndex) => {
-    const n = concreteWords(stop.clue);
-    return stop.clue && n < CONCRETE_PER_CLUE ? [{ stopIndex, measured: n }] : [];
+/**
+ * A note only. The best line in a hunt can be all plain words, so this must not
+ * cost points or push a writer to bolt a colour onto a good joke.
+ */
+export function noteThinClues(hunt: HuntDraft): Finding[] {
+  return hunt.stops.flatMap((stop, stopIndex) => {
+    const measured = concreteWords(stop.clue);
+    if (!stop.clue || measured >= CONCRETE_PER_CLUE) return [];
+    const fix = "Leave this clue alone if it already turns on something odd and true here; if not, name the one thing a visitor would tell a friend about.";
+    return [{ rule: "concrete-detail", severity: "info" as const, stopIndex, measured, fix }];
   });
-  const passed = clues.length - thin.length;
-  return rule("concrete-detail", passed / clues.length, `${passed} of ${clues.length} clues`, thin.map((t) => ({
-    ...t,
-    fix: "Add one odd detail a player could check at this place: a number, colour, material, sound or name.",
-  })));
 }
 
 /** Words that belong to this hunt's story: not place words, not hunt boilerplate. */
@@ -143,5 +142,5 @@ function genericTitle(hunt: HuntDraft): ScoredRule {
 }
 
 export function scorePersonality(hunt: HuntDraft): ScoredRule[] {
-  return [stockPhrases(hunt), clueOpenings(hunt), concreteDetail(hunt), storyThread(hunt), finalCallback(hunt), genericTitle(hunt)];
+  return [stockPhrases(hunt), clueOpenings(hunt), storyThread(hunt), finalCallback(hunt), genericTitle(hunt)];
 }

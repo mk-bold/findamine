@@ -19,10 +19,12 @@ A checker reads each hunt and reports three things: rules it breaks, two scores 
 | Result | Meaning |
 |---|---|
 | Fail | The hunt breaks at least one must-pass rule. |
-| Needs review | No rule is broken, but code could not confirm a graded fact or a safety reading. Someone has to look. |
+| Needs review | No rule is broken, but code has a doubt it can't settle, such as a graded fact it could not confirm. Someone has to look. |
 | Pass | Every must-pass rule is met. It can still be dull; see the scores and the reader questions. |
 
 ## Must-pass rules
+
+A hunt fails only when code is sure something is wrong. "I could not work it out" is a question for a reader, not a failure.
 
 | Rule | What it asks |
 |---|---|
@@ -33,12 +35,18 @@ A checker reads each hunt and reports three things: rules it breaks, two scores 
 | `language-filter` | The text passes the app's own language filter. |
 | `one-answer` | Exactly one answer is right, and the app's own grader agrees. |
 | `clue-hint-count` | Three clue hints. |
-| `clue-names-place`, `hint-names-place` | The clue and the first two hints don't name the place, in part or by its initials ("Maeser", "HBLL"). "The library" is fine, and so is a street name. |
+| `clue-names-place`, `hint-names-place` | The clue and the first two hints don't name the place, in part or by its initials ("Maeser", "HBLL"). "The library" is fine, and so is a street, including grid addresses like "Ninth East". |
 | `hint-gives-answer` | Only the last challenge hint may give the answer. |
-| `fact-unsupported` | A graded fact is in a primer the player has already seen, follows from one sum on the numbers given, or has a source listed. |
+| `fact-unsupported` | A graded question gives the player something to go on: a primer by that stop, numbers in the question, or a listed source. |
 | `untried-challenge` | No team debate, data collection, sketch or audio challenges until real players have tried them. |
 
-Notes that don't fail a hunt: `fact-computed` (shows the sum it found), `fact-unverified`, `hazard-flag-suggested`, `open-number` (any number is accepted) and `ordering-commas`.
+Notes that make a hunt "needs review":
+
+- `fact-unverified`: the answer is not clearly in a primer and doesn't follow from one sum. Two-step sums and paraphrases land here. An order counts as confirmed when a primer gives dates or clock times that run forward, or lists the items in that sequence.
+- `typed-key-long`: a typed answer longer than three words, which must be matched exactly.
+- `safety-text`, `clue-names-place`, `hint-names-place` and `hint-gives-answer`, when the wording could be innocent ("trains run along the tracks").
+
+Notes that change nothing: `fact-computed` (shows the sum it found), `hazard-flag-suggested`, `open-number` (any number is accepted), `ordering-commas` and `concrete-detail` (the clue has no number, name, color, material or sound). Plain words can still make the best clue in the hunt, so `concrete-detail` never costs points; the `odd-detail` question below decides.
 
 ## Playability score
 
@@ -66,7 +74,6 @@ These are signs in the text. They catch generic writing. **They can't show that 
 |---|---|
 | `stock-phrases` | No "hidden gem", "step back in time", "embark on" and similar |
 | `clue-openings` | No more than two clues in five start with the same word |
-| `concrete-detail` | Every clue has a number, name, color, material or sound |
 | `story-thread` | Words from the story come back at four stops in five |
 | `final-callback` | The last stop uses at least two things from earlier stops |
 | `generic-title` | The title isn't just the place or "... Scavenger Hunt" |
@@ -90,7 +97,10 @@ These need a yes or a no:
 - `single-answer`: could a fair player defend a wrong option?
 - `fact-true`: is the graded answer right? Asked when code could not confirm it.
 - `source-backs-fact`: does the listed source say so? Code does not open sources.
-- `safe-to-do`: is this instruction risky? Asked when the wording is unclear.
+- `safe-to-do`: is this instruction safe and allowed? Asked when the wording is unclear.
+- `hint-leaks`: does an early hint still leave something to work out?
+- `names-place`: is a word from the place's name used as an ordinary word?
+- `typed-answer`: would everyone who knows the answer type it the same way?
 
 ## What the checker can't do
 

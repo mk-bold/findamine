@@ -16,15 +16,28 @@ const STOP_QUESTIONS: ReadonlyArray<[id: string, question: string]> = [
   ["challenge-fits", "Does the challenge belong to the story, so that solving it moves the story on?"],
 ];
 
+/** Doubts a gate raised but could not settle: each becomes one yes-or-no question. */
+const DOUBTS: Record<string, [id: string, ask: (measured: Finding["measured"]) => string]> = {
+  "fact-unverified": [
+    "fact-true",
+    (why) => `Is the graded answer true and supported by what the player has read? Code could not confirm it: ${why}.`,
+  ],
+  "safety-text": ["safe-to-do", (what) => `Is this safe and allowed for players? ${what}`],
+  "hint-gives-answer": ["hint-leaks", (what) => `Does ${what} leave the player something to work out? It shares words or a number with the answer.`],
+  "clue-names-place": ["names-place", (what) => `Is "${what}" used as an ordinary word in the clue, not as the name of the place?`],
+  "hint-names-place": ["names-place", (what) => `Is this used as an ordinary word, not as the name of the place? ${what}`],
+  "typed-key-long": ["typed-answer", (key) => `Would every player who knows the answer type exactly "${key}"?`],
+};
+
+/** True for a finding that keeps a hunt from passing until someone has looked. */
+export function needsReader({ rule, severity }: Finding): boolean {
+  return severity === "info" && rule in DOUBTS;
+}
+
 export function questionsForJudge(hunt: HuntDraft, findings: readonly Finding[]): JudgeQuestion[] {
-  const fromFindings = findings.flatMap(({ rule, severity, stopIndex, measured }): JudgeQuestion[] => {
-    if (rule === "fact-unverified") {
-      return [{ id: "fact-true", stopIndex, question: `Is the graded answer true and supported by what the player has read? Code could not confirm it: ${measured}.` }];
-    }
-    if (rule === "safety-text" && severity === "info") {
-      return [{ id: "safe-to-do", stopIndex, question: `Does this ask players to do something unsafe? ${measured}` }];
-    }
-    return [];
+  const fromFindings = findings.filter(needsReader).map(({ rule, stopIndex, measured }): JudgeQuestion => {
+    const [id, ask] = DOUBTS[rule];
+    return { id, stopIndex, question: ask(measured) };
   });
   return [
     ...HUNT_QUESTIONS.map(([id, question]) => ({ id, stopIndex: null, question })),

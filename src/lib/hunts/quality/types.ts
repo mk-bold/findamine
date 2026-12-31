@@ -111,8 +111,8 @@ export interface JudgeQuestion {
 
 /**
  * fail: at least one gate failed.
- * needs_review: no gate failed, but code could not confirm a graded fact or a
- *   safety reading, so this is not a pass.
+ * needs_review: no gate failed, but code has a doubt it cannot settle (a graded
+ *   fact, a safety reading), so this is not a pass.
  * pass: every gate passed. Personality still needs its judge questions.
  */
 export type QualityStatus = "fail" | "needs_review" | "pass";

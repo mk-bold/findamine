@@ -22,11 +22,14 @@ export const MAX_TEXT_KEY_WORDS = 3;
 /** Share of the answer's words that must appear in one primer to call it stated. Lower lets paraphrases slip by unread. */
 export const FACT_WORD_MATCH = 0.75;
 
-/** Same idea for matching an ordering item to a dated primer line, which is shorter and looser. */
+/** Same idea for matching an ordering item to a dated or timed primer line, which is shorter and looser. */
 export const DATED_ITEM_MATCH = 0.6;
 
-/** A challenge hint holding this share of the answer's words has told the player the answer. */
+/** A challenge hint holding this share of the answer's words may have told the player the answer; a reader decides. */
 export const HINT_GIVEAWAY_MATCH = 0.8;
+
+/** Smaller numbers turn up in hints by chance ("both of the 2 dates"), so a reader decides about those. */
+export const HINT_NUMBER_MIN = 10;
 
 /** Fewer than 4 stops has no middle; more than 8 outlasts most people's patience on foot. */
 export const STOP_COUNT = { idealMin: 4, idealMax: 8, hardMin: 2, hardMax: 12 };
@@ -108,7 +111,7 @@ export const STOCK_PHRASE_PENALTY = 0.25;
 /** Two clues in five may open with the same word; all of them doing so is a template. */
 export const SAME_OPENING_SHARE = { good: 0.4, bad: 1 };
 
-/** Concrete words (numbers, names, colours, materials, sounds) a clue needs. The word list is short, so only a clue with none is flagged. */
+/** Concrete words (numbers, names, colours, materials, sounds) a clue needs. The word list is short, so a clue with none gets a note, not a lower score. */
 export const CONCRETE_PER_CLUE = 1;
 
 /** Share of stops that should mention the story. Not all: a breather is fine. */
@@ -135,7 +138,6 @@ export const PLAYABILITY_WEIGHTS = {
 export const PERSONALITY_WEIGHTS = {
   "stock-phrases": 2,
   "clue-openings": 1,
-  "concrete-detail": 2,
   "story-thread": 2,
   "final-callback": 2,
   "generic-title": 1,

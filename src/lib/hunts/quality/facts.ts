@@ -1,11 +1,13 @@
-import { containsPhrase, contentStems, overlap, sentences, tokenize } from "./text";
+import { containsPhrase, contentStems, overlap, sentences } from "./text";
+import { clockTime, numbersIn, numericAnswer } from "./numbers";
 import { DATED_ITEM_MATCH, FACT_WORD_MATCH } from "./thresholds";
 import type { PrimerDraft } from "./types";
 
 /**
  * Can a graded answer be found in what the player has read? This compares
  * words and numbers, not meaning, so anything short of a clear match comes back
- * "unverified", never as a pass.
+ * "unverified", never as a pass. "unsupported" fails the hunt, so it is kept for
+ * the one case code can be sure of: the player has been given nothing to go on.
  */
 
 export type FactCheck =
@@ -20,32 +22,8 @@ export interface GradedFact {
   options: readonly string[];
 }
 
-const NUMBER_WORDS = [
-  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
-];
-
-const SCALES: Record<string, number> = { hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9 };
-
-const DIGITS = /(\d[\d,]*(?:\.\d+)?)(?:\s+(hundred|thousand|million|billion)\b)?/gi;
-
-function digitNumbers(text: string): number[] {
-  return [...text.matchAll(DIGITS)].map((m) => Number(m[1].replace(/,/g, "")) * (SCALES[m[2]?.toLowerCase()] ?? 1));
-}
-
-export function numbersIn(text: string): number[] {
-  const digits = digitNumbers(text);
-  const spelled = tokenize(text).map((t) => NUMBER_WORDS.indexOf(t.norm)).filter((n) => n >= 0);
-  return [...digits.filter(Number.isFinite), ...spelled];
-}
-
 function primerText(primer: PrimerDraft): string {
   return [primer.title, primer.text, ...primer.items].join("\n");
-}
-
-/** "13" or "About 17%" are number answers; "Built in 1902 by students" is not. */
-function numericAnswer(answer: string): number | null {
-  const numbers = digitNumbers(answer);
-  return numbers.length === 1 && tokenize(answer).length <= 3 ? numbers[0] : null;
 }
 
 const OPERATIONS: ReadonlyArray<[sign: string, run: (a: number, b: number) => number]> = [
@@ -78,9 +56,7 @@ function checkNumber(target: number, fact: GradedFact, primers: readonly PrimerD
   const asked = numbersIn(fact.question);
   const sum = oneStepSum(target, [...asked, ...(own ? numbersIn(primerText(own)) : [])], read);
   if (sum) return { kind: "computed", how: `${sum} = ${target}` };
-  // A question that supplies its own numbers may need a longer calculation.
-  if (asked.length >= 2) return { kind: "unverified", why: "the calculation takes more than one step" };
-  return { kind: "unsupported", why: `${target} is not in a primer and no single sum on the numbers given produces it` };
+  return { kind: "unverified", why: `${target} is not in a primer and no single sum on the numbers given produces it` };
 }
 
 function bestWordMatch(answer: string, primers: readonly PrimerDraft[]): number {
@@ -88,7 +64,6 @@ function bestWordMatch(answer: string, primers: readonly PrimerDraft[]): number 
 }
 
 function checkWords(fact: GradedFact, primers: readonly PrimerDraft[]): FactCheck {
-  if (primers.length === 0) return { kind: "unsupported", why: "no primer has been shown by this stop" };
   if (contentStems(fact.answer).length === 0) return { kind: "unverified", why: "the answer has no words to look for" };
   const match = bestWordMatch(fact.answer, primers);
   if (match < FACT_WORD_MATCH) {
@@ -99,32 +74,70 @@ function checkWords(fact: GradedFact, primers: readonly PrimerDraft[]): FactChec
   return { kind: "stated", how: "the answer's words are in a primer" };
 }
 
+const NOTHING_TO_GO_ON: FactCheck = { kind: "unsupported", why: "no primer has been shown by this stop" };
+
 /** `primers` are all the player has seen by now; `own` is this stop's. */
 export function checkFact(fact: GradedFact, primers: readonly PrimerDraft[], own: PrimerDraft | null): FactCheck {
+  if (primers.length === 0 && numbersIn(fact.question).length === 0) return NOTHING_TO_GO_ON;
   const target = numericAnswer(fact.answer);
   return target === null ? checkWords(fact, primers) : checkNumber(target, fact, primers, own);
 }
 
-/** The year on the primer line that best matches an ordering item, or null. */
-function yearFor(item: string, lines: readonly string[]): number | null {
-  const dated = lines.flatMap((line) => {
-    const years = line.match(/\b1\d{3}\b|\b20\d{2}\b/g);
-    return years?.length === 1 ? [{ year: Number(years[0]), match: overlap(item, line) }] : [];
+/** What the primer line that best matches an ordering item says, read by `read`; null if unclear. */
+function markFor(item: string, lines: readonly string[], read: (line: string) => number | null): number | null {
+  const marked = lines.flatMap((line) => {
+    const mark = read(line);
+    return mark === null ? [] : [{ mark, match: overlap(item, line) }];
   });
-  const best = Math.max(0, ...dated.map((d) => d.match));
+  const best = Math.max(0, ...marked.map((m) => m.match));
   if (best < DATED_ITEM_MATCH) return null;
-  const years = new Set(dated.filter((d) => d.match === best).map((d) => d.year));
-  return years.size === 1 ? [...years][0] : null;
+  const marks = new Set(marked.filter((m) => m.match === best).map((m) => m.mark));
+  return marks.size === 1 ? [...marks][0] : null;
 }
 
+function onlyYear(line: string): number | null {
+  const years = line.match(/\b1\d{3}\b|\b20\d{2}\b/g);
+  return years?.length === 1 ? Number(years[0]) : null;
+}
+
+const formatClock = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+
+const allKnown = (marks: Array<number | null>): marks is number[] => marks.every((m) => m !== null);
+const ascends = (marks: readonly number[]) => marks.every((m, i) => i === 0 || marks[i - 1] < m);
+
+/** Where each item sits in a list of lines, or null unless every item clearly matches a line of its own. */
+function positions(order: readonly string[], lines: readonly string[]): number[] | null {
+  const at = order.map((item) => {
+    const matches = lines.map((line) => overlap(item, line));
+    const best = Math.max(0, ...matches);
+    const where = matches.indexOf(best);
+    return best >= FACT_WORD_MATCH && matches.lastIndexOf(best) === where ? where : null;
+  });
+  return allKnown(at) && new Set(at).size === at.length ? at : null;
+}
+
+const clauses = (text: string) => text.split(/[.!?,;:]\s+|\s+(?:and )?then\s+/i).filter(Boolean);
+
 export function checkOrder(order: readonly string[], primers: readonly PrimerDraft[]): FactCheck {
-  if (primers.length === 0) return { kind: "unsupported", why: "no primer has been shown by this stop" };
+  if (primers.length === 0) return NOTHING_TO_GO_ON;
   const lines = primers.flatMap((p) => [...sentences(p.text), ...p.items]);
-  const years = order.map((item) => yearFor(item, lines));
-  const missing = years.indexOf(null);
-  if (missing >= 0) return { kind: "unverified", why: `no single dated primer line matches "${order[missing]}"` };
-  const ascending = years.every((y, i) => i === 0 || (years[i - 1] as number) < (y as number));
-  return ascending
-    ? { kind: "stated", how: `primer dates run ${years.join(", ")}` }
-    : { kind: "unverified", why: `primer dates run ${years.join(", ")}, which is not earliest first` };
+  const scales: ReadonlyArray<[name: string, read: (line: string) => number | null, show: (mark: number) => string]> = [
+    ["dates", onlyYear, String],
+    ["clock times", clockTime, formatClock],
+  ];
+  for (const [name, read, show] of scales) {
+    const marks = order.map((item) => markFor(item, lines, read));
+    if (!allKnown(marks)) continue;
+    const shown = marks.map(show).join(", ");
+    return ascends(marks)
+      ? { kind: "stated", how: `primer ${name} run ${shown}` }
+      : { kind: "unverified", why: `primer ${name} for this order run ${shown}, which is not earliest first` };
+  }
+  const listed = primers.map((p) => positions(order, p.items)).filter((p) => p !== null);
+  const told = primers.flatMap((p) => [positions(order, sentences(p.text)), positions(order, clauses(p.text))]).filter((p) => p !== null);
+  if ([...listed, ...told].some(ascends)) return { kind: "stated", how: "a primer gives the items in this order" };
+  return {
+    kind: "unverified",
+    why: listed.length > 0 ? "a primer lists these items in a different order" : "no primer gives dates, times or a sequence for every item",
+  };
 }

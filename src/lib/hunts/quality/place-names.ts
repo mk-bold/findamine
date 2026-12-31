@@ -14,13 +14,24 @@ interface Variant {
   distinctive: ReadonlySet<string>;
 }
 
+export interface PlaceMention {
+  matched: string;
+  /** False when a name word only opens a sentence, where its capital says nothing ("Sunset turns the wall pink"). */
+  certain: boolean;
+}
+
 export interface PlaceMatcher {
   /** The words in `text` that name the place, or null. */
-  find(text: string): string | null;
+  find(text: string): PlaceMention | null;
 }
 
 /** Longest run of words to treat as one street name ("Red Hills Parkway"). */
 const MAX_STREET_WORDS = 3;
+
+/** Utah's grid: "on Ninth East", "at 900 North". */
+const DIRECTIONS = new Set(["north", "south", "east", "west"]);
+const GRID_NUMBER =
+  /^(?:\d+(?:st|nd|rd|th)?|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)$/;
 
 const ARTICLES = new Set(["the", "a", "an"]);
 
@@ -57,6 +68,11 @@ function placeVariants(place: string, aliases: readonly string[], context: Reado
 function withoutStreets(text: string, tokens: Token[]): Token[] {
   const dropped = new Set<number>();
   tokens.forEach((token, i) => {
+    const previous = tokens[i - 1];
+    if (previous && DIRECTIONS.has(token.norm) && GRID_NUMBER.test(previous.norm)) {
+      dropped.add(i - 1).add(i);
+      return;
+    }
     if (!STREET_TYPES.has(token.norm) || !isCapitalized(token.raw)) return;
     let first = i;
     while (first > 0 && i - first < MAX_STREET_WORDS) {
@@ -95,13 +111,20 @@ function isInitialsOf(raw: string, words: readonly string[]): boolean {
   return at === letters.length;
 }
 
-function findDistinctive(tokens: Token[], distinctive: ReadonlySet<string>): string | null {
+function opensSentence(text: string, token: Token): boolean {
+  return /(?:^|[.!?:]["'’”)]*\s+)["'‘“(]*$/.test(text.slice(0, token.start));
+}
+
+function findDistinctive(text: string, tokens: Token[], distinctive: ReadonlySet<string>): PlaceMention | null {
   const hits = tokens.filter((t) => distinctive.has(stem(t.norm)));
-  const named = hits.find((t) => isCapitalized(t.raw));
-  if (named) return named.raw;
+  const isName = (t: Token) => isCapitalized(t.raw) && (!opensSentence(text, t) || /['’]s$/.test(t.raw));
+  const named = hits.find(isName);
+  if (named) return { matched: named.raw, certain: true };
   // Two lowercase words of a name ("the petrified dunes") give it away; one alone is ordinary English.
   const different = new Set(hits.map((t) => stem(t.norm)));
-  return different.size >= 2 ? [...new Set(hits.map((t) => t.raw))].join(" ") : null;
+  if (different.size >= 2) return { matched: [...new Set(hits.map((t) => t.raw))].join(" "), certain: true };
+  const opening = hits.find((t) => isCapitalized(t.raw));
+  return opening ? { matched: opening.raw, certain: false } : null;
 }
 
 /**
@@ -122,19 +145,21 @@ export function placeMatcher(
 
   return {
     find(text) {
-      const tokens = withoutStreets(text, tokenize(text));
+      const all = tokenize(text);
+      const tokens = withoutStreets(text, all);
       const alias = tokens.find((t) => oneWordAliases.has(t.norm));
-      if (alias) return alias.raw;
+      if (alias) return { matched: alias.raw, certain: true };
+      let doubtful: PlaceMention | null = null;
       for (const { words, distinctive } of variants) {
         const local = words.filter((w) => !context.has(w));
-        const hit =
-          findRun(tokens, words, false) ??
-          findRun(tokens, local, true) ??
-          findDistinctive(tokens, distinctive) ??
-          tokens.find((t) => isInitialsOf(t.raw, words))?.raw;
-        if (hit) return hit;
+        const whole =
+          findRun(all, words, false) ?? findRun(tokens, local, true) ?? tokens.find((t) => isInitialsOf(t.raw, words))?.raw;
+        if (whole) return { matched: whole, certain: true };
+        const part = findDistinctive(text, tokens, distinctive);
+        if (part?.certain) return part;
+        doubtful ??= part;
       }
-      return null;
+      return doubtful;
     },
   };
 }

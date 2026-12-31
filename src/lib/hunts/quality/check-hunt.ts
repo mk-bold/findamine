@@ -1,6 +1,6 @@
 import { checkGates } from "./gates";
-import { questionsForJudge } from "./judge";
-import { scorePersonality } from "./personality";
+import { needsReader, questionsForJudge } from "./judge";
+import { noteThinClues, scorePersonality } from "./personality";
 import { scorePlayability } from "./playability";
 import type { Finding, HuntDraft, QualityReport, QualityStatus, Score, ScoredRule } from "./types";
 
@@ -16,8 +16,7 @@ function total(rules: readonly ScoredRule[]): Score {
 
 function statusOf(findings: readonly Finding[]): QualityStatus {
   if (findings.some((f) => f.severity === "gate")) return "fail";
-  const unsettled = findings.some((f) => f.rule === "fact-unverified" || (f.rule === "safety-text" && f.severity === "info"));
-  return unsettled ? "needs_review" : "pass";
+  return findings.some(needsReader) ? "needs_review" : "pass";
 }
 
 /**
@@ -34,7 +33,7 @@ export function checkHunt(draft: HuntDraft): QualityReport {
     status: statusOf(gates),
     playability: total(playability),
     personality: total(personality),
-    findings: [...gates, ...playability.flatMap((r) => r.findings), ...personality.flatMap((r) => r.findings)],
+    findings: [...gates, ...playability.flatMap((r) => r.findings), ...personality.flatMap((r) => r.findings), ...noteThinClues(draft)],
     needsJudge: questionsForJudge(draft, gates),
   };
 }

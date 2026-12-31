@@ -2,14 +2,19 @@ import { gradeAnswer } from "@/app/api/v1/play/_lib/grading";
 import { checkText } from "@/lib/hunts/text-filter";
 import { MAX_STOP_RADIUS_M, MIN_STOP_RADIUS_M } from "@/lib/play/arrival-check";
 import { flagsMissingNote } from "@/lib/safety/hazards";
+import { numbersIn, numericAnswer } from "./numbers";
 import { checkFact, checkOrder, type FactCheck } from "./facts";
 import { placeMatcher } from "./place-names";
-import { findUnsafeText, isSchoolPlace } from "./safety-text";
+import { findUnsafeText, schoolPlace } from "./safety-text";
 import { containsPhrase, contentStems, overlap, wordCount } from "./text";
-import { CLUE_HINT_COUNT, HINT_GIVEAWAY_MATCH, MAX_TEXT_KEY_WORDS, UNTRIED_CHALLENGE_TYPES } from "./thresholds";
+import { CLUE_HINT_COUNT, HINT_GIVEAWAY_MATCH, HINT_NUMBER_MIN, MAX_TEXT_KEY_WORDS, UNTRIED_CHALLENGE_TYPES } from "./thresholds";
 import type { ChallengeDraft, Finding, HuntDraft, PrimerDraft, Severity, StopDraft } from "./types";
 
-/** Must-pass rules. A few also return "info" findings: things worth knowing that don't fail the hunt. */
+/**
+ * Must-pass rules. A gate fires only when code has established a problem. When
+ * code merely has a doubt it returns "info", and judge.ts turns the ones that
+ * matter into a question, which makes the hunt "needs review".
+ */
 
 function finding(
   rule: string,
@@ -21,15 +26,8 @@ function finding(
   return { rule, severity, stopIndex, measured, fix };
 }
 
-/** Types whose answer is a photo, drawing, recording or free writing: nothing a key could match. */
-const NEVER_KEYED: ReadonlySet<string> = new Set([
-  "photo_observation",
-  "sketch_draw",
-  "audio_response",
-  "creative_writing",
-  "data_collection",
-  "team_debate",
-]);
+/** Types answered with a photo, drawing or recording: nothing a text key could match. */
+const NEVER_KEYED: ReadonlySet<string> = new Set(["photo_observation", "sketch_draw", "audio_response"]);
 
 // ── Required fields, pin ─────────────────────────────────────
 
@@ -112,15 +110,20 @@ function instructions(stop: StopDraft): Array<[where: string, text: string]> {
   ];
 }
 
+function schoolGrounds(place: string, i: number): Finding[] {
+  const school = schoolPlace(place);
+  if (!school) return [];
+  const fix = "Choose another place if this is a working school or daycare; a hunt may not send players to one.";
+  return [finding("safety-text", i, `place: "${place}"`, fix, school === "certain" ? "gate" : "info")];
+}
+
 function safeToDo(hunt: HuntDraft): Finding[] {
   return [
     ...safetyText(hunt.description, "description", null),
     ...safetyText(hunt.narrative, "story", null),
     ...hunt.stops.flatMap((stop, i) => [
       ...instructions(stop).flatMap(([where, text]) => safetyText(text, where, i)),
-      ...(isSchoolPlace(stop.place)
-        ? [finding("safety-text", i, stop.place, "Choose another place; a hunt may not send players to a school or daycare.")]
-        : []),
+      ...schoolGrounds(stop.place, i),
     ]),
   ];
 }
@@ -164,21 +167,26 @@ function repeated(values: readonly string[]): string | null {
   return at >= 0 ? values[at] : null;
 }
 
-function optionsProblem(options: readonly string[], answer: string): [measured: string, fix: string] | null {
+/** `matches` says which options count as right: the app's grader for a challenge, an exact match for a reading check. */
+function optionsProblem(
+  options: readonly string[],
+  answer: string,
+  matches: (option: string) => boolean
+): [measured: string, fix: string] | null {
   if (options.length < 2) return [`${options.length} options`, "Give at least two answer options."];
   if (options.some((o) => !o)) return ["blank option", "Fill in or remove the blank answer option."];
   const twice = repeated(options);
   if (twice !== null) return [twice, `Change one of the two "${twice}" options so every option is different.`];
   if (!answer) return ["no answer", "Set correct_answer to one of the options; without it any choice is marked right."];
-  if (!options.includes(answer)) return [answer, `Make correct_answer match one of the options exactly; "${answer}" is not among them.`];
-  const accepted = options.filter((o) => gradeAnswer({ content: { correct_answer: answer } }, o).isCorrect);
+  const accepted = options.filter(matches);
+  if (accepted.length === 0) return [answer, `Make correct_answer match one of the options exactly; "${answer}" is not among them.`];
   return accepted.length === 1
     ? null
     : [accepted.join(" / "), `Change the options so only one is accepted; the app marks all of these right: ${accepted.join(", ")}.`];
 }
 
 function orderingProblem({ items, correctOrder, raw }: ChallengeDraft): [measured: string, fix: string] | null {
-  if (items.length < 3) return [`${items.length} items`, "Give at least three items to put in order."];
+  if (items.length < 2) return [`${items.length} items`, "Give at least three items to put in order."];
   const twice = repeated(items);
   if (twice !== null) return [twice, `Change one of the two "${twice}" items so every item is different.`];
   const same = [...items].sort().join("\n") === [...correctOrder].sort().join("\n");
@@ -199,31 +207,48 @@ function keyProblem({ type, correctAnswer, raw }: ChallengeDraft): [measured: st
   if (type === "numeric_entry" && !Number.isFinite(Number(correctAnswer))) {
     return [correctAnswer, "Make correct_answer a plain number; the answer box only accepts digits."];
   }
-  if (type === "short_text" && wordCount(correctAnswer) > MAX_TEXT_KEY_WORDS) {
-    return [
-      correctAnswer,
-      `Shorten correct_answer to ${MAX_TEXT_KEY_WORDS} words or fewer, or use multiple choice; typed answers must match it exactly.`,
-    ];
-  }
   return gradeAnswer({ content: raw }, correctAnswer).isCorrect
     ? null
     : [correctAnswer, "Rewrite correct_answer; the app's grader does not accept it as right."];
 }
 
-function oneAnswer(stop: StopDraft, i: number): Finding[] {
-  const { challenge } = stop;
-  const found: Finding[] = [];
-  const add = (problem: [string, string] | null, prefix = "") => {
-    if (problem) found.push(finding("one-answer", i, prefix + problem[0], problem[1]));
-  };
-  if (challenge.type === "multiple_choice") add(optionsProblem(challenge.options, challenge.correctAnswer ?? ""));
-  else if (challenge.type === "sorting_ordering") add(orderingProblem(challenge));
-  else add(keyProblem(challenge));
-  for (const q of stop.readingQuestions) add(optionsProblem(q.options, q.correctAnswer), "reading check: ");
+function challengeProblem(challenge: ChallengeDraft): [measured: string, fix: string] | null {
+  const { type, options, correctAnswer, raw } = challenge;
+  if (type === "multiple_choice") {
+    return optionsProblem(options, correctAnswer ?? "", (o) => gradeAnswer({ content: raw }, o).isCorrect);
+  }
+  return type === "sorting_ordering" ? orderingProblem(challenge) : keyProblem(challenge);
+}
 
+function oneAnswer(stop: StopDraft, i: number): Finding[] {
+  const problems = [
+    { from: "", problem: challengeProblem(stop.challenge) },
+    ...stop.readingQuestions.map((q) => ({
+      from: "reading check: ",
+      problem: optionsProblem(q.options, q.correctAnswer, (o) => o === q.correctAnswer),
+    })),
+  ];
+  return [
+    ...problems.flatMap(({ from, problem }) => (problem ? [finding("one-answer", i, from + problem[0], problem[1])] : [])),
+    ...answerNotes(stop.challenge, i),
+  ];
+}
+
+const PICKED_OR_NUMERIC: ReadonlySet<string> = new Set(["multiple_choice", "sorting_ordering", "numeric_entry"]);
+
+/** Things about the answer worth knowing that don't make it wrong. */
+function answerNotes(challenge: ChallengeDraft, i: number): Finding[] {
+  const found: Finding[] = [];
   if (challenge.type === "sorting_ordering" && challenge.items.some((item) => item.includes(","))) {
     found.push(
       finding("ordering-commas", i, null, "Remove commas from the items; the play screen splits a saved order at commas.", "info")
+    );
+  }
+  const { type, correctAnswer: key } = challenge;
+  const typed = type !== null && !PICKED_OR_NUMERIC.has(type) && !NEVER_KEYED.has(type);
+  if (typed && key !== null && wordCount(key) > MAX_TEXT_KEY_WORDS) {
+    found.push(
+      finding("typed-key-long", i, key, `Shorten correct_answer to ${MAX_TEXT_KEY_WORDS} words or fewer, or use multiple choice; typed answers must match it exactly.`, "info")
     );
   }
   if (challenge.type === "numeric_entry" && challenge.correctAnswer === null) {
@@ -251,34 +276,45 @@ function clueHints(hunt: HuntDraft, stop: StopDraft, i: number): Finding[] {
   const place = stopPlaceMatcher(hunt, stop);
   const inClue = place.find(stop.clue);
   if (inClue) {
-    found.push(finding("clue-names-place", i, inClue, `Take "${inClue}" out of the clue and describe the place instead.`));
+    const { matched, certain } = inClue;
+    const fix = `Take "${matched}" out of the clue and describe the place instead.`;
+    found.push(finding("clue-names-place", i, matched, fix, certain ? "gate" : "info"));
   }
   stop.hints.slice(0, -1).forEach((hint, k) => {
     const named = place.find(hint);
     if (!named) return;
-    found.push(
-      finding("hint-names-place", i, `hint ${k + 1}: ${named}`, `Take "${named}" out of clue hint ${k + 1}; only the last hint may name the place.`)
-    );
+    const { matched, certain } = named;
+    const fix = `Take "${matched}" out of clue hint ${k + 1}; only the last hint may name the place.`;
+    found.push(finding("hint-names-place", i, `hint ${k + 1}: ${matched}`, fix, certain ? "gate" : "info"));
   });
   return found;
 }
 
-function givesAway(hint: string, { type, correctAnswer, correctOrder }: ChallengeDraft): boolean {
+type Giveaway = "certain" | "unsure" | null;
+
+function givesAway(hint: string, { type, question, correctAnswer, correctOrder }: ChallengeDraft): Giveaway {
   if (type === "sorting_ordering") {
     const at = correctOrder.map((item) => hint.toLowerCase().indexOf(item.toLowerCase()));
-    return at.length > 1 && at.every((pos, k) => pos >= 0 && (k === 0 || pos > at[k - 1]));
+    return at.length > 1 && at.every((pos, k) => pos >= 0 && (k === 0 || pos > at[k - 1])) ? "certain" : null;
   }
-  if (correctAnswer === null) return false;
-  if (containsPhrase(hint, correctAnswer)) return true;
-  return contentStems(correctAnswer).length >= 2 && overlap(correctAnswer, hint) >= HINT_GIVEAWAY_MATCH;
+  if (correctAnswer === null) return null;
+  const target = numericAnswer(correctAnswer);
+  if (target !== null) {
+    // A number the question already gave is no secret.
+    if (!numbersIn(hint).includes(target) || numbersIn(question).includes(target)) return null;
+    return target >= HINT_NUMBER_MIN ? "certain" : "unsure";
+  }
+  if (containsPhrase(hint, correctAnswer)) return "certain";
+  return contentStems(correctAnswer).length >= 2 && overlap(correctAnswer, hint) >= HINT_GIVEAWAY_MATCH ? "unsure" : null;
 }
 
 function challengeHints(stop: StopDraft, i: number): Finding[] {
-  return stop.challenge.hints.slice(0, -1).flatMap((hint, k) =>
-    givesAway(hint, stop.challenge)
-      ? [finding("hint-gives-answer", i, `challenge hint ${k + 1}`, `Rewrite challenge hint ${k + 1} so it points to the method, not the answer; only the last hint may give it.`)]
-      : []
-  );
+  return stop.challenge.hints.slice(0, -1).flatMap((hint, k) => {
+    const giveaway = givesAway(hint, stop.challenge);
+    if (!giveaway) return [];
+    const fix = `Rewrite challenge hint ${k + 1} so it points to the method, not the answer; only the last hint may give it.`;
+    return [finding("hint-gives-answer", i, `challenge hint ${k + 1}`, fix, giveaway === "certain" ? "gate" : "info")];
+  });
 }
 
 // ── Facts ────────────────────────────────────────────────────
