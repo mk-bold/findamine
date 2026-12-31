@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/support/supabase-double";
 
@@ -24,7 +24,7 @@ vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
 }));
 vi.mock("@/lib/utils/rate-limit", () => {
   const limiter = (name: string) => ({ check: async () => void h.limited.push(name) });
-  return { socialLimiter: limiter("write"), generalLimiter: limiter("read") };
+  return { socialLimiter: limiter("write"), generalLimiter: limiter("read"), groupInviteLimiter: limiter("invite") };
 });
 
 import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/route";
@@ -58,6 +58,7 @@ const member = (group: string, userId: string, role = "member", extra: Row = {})
 const finished = (userId: string, hunt: string): Row => ({ user_id: userId, hunt_id: hunt, status: "completed" });
 
 beforeEach(() => {
+  vi.stubEnv("FINDAMINE_GROUPS_ENABLED", "1");
   h.user = { id: ME, role: "adult" };
   h.limited = [];
   db = installDouble(
@@ -104,6 +105,8 @@ beforeEach(() => {
     }
   );
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 const at = (groupId: string) => ({ params: Promise.resolve({ id: groupId }) });
 const req = (method = "GET", body?: unknown, headers: Record<string, string> = {}) =>

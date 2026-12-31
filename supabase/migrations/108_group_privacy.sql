@@ -28,8 +28,8 @@
 --
 -- Also adds the count of finished hunts, so a member list needs one query.
 --
--- Needs 105, and 107 for join_group_with_invite_agreed to run (not to be
--- created). Apply before deploying the code that reads it: the group page
+-- Needs 105 and 107.
+-- Apply before deploying the code that reads it: the group page
 -- fails without it. Older code ignores it. Safe to run more than once.
 -- Rollback at the end of the file.
 

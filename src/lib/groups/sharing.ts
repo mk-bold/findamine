@@ -2,8 +2,8 @@
  * Agreeing to what a group's members see (issue #60, migration 108). What the
  * agreement opens is decided in audience.ts; the wording is in sharing-notice.ts.
  *
- * Creating a group (createGroup) records it in the same transaction. This is
- * for a member who is already in: one from before agreements were stored, or
+ * Creating a group (createGroup) and joining one (joinWithInvite) record it in
+ * the same transaction. agreeToGroupSharing is for a member who is already in: one from before agreements were stored, or
  * after GROUP_SHARING_VERSION changes, when earlier agreements stop counting.
  */
 
@@ -15,7 +15,7 @@ import { GROUP_SHARING_VERSION } from "./sharing-notice";
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
 export const SHARING_NOT_AGREED_MESSAGE =
-  "Please read and confirm what members of the group will see first.";
+  "Please agree to what the group will see about you. Reload the page to read the latest version.";
 
 /** The version the person agreed to, or a 400 unless it is the current one. */
 export function assertSharingAgreed(version: unknown): string {

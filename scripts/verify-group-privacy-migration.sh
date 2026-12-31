@@ -192,17 +192,13 @@ check "one version of each function" "$(sql -c "select count(*) from (select 1 f
   where n.nspname='public' and p.proname like '%group%' and p.pronargs > 0 and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')
   group by p.proname having count(*) > 1) d")" 0
 
-# The invite functions arrive with 107, which another branch adds.
-if [ -n "$(sql -c "select to_regproc('public.join_group_with_invite')")" ]; then
-  CODE=0123456789abcdef0123456789abcdef
-  svc "select public.create_group_invite('$A1','$AMY','$CODE',7)" >/dev/null
-  has "joining by link without a version fails" "$(svc "select public.join_group_with_invite_agreed('$CODE','$OUT',null)")" "null value"
-  check "and leaves no membership or use" "$(sql -c "select (select count(*) from public.group_members where group_id='$A1' and user_id='$OUT') + (select count(*) from public.group_invite_uses)")" 0
-  check "joining by link records the agreement" "$(svc "select name from public.join_group_with_invite_agreed('$CODE','$OUT','v1')"),$(agreed "$A1" "$OUT")" "Agreed Crew,active:v1"
-  has "a bad link is still refused" "$(svc "select public.join_group_with_invite_agreed('ffffffffffffffffffffffffffffffff','$PAL','v1')")" group_invite_not_found
-else
-  echo "SKIP joining by link: migration 107 is not here"
-fi
+# ── Joining by link (107) ──────────────────────────────────────
+CODE=0123456789abcdef0123456789abcdef
+svc "select public.create_group_invite('$A1','$AMY','$CODE',7)" >/dev/null
+has "joining by link without a version fails" "$(svc "select public.join_group_with_invite_agreed('$CODE','$OUT',null)")" "null value"
+check "and leaves no membership or use" "$(sql -c "select (select count(*) from public.group_members where group_id='$A1' and user_id='$OUT') + (select count(*) from public.group_invite_uses)")" 0
+check "joining by link records the agreement" "$(svc "select name from public.join_group_with_invite_agreed('$CODE','$OUT','v1')"),$(agreed "$A1" "$OUT")" "Agreed Crew,active:v1"
+has "a bad link is still refused" "$(svc "select public.join_group_with_invite_agreed('ffffffffffffffffffffffffffffffff','$PAL','v1')")" group_invite_not_found
 
 [ "$fail" = 0 ] && echo "ALL PASSED"
 exit $fail

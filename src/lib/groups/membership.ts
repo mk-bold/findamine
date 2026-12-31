@@ -62,10 +62,11 @@ export function createGroup(
 }
 
 /**
- * Add a player to a group. No route exposes this yet: the invite routes (#58)
- * must check the invite first and pass when it was created. Someone who was
- * removed from the group can only come back on an invite made after that;
- * without `invitedAt` they are always refused.
+ * Add a player to a group without an invite link. No route exposes this:
+ * people join through joinWithInvite (./invites.ts), which checks the link and
+ * calls the same database function in one transaction. Someone who was removed
+ * from the group can only come back on an invite made after that; without
+ * `invitedAt` they are always refused.
  */
 export function joinGroup(
   supabase: ServiceClient,
