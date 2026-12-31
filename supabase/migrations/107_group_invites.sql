@@ -177,7 +177,8 @@ revoke all on function private.group_invite_state(text, uuid) from public, anon,
 grant execute on function private.group_invite_state(text, uuid) to service_role;
 
 -- What the invite page may show. Never lists members. The count leaves out
--- anyone in a running study, as the member list does.
+-- anyone in a running study, as the member list does. A full group shows no
+-- count: a number under 50 next to "full" would give those people away.
 --   signed out:  the state, and the group's name while the link works
 --   signed in:   also the member count and who made the link, while the link
 --                works or the group is merely full
@@ -192,7 +193,7 @@ begin
   state := private.group_invite_state(p_code, p_user_id);
   if state = 'open' or (p_user_id is not null and state in ('full', 'already_member')) then
     select g.name,
-           case when p_user_id is not null then
+           case when p_user_id is not null and state <> 'full' then
              (select count(*)::integer from public.group_members m where m.group_id = g.id and m.status = 'active'
                 and not private.in_running_study(m.user_id))
            end,

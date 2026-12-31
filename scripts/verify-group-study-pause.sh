@@ -137,7 +137,14 @@ check "nor are they counted for a visitor" "$(preview "$C1" "'$OUT'")" "open|Tra
 for f in "leave_group('$G','$MEM')" "set_group_board_visibility('$G','$MEM','hidden')" "agree_to_group_sharing('$G','$MEM','v1')"; do
   has "they cannot call ${f%%(*}" "$(svc "select public.$f")" group_paused_for_study
 done
-has "ownership cannot go to them" "$(svc "select public.transfer_group_ownership('$G','$OWNER','$MEM')")" group_member_not_eligible
+# The answer must be the one given for someone who is not in the group at all.
+for call in "public.transfer_group_ownership('$G','$OWNER','%s')" "public.remove_group_member('$G','$OWNER','%s')" "public.set_group_member_role('$G','$OWNER','%s','moderator')"; do
+  answer="$(svc "select ${call/\%s/$MEM}")"
+  has "acting on them finds nobody: ${call%%(*}" "$answer" group_member_not_found
+  # First line only: the API passes on the message, never the line number under it.
+  check "exactly as for a stranger: ${call%%(*}" "$(head -1 <<<"$answer")" "$(svc "select ${call/\%s/$OUT}" | head -1)"
+done
+check "and changes nothing" "$(kept)" "$BEFORE"
 has "a member cannot ask who is in a study" "$(as_user "$MOD" "select private.in_running_study('$MEM')")" "permission denied"
 has "nor through the API's function" "$(as_user "$MOD" "select * from public.users_in_running_study(array['$MEM']::uuid[])")" "permission denied"
 check "and learns nothing about someone outside their groups" "$(as_user "$OUT" "select private.is_seen_in_group('$G','$MEM') or private.is_seen_in_group('$G','$MOD')")" f

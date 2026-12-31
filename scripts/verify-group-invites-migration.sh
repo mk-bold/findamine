@@ -218,7 +218,7 @@ race "$R" last-place "${joins[@]}"
 check "one link, one place left: exactly one got in" "$(cat "$DIR"/last-place-* | grep -c '^Race$')" 1
 check "the rest were told it is full" "$(cat "$DIR"/last-place-* | grep -c 'ERROR: *group_invite_full')" 11
 check "50 members and one use afterwards" "$(sql -c "select (select count(*) from public.group_members where group_id='$R' and status='active') || ',' || (select count(*) from public.group_invite_uses u join public.group_invites i on i.id=u.invite_id where i.code='$CR')")" 50,1
-check "full: signed-in visitors see the group, signed-out ones do not" "$(preview "$CR" "'$OUT'"),$(preview "$CR" null)" "full|Race|50|$B,full|||"
+check "full: signed-in visitors see the group, signed-out ones do not" "$(preview "$CR" "'$OUT'"),$(preview "$CR" null)" "full|Race||$B,full|||"
 
 L=$(svc "select id from public.create_group('$B','Limit')")
 makes=(); for i in 1 2 3 4 5 6 7 8; do makes+=("select code from public.create_group_invite('$L','$B','$(code)',1)"); done

@@ -10,7 +10,8 @@
 --     paused, not ended: memberships, roles and ownership stay as they are,
 --     they can do nothing, and no other member can see them. All of it comes
 --     back when the study is completed or they withdraw, with no change here.
---     Study tables are only read.
+--     Study tables are only read. Acting on a paused member gives the same
+--     answer as for someone who left, so it can't be used to find out.
 --   * Only active members can read a group or its members. No public read, no
 --     directory, and no staff exception.
 --   * At most 50 active members, also when two people join at once: every new
@@ -581,6 +582,9 @@ begin
   if p_user_id = p_actor_id then
     raise exception 'group_owner_must_transfer' using errcode = 'P0001';
   end if;
+  if private.in_running_study(p_user_id) then
+    raise exception 'group_member_not_found' using errcode = 'P0001';
+  end if;
   update public.group_members set role = p_role
     where group_id = p_group_id and user_id = p_user_id and status = 'active'
     returning * into v_member;
@@ -607,6 +611,9 @@ begin
   end if;
   if p_user_id = p_actor_id then
     raise exception 'group_remove_self' using errcode = 'P0001';
+  end if;
+  if private.in_running_study(p_user_id) then
+    raise exception 'group_member_not_found' using errcode = 'P0001';
   end if;
   select * into v_member from public.group_members
     where group_id = p_group_id and user_id = p_user_id and status = 'active';
@@ -663,7 +670,8 @@ begin
   if p_user_id = p_actor_id then
     raise exception 'group_already_owner' using errcode = 'P0001';
   end if;
-  if not exists (select 1 from public.group_members m
+  if private.in_running_study(p_user_id)
+     or not exists (select 1 from public.group_members m
                  where m.group_id = p_group_id and m.user_id = p_user_id and m.status = 'active') then
     raise exception 'group_member_not_found' using errcode = 'P0001';
   end if;
