@@ -33,6 +33,8 @@ export const GROUP_ROLES_ALLOWED: readonly UserRole[] = [
 const MINOR_BANDS: readonly string[] = ["primary", "intermediate", "teen"];
 const ADULT_AGE = 18;
 
+export { GROUPS_ADULTS_ONLY_MESSAGE };
+
 export interface GroupEligibilitySubject {
   role: string | null | undefined;
   effective_band?: string | null;

@@ -170,7 +170,7 @@ describe("a group's board", () => {
 
   it("sends no id with a row it can't name", async () => {
     share(ADA, { display_name: "nobody" });
-    expect((await group()).entries[0]).toEqual({ user_id: null, display_name: null, rank: 1, xp: 90, is_you: false });
+    expect((await group()).entries[0]).toEqual({ user_id: null, display_name: null, avatar_url: null, rank: 1, xp: 90, is_you: false });
   });
 
   it("knows a group of one, and who may invite", async () => {
@@ -183,6 +183,35 @@ describe("a group's board", () => {
 
   it("is not found for someone who isn't in it", async () => {
     for (const g of [OTHER, id(999), "nonsense"]) expect((await get(`group_id=${g}`)).status).toBe(404);
+  });
+});
+
+describe("photos", () => {
+  const photo = (userId: string) => `${userId}/pic.webp`;
+  const signed = (userId: string) => `https://signed.test/${photo(userId)}?token=t`;
+  beforeEach(() => {
+    for (const u of [ME, ADA, BO, CY]) setUser(u, { avatar_url: photo(u) });
+  });
+
+  it("are sent as signed links, never as the stored path", async () => {
+    expect((await group()).entries.map((e) => e.avatar_url)).toEqual([ADA, ME, BO, CY].map(signed));
+  });
+
+  it.each(["group", "friends", "everyone"])("on the %s board, signs only those the viewer may see", async (kind) => {
+    for (const u of [ADA, BO, CY]) friend(ME, u);
+    share(ADA, { avatar: "nobody" });
+    share(BO, { display_name: "nobody" });
+    share(CY, { total_score: "nobody" });
+    const b = kind === "group" ? await group() : await board(`board=${kind}`);
+    expect(b.entries.map((e) => [e.display_name, e.avatar_url])).toEqual([["Ada", null], ["Me", signed(ME)], [null, null]]);
+    expect(db.signed).toEqual([photo(ME)]);
+    // The path holds the person's id, so a row without a name must not carry it.
+    expect(JSON.stringify(b)).not.toContain(BO);
+  });
+
+  it("are signed on last week's results too", async () => {
+    db.replace("results", [{ group_id: GROUP, week_start: LAST_WEEK, user_id: ADA, xp: 5 }]);
+    expect((await group()).group!.last_week!.entries[0].avatar_url).toBe(signed(ADA));
   });
 });
 

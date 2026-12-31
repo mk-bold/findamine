@@ -37,7 +37,7 @@ const TEXT_LINK =
 function rowsToShow({ entries, me }: WeekStandings, limit: number, hidden: boolean): { shown: WeekEntry[]; own: WeekEntry | null } {
   const shown = entries.slice(0, limit);
   if (!me || hidden || shown.some((e) => e.is_you)) return { shown, own: null };
-  return { shown, own: { user_id: null, display_name: null, rank: me.rank, xp: me.score, is_you: true } };
+  return { shown, own: { user_id: null, display_name: null, avatar_url: null, rank: me.rank, xp: me.score, is_you: true } };
 }
 
 function Rows({ standings, limit, hidden, label }: { standings: WeekStandings; limit: number; hidden: boolean; label: string }) {
@@ -71,10 +71,11 @@ const FindHunt = () => <ButtonLink href="/browse">Find a hunt</ButtonLink>;
  * What to say when nobody else is on the board. It must be true whether people
  * didn't play or don't share their score, and must not hint at which.
  */
-function QuietState({ board, choice }: Pick<WeekBoardViewProps, "board" | "choice">) {
+function QuietState({ board, choice, compact }: Pick<WeekBoardViewProps, "board" | "choice" | "compact">) {
   const played = board.me !== null;
   if (choice.kind === "group") {
-    const invite = board.group?.can_invite && <InviteToGroup groupId={choice.id} variant={played ? "primary" : "secondary"} />;
+    // The group page has its own invite button.
+    const invite = !compact && board.group?.can_invite && <InviteToGroup groupId={choice.id} variant={played ? "primary" : "secondary"} />;
     if (board.group?.just_you) {
       return (
         <Quiet
@@ -205,7 +206,7 @@ export function WeekBoardView({ board, choice, title, loadedAt, compact = false 
       {!alone && (
         <Rows standings={board} limit={limit} hidden={hiddenInGroup} label={`${title}, this week`} />
       )}
-      {alone && <QuietState board={board} choice={choice} />}
+      {alone && <QuietState board={board} choice={choice} compact={compact} />}
       {hiddenInGroup && (
         <p className="border-t border-themed-border px-4 py-3 text-sm text-themed-muted">
           You&apos;re hidden from this group&apos;s board, so only you see your place on it.

@@ -3,7 +3,7 @@ import { finishLine, ordinal, standingLine, timeLeft, weekEnds } from "@/lib/soc
 import type { WeekEntry, WeekStandings } from "@/lib/social/weekly-boards";
 
 const row = (name: string | null, rank: number, xp: number, is_you = false): WeekEntry => ({
-  user_id: name, display_name: name, rank, xp, is_you,
+  user_id: name, display_name: name, avatar_url: null, rank, xp, is_you,
 });
 const board = (entries: WeekEntry[], me: WeekStandings["me"]): WeekStandings => ({ entries, me });
 

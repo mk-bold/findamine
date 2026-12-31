@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Medal } from "lucide-react";
+import { MemberAvatar } from "@/components/groups/member-identity";
 import { entryName } from "@/lib/social/weekly-copy";
 import type { WeekEntry } from "@/lib/social/weekly-boards";
 
@@ -28,11 +29,7 @@ export function WeekRow({ entry }: { entry: WeekEntry }) {
           </span>
         )}
       </div>
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary/10" aria-hidden="true">
-        <span className="font-[family-name:var(--font-display)] text-sm font-bold text-secondary">
-          {[...name][0].toUpperCase()}
-        </span>
-      </div>
+      <MemberAvatar member={entry} className="h-9 w-9 text-sm" />
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           {entry.user_id && !entry.is_you ? (

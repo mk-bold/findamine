@@ -18,7 +18,9 @@ import { bandForUser } from "@/lib/utils/age-band";
 import { LOOK_COOKIE, isLooksEnabled, resolveLook } from "@/lib/themes/looks";
 import { ClientFlagsProvider } from "@/lib/features/client-flags";
 import { isJournalEnabled } from "@/lib/journal/entry";
+import { canUseGroups } from "@/lib/groups/eligibility";
 import { groupsEnabled } from "@/lib/groups/flag";
+import { weeklyBoardsEnabled } from "@/lib/social/weekly-flag";
 import { researchEligibility } from "@/lib/utils/research-eligibility";
 import { applyNonParticipantDefaults } from "@/lib/services/non-participant-defaults";
 import TermsUpdateGate from "@/components/legal/terms-update-gate";
@@ -140,6 +142,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? resolveLook((await cookies()).get(LOOK_COOKIE)?.value, profile ? ageBand : "adult")
     : null;
 
+  const hasGroups = groupsEnabled() && viewer !== null && canUseGroups(viewer);
+
   return (
     <AgeBandProvider initialBand={ageBand} initialLook={look}>
       {/* Top bar: logo/greeting, survey nudge and bell. Privacy settings
@@ -162,7 +166,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
       {/* Release flags for entry points only; each feature checks its own flag. */}
-      <ClientFlagsProvider flags={{ journal: isJournalEnabled(), groups: groupsEnabled() }}>
+      <ClientFlagsProvider flags={{ journal: isJournalEnabled(), groups: hasGroups, weeklyBoards: hasGroups && weeklyBoardsEnabled() }}>
         <AppChrome user={profile ? { role: profile.role } : null}>{children}</AppChrome>
       </ClientFlagsProvider>
     </AgeBandProvider>

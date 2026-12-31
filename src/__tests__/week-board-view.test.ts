@@ -5,7 +5,7 @@ import { WeekBoardView, type BoardChoice, type WeekBoardViewProps } from "@/comp
 import type { WeekBoard, WeekEntry } from "@/lib/social/weekly-boards";
 
 const row = (name: string | null, rank: number, xp: number, is_you = false): WeekEntry => ({
-  user_id: name && `id-${name}`, display_name: name, rank, xp, is_you,
+  user_id: name && `id-${name}`, display_name: name, avatar_url: null, rank, xp, is_you,
 });
 const YOU = row("Me", 1, 50, true);
 const FIRST = { rank: 1, score: 50, gap_to_next: null, tied: false };

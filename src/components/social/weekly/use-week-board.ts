@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRefreshScheduler, type RefreshScheduler, type RefreshTiming } from "@/lib/social/refresh-scheduler";
 import type { WeekBoard } from "@/lib/social/weekly-boards";
+import { keepPhotoLinks } from "./photo-links";
 
 /** A week moves slowly: once a minute, and on coming back to the page. */
 const TIMING: RefreshTiming = {
@@ -19,7 +20,7 @@ export type WeekBoardState =
   | { status: "failed" }
   /** The board doesn't exist for this viewer: switched off, left the group. */
   | { status: "unavailable" }
-  | { status: "ready"; board: WeekBoard; loadedAt: number };
+  | { status: "ready"; board: WeekBoard; loadedAt: number; photosSince: number };
 
 async function fetchBoard(query: string): Promise<WeekBoardState> {
   const controller = new AbortController();
@@ -31,12 +32,22 @@ async function fetchBoard(query: string): Promise<WeekBoardState> {
     });
     if (res.status === 403 || res.status === 404) return { status: "unavailable" };
     if (!res.ok) return { status: "failed" };
-    return { status: "ready", board: (await res.json()).data as WeekBoard, loadedAt: Date.now() };
+    const now = Date.now();
+    return { status: "ready", board: (await res.json()).data as WeekBoard, loadedAt: now, photosSince: now };
   } catch {
     return { status: "failed" };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/** What to show after a refresh. A failed one keeps the last good board. */
+function afterRefresh(prev: WeekBoardState | null, next: WeekBoardState): WeekBoardState {
+  if (prev?.status !== "ready") return next;
+  if (next.status === "failed") return prev;
+  if (next.status !== "ready") return next;
+  const { board, since } = keepPhotoLinks({ board: prev.board, since: prev.photosSince }, next.board, next.loadedAt);
+  return { ...next, board, photosSince: since };
 }
 
 /** Keeps one weekly board up to date while it is on screen. A failed refresh keeps the last good one. */
@@ -51,11 +62,7 @@ export function useWeekBoard(query: string): { state: WeekBoardState; retry: () 
       refresh: async () => {
         const next = await fetchBoard(query);
         if (!active) return;
-        setLoaded((prev) =>
-          next.status === "failed" && prev?.query === query && prev.state.status === "ready"
-            ? prev
-            : { query, state: next }
-        );
+        setLoaded((prev) => ({ query, state: afterRefresh(prev?.query === query ? prev.state : null, next) }));
       },
     });
     scheduler.current = current;

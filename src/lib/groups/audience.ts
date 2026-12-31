@@ -59,6 +59,8 @@ export interface AudienceMember {
 export interface GroupAudience {
   viewerId: string;
   viewerRole: GroupRole;
+  /** The viewer's own agreement is to the current notice. Nobody may be told this about someone else. */
+  viewerAgreed: boolean;
   /** Active members in the order they joined: blocked people included, anyone in a running study not. */
   members: AudienceMember[];
 }
@@ -79,6 +81,11 @@ interface MemberWithUser {
   group_sharing_agreements: { version: string }[] | null;
 }
 
+/** An agreement to an earlier wording was to something else, so it doesn't count. */
+function hasCurrentAgreement(row: MemberWithUser): boolean {
+  return (row.group_sharing_agreements ?? []).some((a) => a.version === GROUP_SHARING_VERSION);
+}
+
 function describeMember(
   row: MemberWithUser,
   viewerId: string,
@@ -88,8 +95,7 @@ function describeMember(
 ): AudienceMember {
   const visibility = row.user?.profile_visibility ?? undefined;
   const overrides = row.user?.profile_visibility_overrides;
-  // An agreement to an earlier wording was to something else, so it doesn't count.
-  const agreed = (row.group_sharing_agreements ?? []).some((a) => a.version === GROUP_SHARING_VERSION);
+  const agreed = hasCurrentAgreement(row);
   const shares = (field: SharedField): boolean => {
     if (blocked) return false;
     if (agreed && !isVisibilityLevel(overrides?.[viewerId]?.[field])) return true;
@@ -152,6 +158,7 @@ export async function loadGroupAudience(
   return {
     viewerId,
     viewerRole: own.role as GroupRole,
+    viewerAgreed: rows.some((r) => r.user_id === viewerId && hasCurrentAgreement(r)),
     members: rows.filter((r) => !paused.has(r.user_id)).map((r) =>
       describeMember(
         r,

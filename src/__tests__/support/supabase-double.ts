@@ -478,6 +478,11 @@ export class SupabaseDouble {
           this.uploads.push({ bucket, path, contentType: opts?.contentType });
           return { data: { path }, error: null };
         },
+        // Signed paths are recorded in `signed`.
+        createSignedUrls: async (paths: string[]) => {
+          this.signed.push(...paths);
+          return { data: paths.map((path) => ({ path, signedUrl: `https://signed.test/${path}?token=t` })), error: null };
+        },
         // Removals are recorded in `removals`; set `failRemovals` to make them fail.
         remove: async (paths: string[]) => {
           if (this.failRemovals) return { data: null, error: { message: "remove failed" } };
@@ -490,6 +495,8 @@ export class SupabaseDouble {
 
   /** Storage uploads made through `client.storage`. */
   readonly uploads: { bucket: string; path: string; contentType?: string }[] = [];
+  /** Object paths signed through `client.storage`. */
+  readonly signed: string[] = [];
   /** Storage removals made through `client.storage`. */
   readonly removals: { bucket: string; paths: string[] }[] = [];
   /** When true, `storage.from(..).remove` returns an error. */

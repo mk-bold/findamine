@@ -28,6 +28,7 @@ import { loadGroupAudience, type GroupAudience } from "@/lib/groups/audience";
 import { buildGroupBoard, type BoardAudience, type GroupBoard, type GroupScore } from "@/lib/groups/board";
 import { canUseGroups, type GroupEligibilitySubject } from "@/lib/groups/eligibility";
 import { isListed } from "@/lib/groups/read";
+import { displayAvatarUrls } from "@/lib/media/avatar-display";
 import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
 import { chunk, ID_BATCH_SIZE } from "@/lib/utils/chunk";
 import { internalError } from "@/lib/utils/internal-error";
@@ -50,6 +51,8 @@ export interface WeekEntry {
   /** Null when the viewer may not see who this is. */
   user_id: string | null;
   display_name: string | null;
+  /** A short-lived link to the photo. Null when there is none, or the viewer may not see it or the name. */
+  avatar_url: string | null;
   rank: number;
   xp: number;
   is_you: boolean;
@@ -108,6 +111,7 @@ async function fetchBoardXp(
 interface PersonRow {
   id: string;
   display_name: string | null;
+  avatar_url: string | null;
   profile_visibility: Record<string, string> | null;
   profile_visibility_overrides: VisibilityOverrides | null;
 }
@@ -121,7 +125,7 @@ async function loadPeople(supabase: ServiceClient, viewerId: string, userIds: re
       const [people, relationships] = await Promise.all([
         supabase
           .from("users")
-          .select("id, display_name, profile_visibility, profile_visibility_overrides")
+          .select("id, display_name, avatar_url, profile_visibility, profile_visibility_overrides")
           .in("id", batch),
         getViewerRelationships(viewerId, batch),
       ]);
@@ -136,7 +140,7 @@ async function loadPeople(supabase: ServiceClient, viewerId: string, userIds: re
         return {
           user_id: p.id,
           display_name: sees("display_name") ? p.display_name : null,
-          avatar_url: null,
+          avatar_url: sees("avatar") ? p.avatar_url : null,
           onBoard: sees("total_score"),
         };
       });
@@ -174,14 +178,21 @@ async function friendIds(supabase: ServiceClient, viewerId: string): Promise<str
   ];
 }
 
-function toStandings(board: GroupBoard, viewerId: string): WeekStandings {
+/** The rows a board sends. Signs only photos the audience rules let through, and only for people named here. */
+async function toStandings(supabase: ServiceClient, board: GroupBoard, viewerId: string): Promise<WeekStandings> {
+  const rows = board.entries.slice(0, BOARD_ROWS).map((e) =>
+    // A photo gives away who it is, and so does its link: the path has their id.
+    e.display_name === null ? { ...e, user_id: null, avatar_url: null, is_you: e.user_id === viewerId } : { ...e, is_you: e.user_id === viewerId }
+  );
+  const photos = await displayAvatarUrls(supabase, rows.map((r) => r.avatar_url));
   return {
-    entries: board.entries.slice(0, BOARD_ROWS).map((e) => ({
-      user_id: e.display_name === null ? null : e.user_id,
+    entries: rows.map((e) => ({
+      user_id: e.user_id,
       display_name: e.display_name,
+      avatar_url: (e.avatar_url && photos.get(e.avatar_url)) || null,
       rank: e.rank,
       xp: e.score,
-      is_you: e.user_id === viewerId,
+      is_you: e.is_you,
     })),
     me: board.me,
   };
@@ -212,7 +223,8 @@ async function loadLastWeek(
   });
   if (error) throw internalError("weekly_boards.last_week", error);
   const rows = (data || []) as { user_id: string; xp: number }[];
-  const standings = toStandings(
+  const standings = await toStandings(
+    supabase,
     buildGroupBoard(audience, rows.map((r) => ({ user_id: r.user_id, score: Number(r.xp) }))),
     audience.viewerId
   );
@@ -234,7 +246,7 @@ export async function loadGroupWeek(
   ]);
   const board = buildGroupBoard(audience, scores);
   return {
-    ...toStandings(board, viewerId),
+    ...(await toStandings(supabase, board, viewerId)),
     week: weekOf(week),
     your_row_hidden: board.viewer_hidden,
     group: {
@@ -271,7 +283,7 @@ export async function loadOpenWeek(
     audience = await loadPeople(supabase, viewerId, scores.map((s) => s.user_id));
   }
   return {
-    ...toStandings(buildGroupBoard(audience, scores), viewerId),
+    ...(await toStandings(supabase, buildGroupBoard(audience, scores), viewerId)),
     week: weekOf(week),
     your_row_hidden: kind === "everyone" && !(await sharesScoreWithEveryone(supabase, viewerId)),
     group: null,

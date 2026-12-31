@@ -1,9 +1,10 @@
-import { Eye, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import AuthShell from "@/app/login/auth-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { invitePath, type InvitePreview } from "@/lib/groups/invite-rules";
-import { GROUP_SHARING_NOTICE, GROUP_SHARING_VERSION } from "@/lib/groups/sharing-notice";
+import { GROUP_SHARING_VERSION } from "@/lib/groups/sharing-notice";
 import { JoinConfirm } from "./join-confirm";
+import { SharingNotice } from "./sharing-notice";
 
 type Group = NonNullable<InvitePreview["group"]>;
 
@@ -15,18 +16,6 @@ function GroupName({ name }: { name: string }) {
     <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-gray-900 [overflow-wrap:anywhere]">
       {name}
     </h2>
-  );
-}
-
-function SharingNotice() {
-  return (
-    <section aria-labelledby="sharing-heading" className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sm text-sky-900">
-      <h3 id="sharing-heading" className="flex items-center gap-2 font-semibold">
-        <Eye aria-hidden="true" className="h-4 w-4 shrink-0" />
-        What the group sees
-      </h3>
-      <p className="mt-1">{GROUP_SHARING_NOTICE}</p>
-    </section>
   );
 }
 
@@ -55,7 +44,7 @@ export function InviteView({
               join until you say so.
             </p>
           </div>
-          <SharingNotice />
+          <SharingNotice as="h3" />
           <div className="flex flex-col gap-3">
             <ButtonLink href={`/register?next=${next}`} block>
               Create an account
@@ -71,7 +60,7 @@ export function InviteView({
 
   return (
     <AuthShell title={TITLE}>
-      <JoinConfirm code={code} groupName={group.name} sharingVersion={GROUP_SHARING_VERSION}>
+      <JoinConfirm code={code} sharingVersion={GROUP_SHARING_VERSION}>
         <div className="text-center">
           <p className="text-sm text-gray-600 [overflow-wrap:anywhere]">
             {invitedBy ?? "Someone in this group"} invited you to join
@@ -82,7 +71,7 @@ export function InviteView({
             {`${group.member_count} ${group.member_count === 1 ? "member" : "members"}`}
           </p>
         </div>
-        <SharingNotice />
+        <SharingNotice as="h3" />
       </JoinConfirm>
     </AuthShell>
   );
@@ -98,7 +87,7 @@ export function InviteProblemView({
   title: string;
   message: string;
   groupName?: string;
-  homeHref: "/" | "/dashboard";
+  homeHref: "/" | "/dashboard" | "/groups";
 }) {
   return (
     <AuthShell title={title}>
@@ -106,7 +95,7 @@ export function InviteProblemView({
         {groupName && <GroupName name={groupName} />}
         <p className="text-sm text-gray-600">{message}</p>
         <ButtonLink href={homeHref} variant="secondary" block>
-          Go to Findamine
+          {homeHref === "/groups" ? "Go to your groups" : "Go to Findamine"}
         </ButtonLink>
       </div>
     </AuthShell>

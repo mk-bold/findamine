@@ -22,6 +22,12 @@ vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils/api-auth")>()),
   getAuthUser: async () => h.user,
 }));
+// Signing is tested in group-screens.test.ts; here a photo is whatever was stored.
+vi.mock("@/lib/media/avatar-display", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/media/avatar-display")>()),
+  displayAvatarUrls: async (_client: unknown, values: (string | null)[]) =>
+    new Map(values.flatMap((v) => (v ? [[v, v]] : []))),
+}));
 vi.mock("@/lib/utils/rate-limit", () => {
   const limiter = (name: string) => ({ check: async () => void h.limited.push(name) });
   return { socialLimiter: limiter("write"), generalLimiter: limiter("read"), groupInviteLimiter: limiter("invite") };
@@ -31,6 +37,7 @@ import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/rout
 import { GET as readGroup } from "@/app/api/v1/groups/[id]/route";
 import { GET as readProfile } from "@/app/api/v1/users/[id]/profile/route";
 import { GET as readSetting, PATCH as changeSetting } from "@/app/api/v1/groups/[id]/board-visibility/route";
+import { POST as agreeToSharing } from "@/app/api/v1/groups/[id]/sharing/route";
 import { loadGroupAudience } from "@/lib/groups/audience";
 import { buildGroupBoard, type GroupBoard, type GroupScore } from "@/lib/groups/board";
 import type { GroupMemberView } from "@/lib/groups/read";
@@ -488,5 +495,36 @@ describe("changing your own setting", () => {
     await change({ board_visibility: "hidden" });
     expect(db.log.filter((l) => /^privacy_|^behavioral/.test(l.table))).toEqual([]);
     expect(db.log.filter((l) => l.table === "users" && l.op !== "select")).toEqual([]);
+  });
+});
+
+describe("agreeing to the sharing notice as a member", () => {
+  const body = { sharing_version: GROUP_SHARING_VERSION };
+  const agreed = async (): Promise<boolean> => (await (await readGroup(req(), at(GROUP))).json()).sharing_agreed;
+
+  it("tells a member about their own agreement only, and stops asking once they agree", async () => {
+    agree(ADA);
+    agree(ME, GROUP, "v0"); // An earlier wording doesn't count.
+    expect(await agreed()).toBe(false);
+    const res = await agreeToSharing(req("POST", body), at(GROUP));
+    expect([res.status, await res.json()]).toEqual([200, { sharing_agreed: true }]);
+    expect(await agreed()).toBe(true);
+    const group = await (await readGroup(req(), at(GROUP))).json();
+    for (const m of group.members) expect(Object.keys(m).join()).not.toMatch(/agree|sharing|hidden/);
+  });
+
+  it("records nothing without the current version, or for someone in a running study", async () => {
+    for (const bad of [{}, { sharing_version: "v0" }]) {
+      expect((await agreeToSharing(req("POST", bad), at(GROUP))).status).toBe(400);
+    }
+    expect((await agreeToSharing(req("POST", body), at("nope"))).status).toBe(404);
+    inStudy = [ME];
+    expect((await agreeToSharing(req("POST", body), at(GROUP))).status).toBe(403);
+    expect(db.table("group_sharing_agreements")).toEqual([]);
+  });
+
+  it("does not exist while groups are switched off", async () => {
+    vi.stubEnv("FINDAMINE_GROUPS_ENABLED", "true");
+    expect((await agreeToSharing(req("POST", body), at(GROUP))).status).toBe(404);
   });
 });

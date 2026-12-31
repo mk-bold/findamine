@@ -9,12 +9,12 @@ import { generalLimiter, groupInviteLimiter, socialLimiter } from "@/lib/utils/r
 import { assertCanUseGroups } from "./eligibility";
 import { GROUP_NOT_FOUND_MESSAGE, inviteError } from "./errors";
 import { groupsEnabled } from "./flag";
+import { GROUP_NAME_MAX, groupNameProblem, tidyGroupName } from "./group-name";
 import { INVITE_DEFAULT_DAYS, INVITE_LIFETIMES_DAYS } from "./invite-rules";
 
-type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
+export { GROUP_NAME_MAX };
 
-/** Also a check constraint in migration 105. */
-export const GROUP_NAME_MAX = 60;
+type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -83,12 +83,9 @@ export function parseUserId(value: unknown): string {
 
 /** Trimmed group name that passes the word filter, or an error the form can show. */
 export function parseGroupName(value: unknown, role: string): string {
-  const name = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
-  if (!name) throw new ApiError(400, "Give your group a name.");
-  // Counted in characters, as the database does, not UTF-16 units.
-  if ([...name].length > GROUP_NAME_MAX) {
-    throw new ApiError(400, `Group names can be at most ${GROUP_NAME_MAX} characters.`);
-  }
+  const name = typeof value === "string" ? tidyGroupName(value) : "";
+  const problem = groupNameProblem(name);
+  if (problem) throw new ApiError(400, problem);
   assertCleanText(name, { role, label: "That group name" });
   return name;
 }

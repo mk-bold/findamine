@@ -50,7 +50,7 @@ export default async function InvitePage({ params }: { params: Promise<{ code: s
       title={problem.title}
       message={problem.message}
       groupName={preview.group?.name}
-      homeHref={viewerId ? "/dashboard" : "/"}
+      homeHref={preview.state === "already_member" ? "/groups" : viewerId ? "/dashboard" : "/"}
     />
   );
 }
