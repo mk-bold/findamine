@@ -2,13 +2,14 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthId, getViewerRow } from "@/lib/auth/viewer";
-import { HUNT_CREATOR_ROLES } from "@/components/layout/nav-links";
+import { homeInvitePrompt, showsMyHunts } from "@/lib/hunts/builder-rules";
+import { getViewerBuilderAccess } from "@/lib/hunts/viewer-builder-access";
 import { ResumeCard } from "@/components/home/resume-card";
 import { WeeklyCard } from "@/components/home/weekly-card";
 import { StudySurveyCard } from "@/components/home/study-survey-card";
 import { NearYou, NearYouSkeleton } from "@/components/home/near-you";
 import { FriendsActivity } from "@/components/home/friends-activity";
-import { YourHunts } from "@/components/home/your-hunts";
+import { BuilderInviteCard, BuilderInviteLink, YourHunts } from "@/components/home/your-hunts";
 import { ClassHunts } from "@/components/home/class-hunts";
 import { loadClassHunts, loadCreatorHunts, loadNearHunts } from "@/components/home/home-queries";
 import { bandForUser } from "@/lib/utils/age-band";
@@ -21,9 +22,10 @@ import type { AgeBand } from "@/lib/themes/tokens";
  * SectionHeader px-1) so headings and cards share one left and right edge.
  *
  * Order: resume card → weekly ring → From your classes (only for players in a
- * class that has something to play) → Near you → Friends → (creators) Your hunts.
+ * class that has something to play) → Near you → Friends → (people with hunt building
+ * access) Your hunts.
  * The old shortcut rows are gone: Badges, Teams and Social are in Profile;
- * My Hunts is a tab for creators.
+ * My Hunts is a tab for people who can build.
  */
 export default async function HomePage() {
   // Shared with the (app) layout for this request: no extra auth or profile queries.
@@ -34,7 +36,8 @@ export default async function HomePage() {
   if (!profile) redirect("/login");
 
   const band = bandForUser(profile.effective_band, profile.role);
-  const isCreator = HUNT_CREATOR_ROLES.includes(profile.role);
+  const builderAccess = await getViewerBuilderAccess();
+  const invitePrompt = homeInvitePrompt(profile.role, builderAccess);
 
   return (
     <main className="mx-auto max-w-3xl pb-4">
@@ -48,11 +51,13 @@ export default async function HomePage() {
         <NearYouSection band={band} role={profile.role} />
       </Suspense>
       <FriendsActivity canKudos={profile.role !== "child"} />
-      {isCreator && (
+      {showsMyHunts(builderAccess) && (
         <Suspense fallback={null}>
-          <YourHuntsSection userId={profile.id} />
+          <YourHuntsSection userId={profile.id} canBuild={builderAccess.canBuild} />
         </Suspense>
       )}
+      {invitePrompt === "card" && <BuilderInviteCard />}
+      {invitePrompt === "link" && <BuilderInviteLink />}
     </main>
   );
 }
@@ -69,8 +74,8 @@ async function NearYouSection({ band, role }: { band: AgeBand; role: string }) {
   return <NearYou hunts={hunts} />;
 }
 
-async function YourHuntsSection({ userId }: { userId: string }) {
+async function YourHuntsSection({ userId, canBuild }: { userId: string; canBuild: boolean }) {
   const db = await createSupabaseServiceClient();
   const { hunts, total } = await loadCreatorHunts(db, userId);
-  return <YourHunts hunts={hunts} total={total} />;
+  return <YourHunts hunts={hunts} total={total} canBuild={canBuild} />;
 }

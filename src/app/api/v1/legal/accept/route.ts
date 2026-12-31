@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { getHuntBuilderAccess, requireHuntBuilder } from "@/lib/hunts/builder-access";
 import { ApiError, errorResponse, getAuthUser } from "@/lib/utils/api-auth";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { generalLimiter } from "@/lib/utils/rate-limit";
@@ -20,7 +21,6 @@ import {
 import { latestAgeSignal, minorBindingMetadata, termsBindingForAccount } from "@/lib/legal/age-assurance";
 import {
   ACCEPTABLE_DOCUMENTS,
-  canCreateHunts,
   isAcceptableDocument,
   needsCreatorAgreement,
   needsTermsReaccept,
@@ -36,8 +36,8 @@ import {
  * POST { document: "terms" | "creator_agreement", accepted: true } records the
  *      agreement at today's version. "terms" records the Terms of Use and the
  *      Privacy Policy together (method "reaccept"). "creator_agreement" records
- *      the creator agreement (method "creator_first_hunt"); only roles that can
- *      create hunts may give it. Children cannot accept terms here: the parent
+ *      the creator agreement (method "creator_first_hunt"); only people with
+ *      hunt building access may give it. Children cannot accept terms here: the parent
  *      or teacher who created the account accepted for them.
  *
  * The server writes every record (service role); nothing a client sends
@@ -55,7 +55,8 @@ export async function GET(request: NextRequest) {
     const termsLatest = termsGateApplies(user.role, required)
       ? await latestAcceptance(supabase, user.id, "terms")
       : null;
-    const creatorLatest = canCreateHunts(user.role)
+    const { canBuild } = await getHuntBuilderAccess(user);
+    const creatorLatest = canBuild
       ? await latestAcceptance(supabase, user.id, "creator_agreement")
       : null;
 
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
       creator_agreement: {
         version: CREATOR_AGREEMENT_VERSION,
         accepted_version: creatorLatest?.version ?? null,
-        required: needsCreatorAgreement(user.role, creatorLatest?.version),
+        required: canBuild && needsCreatorAgreement(user.role, creatorLatest?.version),
       },
     });
   } catch (error) {
@@ -118,9 +119,7 @@ export async function POST(request: NextRequest) {
         { userId: user.id, document: "privacy", version: PRIVACY_VERSION, method: "reaccept", metadata },
       ];
     } else {
-      if (!canCreateHunts(user.role)) {
-        throw new ApiError(403, "Only accounts that can create hunts can accept the creator agreement.");
-      }
+      await requireHuntBuilder(user);
       rows = [
         {
           userId: user.id,

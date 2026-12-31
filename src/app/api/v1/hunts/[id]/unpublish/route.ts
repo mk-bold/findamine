@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import {
   getAuthUser,
-  requireRole,
   errorResponse,
   ApiError,
 } from "@/lib/utils/api-auth";
@@ -17,8 +16,10 @@ export async function POST(
   try {
     assertTrustedOrigin(request);
     const { id } = await params;
+    // No building access needed: whoever made a hunt can always take it down,
+    // also after their access was revoked. Ownership is checked below.
     const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    if (!user) throw new ApiError(401, "Not authenticated");
     await publishLimiter.check(request, user.id);
 
     const supabase = await createSupabaseServiceClient();

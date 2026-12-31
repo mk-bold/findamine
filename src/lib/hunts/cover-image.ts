@@ -10,11 +10,11 @@
  * Pure: no I/O, unit tested directly.
  */
 
+import { mayHoldBuilderAccess } from "./builder-rules";
+
 export const COVER_BUCKET = "hunt-covers";
 export const COVER_MAX_BYTES = 4 * 1024 * 1024;
 
-/** Roles that may set a cover (matches PUT /api/v1/hunts/[id]). */
-export const COVER_EDITOR_ROLES = ["teacher", "hunt_creator", "admin", "researcher"] as const;
 /** Roles that may change the cover of a hunt they did not create. */
 export const COVER_STAFF_ROLES = ["admin", "researcher"] as const;
 
@@ -71,10 +71,13 @@ export function checkCoverFile(size: number, head: Uint8Array): CoverCheck {
   return { ok: true, mime, ext: COVER_EXTENSIONS[mime] };
 }
 
-/** Whether `role` may change the cover of a hunt created by `createdBy`. */
+/**
+ * Whether this person may change the cover of a hunt created by `createdBy`.
+ * The route has already checked their building access (requireHuntBuilder).
+ */
 export function canEditCover(user: { id: string; role: string }, createdBy: string | null | undefined): boolean {
   if ((COVER_STAFF_ROLES as readonly string[]).includes(user.role)) return true;
-  return !!createdBy && createdBy === user.id && (COVER_EDITOR_ROLES as readonly string[]).includes(user.role);
+  return !!createdBy && createdBy === user.id && mayHoldBuilderAccess(user.role);
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

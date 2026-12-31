@@ -76,6 +76,9 @@ export default async function AdminPage() {
         {isAdmin && (
           <AdminLink href="/admin/feedback" title="App Feedback" desc="Bug reports, ideas, questions and hunt ratings" />
         )}
+        {isAdmin && (
+          <AdminLink href="/admin/hunt-builders" title="Hunt Building Access" desc="Invite codes, and who can build hunts" />
+        )}
         <AdminLink href="/admin/moderation/hunts" title="Hunt Review" desc="Approve hunts before they are listed in Discover" />
         <AdminLink href="/admin/research" title="Research Studies" desc="Manage treatment studies and dimensions" />
         <AdminLink href="/admin/surveys" title="Surveys" desc="Create and manage surveys" />
@@ -83,7 +86,7 @@ export default async function AdminPage() {
 
       {!isAdmin && (
         <p className="mt-4 text-xs text-gray-500">
-          Security, the moderation queue and stop safety are admin-only and are hidden for your researcher role. Ask an
+          Security, the moderation queue, stop safety and hunt building access are admin-only and are hidden for your researcher role. Ask an
           admin to review any pending reports.
         </p>
       )}

@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { getHuntBuilderAccess } from "@/lib/hunts/builder-access";
 import { errorResponse, ApiError, getAuthUser, sanitizeFilterInput } from "@/lib/utils/api-auth";
 import { generalLimiter } from "@/lib/utils/rate-limit";
 import { readsAllContent } from "@/lib/hunts/content-access";
 
-const BUILDER_ROLES: readonly string[] = ["teacher", "hunt_creator", "admin", "researcher"];
 const MAX_SEARCH_LIMIT = 50;
 
 function searchPlaces(
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     // Place names and addresses are for hunt builders only: to a player they
     // give away where stops are before the stop is started (issue #16).
     const user = await getAuthUser(request);
-    const canSearchPlaces = !!user && BUILDER_ROLES.includes(user.role);
+    const canSearchPlaces = (await getHuntBuilderAccess(user)).canBuild;
 
     // Search across hunts, tasks, locations, primers using tsvector where available
     const [hunts, tasks, locations] = await Promise.all([

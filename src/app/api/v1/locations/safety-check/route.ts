@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { getAuthUser, requireRole, errorResponse } from "@/lib/utils/api-auth";
+import { getAuthUser, errorResponse } from "@/lib/utils/api-auth";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
 import { parseCoordinates } from "../validation";
 import { checkStopLocationOsm } from "@/lib/safety/osm-stop-check";
 import { generalLimiter } from "@/lib/utils/rate-limit";
@@ -11,8 +12,7 @@ import { generalLimiter } from "@/lib/utils/rate-limit";
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
     await generalLimiter.check(request, user.id);
 
     const body = await request.json().catch(() => ({}));

@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
 import {
   getAuthUser,
-  requireRole,
   errorResponse,
   ApiError,
 } from "@/lib/utils/api-auth";
@@ -22,11 +22,10 @@ export async function GET(request: NextRequest) {
   try {
     // The location library is a hunt builder's tool. It lists places by area,
     // which would show a player where a hunt's stops are before they start
-    // them (issue #16), so it is for the roles that can create locations, and
+    // them (issue #16), so it is for people with hunt building access, and
     // a builder sees the shared library and the places they made themselves:
     // another creator's places are where that creator's stops are.
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
 
     const { searchParams } = new URL(request.url);
     const lat = searchParams.get("lat");
@@ -110,8 +109,7 @@ async function readableNearby(
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
 
     const body = await request.json();
     if (!body.name || !String(body.name).trim()) {

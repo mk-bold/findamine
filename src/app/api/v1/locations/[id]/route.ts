@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
 import {
   getAuthUser,
-  requireRole,
   errorResponse,
   ApiError,
 } from "@/lib/utils/api-auth";
@@ -46,8 +46,7 @@ export async function GET(
     const { id } = await params;
     // Builders only: a stop's place reaches a player through the play API,
     // once they have started that stop (issue #16).
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
     const supabase = await createSupabaseServiceClient();
 
     const { data, error } = await supabase
@@ -74,8 +73,7 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
 
     const body = await request.json();
     const supabase = await createSupabaseServiceClient();
@@ -162,8 +160,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
 
     const supabase = await createSupabaseServiceClient();
     await requireLocationOwner(supabase, id, user);

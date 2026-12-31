@@ -3,6 +3,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { getAuthId, getViewerRow } from "@/lib/auth/viewer";
+import { showsMyHunts } from "@/lib/hunts/builder-rules";
+import { getViewerBuilderAccess } from "@/lib/hunts/viewer-builder-access";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 import { totpEnabled } from "@/lib/auth/sign-in-settings";
 import { safeNextPath } from "@/lib/services/auth-emails";
@@ -135,6 +137,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
   }
 
+  // My Hunts and the welcome tour follow hunt building access, not the role.
+  const builderAccess = await getViewerBuilderAccess();
+  const myHunts = showsMyHunts(builderAccess);
+
   // The look is paint only and is remembered per device. A signed-out visitor
   // to the public catalogue gets the adult look unless they picked another.
   const look = isLooksEnabled()
@@ -175,8 +181,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <AgeBandProvider initialBand={ageBand} initialLook={look}>
       {/* Top bar: logo/greeting, survey nudge and bell. Privacy settings
           live in the Profile tab (showPrivacyProfileRow). */}
-      <TopBar user={profile ? { ...profile, privacy_friction: privacyFriction } : null} />
-      {profile && <Onboarding role={profile.role} />}
+      <TopBar user={profile ? { ...profile, privacy_friction: privacyFriction, shows_my_hunts: myHunts } : null} />
+      {profile && <Onboarding role={profile.role} canBuildHunts={builderAccess.canBuild} showsMyHunts={myHunts} />}
       {/* Screen views, app foreground/background and client errors. Study
           data: only research-eligible adults; the server also drops events
           from anyone who is not an active, consented participant. */}
@@ -194,7 +200,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
       {/* Release flags for entry points only; each feature checks its own flag. */}
       <ClientFlagsProvider flags={{ journal: isJournalEnabled() }}>
-        <AppChrome user={profile ? { role: profile.role } : null}>
+        <AppChrome user={profile ? { role: profile.role, shows_my_hunts: myHunts } : null}>
           {children}
           {adsEligible && profile && <SponsoredCard eligible={adsEligible} seed={profile.id} />}
         </AppChrome>

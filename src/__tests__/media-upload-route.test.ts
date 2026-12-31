@@ -75,6 +75,9 @@ vi.mock("@/lib/supabase/server", () => {
   });
   return { createSupabaseServiceClient: client };
 });
+vi.mock("@/lib/hunts/builder-access", async () =>
+  (await import("@/__tests__/support/builder-access")).creatorsHaveAccess()
+);
 vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils/api-auth")>()),
   getAuthUser: async () => h.user,
@@ -132,7 +135,7 @@ describe("upload policy (pure)", () => {
   it("checks role, size and type", () => {
     const img = { type: "image/png", size: 10 };
     expect(checkUpload(UPLOAD_POLICIES.avatar, "child", img).ok).toBe(false);
-    expect(checkUpload(UPLOAD_POLICIES.hunt_media, "adult", img).ok).toBe(false);
+    expect(checkUpload(UPLOAD_POLICIES.hunt_media, "teen", img).ok).toBe(false);
     expect(checkUpload(UPLOAD_POLICIES.avatar, "adult", { type: "video/mp4", size: 10 }).ok).toBe(false);
     expect(checkUpload(UPLOAD_POLICIES.avatar, "adult", { type: "image/png", size: 0 }).ok).toBe(false);
     expect(checkUpload(UPLOAD_POLICIES.avatar, "adult", { type: "image/png", size: 3 * 1024 * 1024 }).ok).toBe(false);

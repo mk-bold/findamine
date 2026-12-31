@@ -3,6 +3,8 @@ import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/s
 import Link from "next/link";
 import { ChevronRight, Map, Plus, PlusCircle } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
+import BuilderInvite from "@/components/hunts/builder-invite";
+import { getViewerBuilderAccess } from "@/lib/hunts/viewer-builder-access";
 import { Tag } from "@/components/ui/chip";
 import { cn } from "@/lib/utils/cn";
 import { audienceLabel, huntStatusLabel, stopCountLabel, updatedLabel } from "./hunt-list-format";
@@ -34,6 +36,16 @@ export default async function MyHuntsPage() {
     .is("deleted_at", null)
     .order("updated_at", { ascending: false });
 
+  const { canBuild, reason } = await getViewerBuilderAccess();
+  // Nothing to list and no access: say how to get it instead of an empty page.
+  if (!canBuild && reason !== "staff" && reason !== "granted" && !hunts?.length) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-6">
+        <BuilderInvite reason={reason} />
+      </main>
+    );
+  }
+
   const now = new Date();
 
   return (
@@ -43,11 +55,21 @@ export default async function MyHuntsPage() {
           My Hunts
         </h1>
         {/* "Create" is not a tab (tabs are places): it lives here, in My Hunts. */}
-        <ButtonLink href="/dashboard/hunts/new" aria-label="Create a hunt" className="rounded-full pl-4">
-          <Plus className="h-5 w-5" strokeWidth={2.4} aria-hidden="true" />
-          Create
-        </ButtonLink>
+        {canBuild && (
+          <ButtonLink href="/dashboard/hunts/new" aria-label="Create a hunt" className="rounded-full pl-4">
+            <Plus className="h-5 w-5" strokeWidth={2.4} aria-hidden="true" />
+            Create
+          </ButtonLink>
+        )}
       </div>
+
+      {!canBuild && (
+        <p role="note" className="mb-4 rounded-card border border-themed-border bg-surface px-4 py-3 text-sm text-themed-muted">
+          {reason === "unavailable"
+            ? "We couldn't check your hunt building access. Reload the page in a moment."
+            : "You don't have hunt building access right now. You can still view, unpublish and delete your hunts."}
+        </p>
+      )}
 
       {!hunts || hunts.length === 0 ? (
         <div className="text-center py-16">

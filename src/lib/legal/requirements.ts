@@ -5,6 +5,7 @@
  * so it is safe in client code.
  */
 import { versionAtLeast } from "@/lib/legal/records";
+import { mayHoldBuilderAccess } from "@/lib/hunts/builder-rules";
 import { CREATOR_AGREEMENT_VERSION } from "@/lib/constants/legal";
 
 /**
@@ -38,13 +39,16 @@ export function needsTermsReaccept(input: {
   return !versionAtLeast(input.latestTermsVersion, input.requiredVersion as string);
 }
 
-/** Roles that may create hunts (POST /api/v1/hunts). */
-export const HUNT_CREATOR_ROLES = ["teacher", "hunt_creator", "admin", "researcher"] as const;
 /** Staff roles that never need the creator agreement. */
 export const CREATOR_AGREEMENT_EXEMPT_ROLES = ["admin", "researcher"] as const;
 
+/**
+ * Whether this role can hold hunt building access, and so may owe the creator
+ * agreement. Whether the person has access is a separate, live check
+ * (lib/hunts/builder-access.ts).
+ */
 export function canCreateHunts(role: string | null | undefined): boolean {
-  return !!role && (HUNT_CREATOR_ROLES as readonly string[]).includes(role);
+  return mayHoldBuilderAccess(role);
 }
 
 export function isCreatorAgreementExempt(role: string | null | undefined): boolean {
@@ -53,7 +57,7 @@ export function isCreatorAgreementExempt(role: string | null | undefined): boole
 
 /**
  * Whether this person must accept the creator agreement (plan 7.1) before
- * creating a hunt: a creator role with no acceptance at the current version.
+ * creating a hunt: a role that can build hunts, with no acceptance at the current version.
  */
 export function needsCreatorAgreement(
   role: string | null | undefined,
