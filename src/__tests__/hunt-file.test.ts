@@ -1,10 +1,14 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gradeAnswer } from "@/app/api/v1/play/_lib/grading";
 import { huntIdFor, planHunt, qualityInput } from "@/lib/hunts/file/plan";
 import { parseHuntFile } from "@/lib/hunts/file/schema";
 import { checkHunt, normalizeHunt } from "@/lib/hunts/quality";
 import { VALID_CHALLENGE_TYPES } from "@/lib/utils/ai-validation";
-import { exampleJson, exampleWith, parsed } from "./support/hunt-file";
+import { EXAMPLE_PATH, exampleJson, exampleWith, parsed } from "./support/hunt-file";
 
 type Json = Record<string, unknown>;
 
@@ -135,4 +139,29 @@ describe("qualityInput", () => {
     };
     expect([shuffled("fixed_order"), shuffled("random_order"), shuffled("all_at_once")]).toEqual([false, true, true]);
   });
+});
+
+describe("check-hunt-quality.mjs on a hunt file", () => {
+  const check = (file: string) => spawnSync(process.execPath, [path.resolve("scripts/check-hunt-quality.mjs"), file, "--json"], { encoding: "utf8" });
+
+  it("gives the report the importer gives, fact sources included", () => {
+    const { stdout, stderr, status } = check(EXAMPLE_PATH);
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    const draft = normalizeHunt(qualityInput(parsed(exampleJson())));
+    expect(JSON.parse(stdout)).toEqual([draft.ok && checkHunt(draft.draft)]);
+  }, 30_000);
+
+  it("names what is wrong with a hunt file that doesn't match the format", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "hunt-file-"));
+    try {
+      const file = path.join(dir, "bad.json");
+      writeFileSync(file, JSON.stringify(exampleWith({ tittle: "x" })));
+      const { stderr, status } = check(file);
+      expect(status).toBe(2);
+      expect(stderr).toContain("tittle");
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  }, 30_000);
 });

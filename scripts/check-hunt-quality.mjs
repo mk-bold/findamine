@@ -5,7 +5,9 @@
  *   node scripts/check-hunt-quality.mjs hunt.json          readable report
  *   node scripts/check-hunt-quality.mjs hunt.json --json   machine output
  *
- * The file holds one hunt, a list of hunts, or {"hunts": [...]}.
+ * The file holds one hunt, a list of hunts, or {"hunts": [...]}. A hunt with a
+ * format_version is a hunt file (docs/HUNT_FILE_FORMAT.md) and is read the way
+ * import-hunt.mjs reads it.
  * Exit code: 0 no gate failed, 1 a gate failed, 2 the input could not be read.
  *
  * Needs Node 22.15+ and `npm ci`. The checker is the app's own TypeScript,
@@ -19,6 +21,17 @@ function readHunts(path) {
   const data = JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
   if (Array.isArray(data)) return data;
   return Array.isArray(data?.hunts) ? data.hunts : [data];
+}
+
+/** Reads one hunt: a hunt file through its own format first, anything else as it is. */
+async function huntReader(normalizeHunt) {
+  const { parseHuntFile } = await loadAppModule("lib/hunts/file/schema.ts");
+  const { qualityInput } = await loadAppModule("lib/hunts/file/plan.ts");
+  return (hunt) => {
+    if (hunt?.format_version === undefined) return normalizeHunt(hunt);
+    const parsed = parseHuntFile(hunt);
+    return parsed.ok ? normalizeHunt(qualityInput(parsed.file)) : parsed;
+  };
 }
 
 const where = (stopIndex) => (stopIndex === null ? "Hunt" : `Stop ${stopIndex + 1}`);
@@ -71,7 +84,7 @@ async function main() {
     throw new Error("Usage: node scripts/check-hunt-quality.mjs <hunts.json> [--json]");
   }
   const { checkHunt, normalizeHunt } = await loadAppModule("lib/hunts/quality/index.ts");
-  const hunts = readHunts(files[0]).map(normalizeHunt);
+  const hunts = readHunts(files[0]).map(await huntReader(normalizeHunt));
   if (hunts.length === 0) throw new Error("The file holds no hunts.");
   const errors = hunts.flatMap((h, i) => (h.ok ? [] : h.errors.map((e) => `Hunt ${i + 1}: ${e}`)));
   if (errors.length > 0) throw new Error(`The hunt JSON is not valid.\n${errors.join("\n")}`);

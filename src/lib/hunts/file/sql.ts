@@ -1,5 +1,6 @@
 import { CREATOR_AGREEMENT_VERSION } from "@/lib/constants/legal";
-import { CREATOR_AGREEMENT_EXEMPT_ROLES, HUNT_CREATOR_ROLES } from "@/lib/legal/requirements";
+import { CREATOR_AGREEMENT_EXEMPT_ROLES } from "@/lib/legal/requirements";
+import { GRANTABLE_ROLES, STAFF_ROLES } from "./builder-roles";
 import type { HuntPlan } from "./plan";
 
 /**
@@ -29,6 +30,7 @@ DECLARE
   v_owner uuid := (p->>'owner_id')::uuid;
   v_role text;
   v_status text;
+  v_revoked_at timestamptz;
   v_old public.hunts%ROWTYPE;
   v_mark jsonb;
   v_imported timestamptz;
@@ -39,15 +41,29 @@ DECLARE
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended(v_id::text, 0));
 
-  SELECT role, status INTO v_role, v_status FROM public.users WHERE id = v_owner AND deleted_at IS NULL;
+  SELECT role, status INTO v_role, v_status FROM public.users WHERE id = v_owner AND deleted_at IS NULL FOR SHARE;
   IF v_role IS NULL THEN
     RAISE EXCEPTION '${REFUSED} there is no user with the owner id %.', v_owner;
   END IF;
   IF v_status <> 'active' THEN
     RAISE EXCEPTION '${REFUSED} the owner''s account is not active (%).', v_status;
   END IF;
-  IF v_role NOT IN (${list(HUNT_CREATOR_ROLES)}) THEN
-    RAISE EXCEPTION '${REFUSED} the owner is a %, who cannot create hunts.', v_role;
+  -- Invite-only hunt building (migration 104): staff always, some roles with a grant, nobody else.
+  -- FOR SHARE waits for a revocation under way and holds off a new one until this import is done.
+  IF v_role NOT IN (${list(STAFF_ROLES)}) THEN
+    IF v_role NOT IN (${list(GRANTABLE_ROLES)}) THEN
+      RAISE EXCEPTION '${REFUSED} the owner is a %, and those accounts can''t build hunts.', v_role;
+    END IF;
+    IF to_regclass('public.hunt_builder_grants') IS NULL THEN
+      RAISE EXCEPTION '${REFUSED} this database has no hunt_builder_grants table, so the owner''s access can''t be checked. Apply migration 104 first.';
+    END IF;
+    SELECT revoked_at INTO v_revoked_at FROM public.hunt_builder_grants WHERE user_id = v_owner FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION '${REFUSED} the owner has not been given hunt building access.';
+    END IF;
+    IF v_revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION '${REFUSED} the owner''s hunt building access was revoked.';
+    END IF;
   END IF;
   -- The same rule as POST /api/v1/hunts (lib/legal/creator-agreement-gate.ts).
   IF v_role NOT IN (${list(CREATOR_AGREEMENT_EXEMPT_ROLES)}) AND NOT EXISTS (

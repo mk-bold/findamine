@@ -12,7 +12,7 @@ Start from [examples/lantern-row.hunt.json](examples/lantern-row.hunt.json). It 
 node scripts/import-hunt.mjs my-hunt.json
 ```
 
-This is a dry run. It checks the format, runs the [quality checker](HUNT_QUALITY_RUBRIC.md) and shows what would be stored. It uses no database and no network.
+This is a dry run. It checks the format, runs the [quality checker](HUNT_QUALITY_RUBRIC.md) and shows what would be stored. It uses no database and no network. For the checker's report alone, `check-hunt-quality.mjs` reads the same file.
 
 ```bash
 node scripts/import-hunt.mjs my-hunt.json --write --owner <user id> --project-ref <ref>
@@ -25,7 +25,10 @@ It refuses when:
 - a must-pass rule fails
 - OpenStreetMap puts a pin on a rail line or highway, or near water, a school or homes without a safety note
 - OpenStreetMap can't be reached (try again later)
-- the owner's account isn't active, can't create hunts, or hasn't accepted the creator agreement in the app (admins and researchers don't need to)
+- the owner's account isn't active
+- the owner may not build hunts. Admins and researchers always may. Adult, parent, teacher and hunt creator accounts need hunt building access that hasn't been revoked. Teens and children never may
+- the database doesn't have the table that records that access (migration 104)
+- the owner hasn't accepted the creator agreement in the app (admins and researchers don't need to)
 
 An import is all or nothing. It never publishes, and never submits a hunt for review.
 

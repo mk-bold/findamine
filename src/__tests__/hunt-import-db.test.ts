@@ -19,6 +19,7 @@ const URL_VAR = process.env.HUNT_IMPORT_TEST_DB;
 const ADMIN = randomUUID();
 const TEACHER = randomUUID();
 const TEEN = randomUUID();
+const ADULT = randomUUID();
 
 /** The command's own rule keeps this off any database that isn't local. */
 function localTarget(url: string) {
@@ -32,7 +33,7 @@ describe.skipIf(!URL_VAR)("importing into Postgres", { timeout: 120_000 }, () =>
   const query = supabaseQuery(target);
   beforeAll(async () => {
     await query(`INSERT INTO public.users (id, email, role) VALUES ('${ADMIN}', '${ADMIN}@example.com', 'admin'),
-      ('${TEACHER}', '${TEACHER}@example.com', 'teacher'), ('${TEEN}', '${TEEN}@example.com', 'teen')`);
+      ('${TEACHER}', '${TEACHER}@example.com', 'teacher'), ('${TEEN}', '${TEEN}@example.com', 'teen'), ('${ADULT}', '${ADULT}@example.com', 'adult')`);
   });
 
   const newKey = () => `test-${randomUUID()}`;
@@ -154,15 +155,71 @@ describe.skipIf(!URL_VAR)("importing into Postgres", { timeout: 120_000 }, () =>
     expect(await snapshot(idOf(key))).toEqual(before);
   });
 
-  it("holds the owner to the app's own rules for creating a hunt", async () => {
-    const input = () => exampleWith({ key: newKey() });
-    expect((await run(input(), randomUUID())).output).toContain("no user");
-    expect((await run(input(), TEEN)).output).toContain("cannot create hunts");
-    expect((await run(input(), TEACHER)).output).toContain("creator agreement");
-    await query(`INSERT INTO public.legal_acceptances (user_id, document, version, method) VALUES ('${TEACHER}', 'creator_agreement', '2099-01-01', 'creator_first_hunt')`);
-    expect((await run(input(), TEACHER)).outcome).toBe("created");
+  const grant = (id: string) => query(`INSERT INTO public.hunt_builder_grants (user_id, source) VALUES ('${id}', 'admin')`);
+  const agree = (id: string) =>
+    query(`INSERT INTO public.legal_acceptances (user_id, document, version, method) VALUES ('${id}', 'creator_agreement', '2099-01-01', 'creator_first_hunt')`);
+  const fresh = () => exampleWith({ key: newKey() });
+
+  it("follows invite-only builder access", async () => {
+    // Staff need no grant: ADMIN has none, and the other tests import as ADMIN.
+    expect(await one(`SELECT count(*)::int AS n FROM public.hunt_builder_grants WHERE user_id = '${ADMIN}'`)).toEqual({ n: 0 });
+    expect((await run(fresh())).outcome).toBe("created");
+
+    await agree(ADULT);
+    expect((await run(fresh(), ADULT)).output).toContain("has not been given hunt building access");
+    await grant(ADULT);
+    expect((await run(fresh(), ADULT)).outcome).toBe("created");
+    await query(`UPDATE public.hunt_builder_grants SET revoked_at = now() WHERE user_id = '${ADULT}'`);
+    const revoked = await run(fresh(), ADULT);
+    expect(revoked).toMatchObject({ outcome: "refused", output: expect.stringContaining("access was revoked") });
+  });
+
+  it("refuses a teen whatever the grants table says, an unknown owner and a suspended one", async () => {
+    await grant(TEEN);
+    expect((await run(fresh(), TEEN)).output).toContain("can't build hunts");
+    expect((await run(fresh(), randomUUID())).output).toContain("no user");
+
+    await grant(TEACHER);
+    expect((await run(fresh(), TEACHER)).output).toContain("creator agreement");
+    await agree(TEACHER);
+    expect((await run(fresh(), TEACHER)).outcome).toBe("created");
     await query(`UPDATE public.users SET status = 'suspended' WHERE id = '${TEACHER}'`);
-    expect((await run(input(), TEACHER)).output).toContain("not active");
+    expect((await run(fresh(), TEACHER)).output).toContain("not active");
+  });
+
+  it("refuses when the grants table is missing", async () => {
+    await query("ALTER TABLE public.hunt_builder_grants RENAME TO hunt_builder_grants_away");
+    try {
+      const result = await run(fresh(), ADULT);
+      expect(result).toMatchObject({ outcome: "refused", output: expect.stringContaining("migration 104") });
+    } finally {
+      await query("ALTER TABLE public.hunt_builder_grants_away RENAME TO hunt_builder_grants");
+    }
+  });
+
+  /** Runs a change that stays uncommitted for a while, and imports in the meantime. */
+  async function importDuring(change: string, input: Json, ownerId = ADMIN) {
+    const marker = randomUUID();
+    const edit = query(`DO $$ BEGIN ${change}; PERFORM pg_sleep(20); /* ${marker} */ END $$`);
+    await expect
+      .poll(async () => (await one(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND query LIKE '%${marker}%'`)).n, { timeout: 30_000 })
+      .toBe(1);
+    const [result] = await Promise.all([run(input, ownerId), edit]);
+    return result;
+  }
+
+  it("waits for an edit already under way, then refuses to overwrite it", async () => {
+    const key = newKey();
+    await run(exampleWith({ key }));
+    const edit = `UPDATE public.tasks SET title = 'Edited' WHERE id = (SELECT task_id FROM public.finds WHERE hunt_id = '${idOf(key)}' AND sort_order = 1)`;
+    const result = await importDuring(edit, exampleWith({ key, title: "Overwrite" }));
+    expect(result).toMatchObject({ outcome: "refused", output: expect.stringContaining("edited in the app") });
+  });
+
+  it("waits for a revocation already under way, then refuses", async () => {
+    await query(`UPDATE public.hunt_builder_grants SET revoked_at = NULL WHERE user_id = '${ADULT}'`);
+    const result = await importDuring(`UPDATE public.hunt_builder_grants SET revoked_at = now() WHERE user_id = '${ADULT}'`, fresh(), ADULT);
+    expect(result).toMatchObject({ outcome: "refused", output: expect.stringContaining("access was revoked") });
   });
 
   it("leaves nothing behind when the last stop fails, on a first import or an update", async () => {
