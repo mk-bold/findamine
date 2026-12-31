@@ -14,7 +14,7 @@ function toneFor(id: string): string {
   return TONES[[...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % TONES.length];
 }
 
-/** Photo, else initials, else a plain figure. Decorative: the name is always beside it. */
+/** Photo, else initials, else a plain figure. Decorative: the name is always beside it, and gets the room when text is enlarged. */
 export function MemberAvatar({
   member,
   className,
@@ -28,7 +28,7 @@ export function MemberAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-base font-bold",
+        "flex h-[44px] w-[44px] shrink-0 items-center justify-center overflow-hidden rounded-full text-[16px] font-bold",
         toneFor(member.user_id ?? ""),
         className
       )}
@@ -38,7 +38,7 @@ export function MemberAvatar({
       ) : member.display_name ? (
         initialsOf(member.display_name)
       ) : (
-        <UserRound className="h-5 w-5" />
+        <UserRound className="h-[20px] w-[20px]" />
       )}
     </span>
   );

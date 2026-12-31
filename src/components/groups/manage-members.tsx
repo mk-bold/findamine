@@ -84,7 +84,7 @@ function ManagedMember({
 
   return (
     <li className="border-t border-divider px-4 py-3.5 first:border-t-0">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-[12px]">
         <MemberIdentity member={member} detail={joined} />
         {(newRole || remove || canReport) && (
           <button
@@ -92,47 +92,49 @@ function ManagedMember({
             onClick={onToggle}
             aria-expanded={open}
             aria-label={`Options for ${name}, ${joined.toLowerCase()}`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-themed-border bg-surface text-themed-text transition-colors duration-150 hover:bg-themed-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+            className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border border-themed-border bg-surface text-themed-text transition-colors duration-150 hover:bg-themed-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             <ChevronDown className={cn("h-5 w-5 transition-transform duration-150", open && "rotate-180")} aria-hidden="true" />
           </button>
         )}
       </div>
-      <Collapse open={open}>
-        {/* Collapse clips its edges, so leave room for focus rings. */}
-        <div className="-mx-1.5 flex flex-col gap-3 px-1.5 pb-1.5 pt-3.5">
-          {newRole && (
-            <div className="flex flex-col gap-1.5">
-              <Button variant="secondary" disabled={busy} onClick={() => changeRole(newRole)} className="w-full sm:w-auto sm:self-start">
-                {busy ? "Saving…" : ROLE_ACTION[newRole]}
-              </Button>
-              <p className="m-0 text-sm text-themed-muted">{ROLE_NOTE[newRole]}</p>
-              {error && (
-                <p role="alert" className="m-0 text-sm font-medium text-error">
-                  {error}
-                </p>
-              )}
-            </div>
-          )}
-          {remove && (
-            <ConfirmAction
-              label="Remove from group"
-              question={`Remove ${name}?`}
-              confirmLabel="Remove"
-              busyLabel="Removing…"
-              onConfirm={removeMember}
-              className="w-full sm:w-auto sm:self-start"
-            >
-              They&apos;ll leave the group right away, and links made before now won&apos;t let them back in.
-            </ConfirmAction>
-          )}
-          {canReport && (
-            <div className={cn((newRole || remove) && "border-t border-divider pt-3")}>
-              <MemberSafety member={member} viewerRole={group.your_role} onDone={({ message }) => onDone(message)} />
-            </div>
-          )}
-        </div>
-      </Collapse>
+      {/* Collapse clips its edges, so it is wider than the row to leave room for focus rings. */}
+      <div className="-mx-1.5">
+        <Collapse open={open}>
+          <div className="flex flex-col gap-3 px-1.5 pb-1.5 pt-3.5">
+            {newRole && (
+              <div className="flex flex-col gap-1.5">
+                <Button variant="secondary" disabled={busy} onClick={() => changeRole(newRole)} className="w-full sm:w-auto sm:self-start">
+                  {busy ? "Saving…" : ROLE_ACTION[newRole]}
+                </Button>
+                <p className="m-0 text-sm text-themed-muted">{ROLE_NOTE[newRole]}</p>
+                {error && (
+                  <p role="alert" className="m-0 text-sm font-medium text-error">
+                    {error}
+                  </p>
+                )}
+              </div>
+            )}
+            {remove && (
+              <ConfirmAction
+                label="Remove from group"
+                question={`Remove ${name}?`}
+                confirmLabel="Remove"
+                busyLabel="Removing…"
+                onConfirm={removeMember}
+                className="w-full sm:w-auto sm:self-start"
+              >
+                They&apos;ll leave the group right away, and links made before now won&apos;t let them back in.
+              </ConfirmAction>
+            )}
+            {canReport && (
+              <div className={cn((newRole || remove) && "border-t border-divider pt-3")}>
+                <MemberSafety member={member} viewerRole={group.your_role} onDone={({ message }) => onDone(message)} />
+              </div>
+            )}
+          </div>
+        </Collapse>
+      </div>
     </li>
   );
 }

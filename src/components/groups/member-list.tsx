@@ -48,7 +48,7 @@ function MemberRow({
   const finished = member.finished_hunts === null ? null : `${countOf(member.finished_hunts, "hunt")} finished`;
   return (
     <li className="border-t border-divider px-4 py-3.5 first:border-t-0">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-[12px]">
         <MemberIdentity member={member} detail={finished} />
         {safetyTarget(member) && (
           <button
@@ -62,12 +62,14 @@ function MemberRow({
           </button>
         )}
       </div>
-      <Collapse open={open}>
-        {/* Collapse clips its edges, so leave room for focus rings. */}
-        <div className="-mx-1.5 px-1.5 pb-1.5 pt-3.5">
-          <MemberSafety member={member} viewerRole={detail.group.your_role} onDone={onDone} />
-        </div>
-      </Collapse>
+      {/* Collapse clips its edges, so it is wider than the row to leave room for focus rings. */}
+      <div className="-mx-1.5">
+        <Collapse open={open}>
+          <div className="px-1.5 pb-1.5 pt-3.5">
+            <MemberSafety member={member} viewerRole={detail.group.your_role} onDone={onDone} />
+          </div>
+        </Collapse>
+      </div>
     </li>
   );
 }
