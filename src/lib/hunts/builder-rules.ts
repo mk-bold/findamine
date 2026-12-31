@@ -73,9 +73,14 @@ export function showsMyHunts(access: BuilderAccess): boolean {
   return access.canBuild || access.reason === "revoked" || access.reason === "unavailable";
 }
 
-/** People who signed up to make hunts are told on Home that it needs an invite. */
-export function signedUpToBuild(role: string | null | undefined): boolean {
-  return role === "teacher" || role === "hunt_creator";
+/**
+ * How Home mentions invites to someone who could have access but never has:
+ * a card for people who signed up to make hunts, a quiet text link for adults
+ * and parents, who are mostly here to play. Nobody else is prompted.
+ */
+export function homeInvitePrompt(role: string | null | undefined, access: BuilderAccess): "card" | "link" | null {
+  if (access.reason !== "no_grant") return null;
+  return role === "teacher" || role === "hunt_creator" ? "card" : "link";
 }
 
 /** Query parameter that carries a code on /dashboard/hunts/new. */

@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/server", async () => {
 vi.mock("@/lib/utils/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: h.logError } }));
 
 import { getHuntBuilderAccess, requireHuntBuilder } from "@/lib/hunts/builder-access";
-import { decideBuilderAccess, mayHoldBuilderAccess, showsMyHunts, signedUpToBuild } from "@/lib/hunts/builder-rules";
+import { decideBuilderAccess, homeInvitePrompt, mayHoldBuilderAccess, showsMyHunts } from "@/lib/hunts/builder-rules";
 
 const STAFF = ["admin", "researcher"];
 const GRANTABLE = ["adult", "parent", "teacher", "hunt_creator"];
@@ -71,8 +71,22 @@ describe("decideBuilderAccess", () => {
     expect(showsMyHunts({ canBuild: false, reason: "unavailable" })).toBe(true);
     expect(showsMyHunts({ canBuild: false, reason: "no_grant" })).toBe(false);
     expect(showsMyHunts({ canBuild: false, reason: "ineligible" })).toBe(false);
-    expect(["teacher", "hunt_creator"].every(signedUpToBuild)).toBe(true);
-    expect(["adult", "parent", "teen", "admin", null].some(signedUpToBuild)).toBe(false);
+  });
+
+  it("prompts for an invite on Home: a card for teachers and creators, a link for adults and parents", () => {
+    for (const role of ["teacher", "hunt_creator"]) expect(homeInvitePrompt(role, decideBuilderAccess(role, null))).toBe("card");
+    for (const role of ["adult", "parent"]) expect(homeInvitePrompt(role, decideBuilderAccess(role, null))).toBe("link");
+  });
+
+  it("prompts nobody else: staff, minors, people with or without revoked access, or a failed lookup", () => {
+    for (const role of [...STAFF, ...NEVER]) {
+      for (const grant of [null, ACTIVE, REVOKED]) expect(homeInvitePrompt(role, decideBuilderAccess(role, grant))).toBeNull();
+    }
+    for (const role of GRANTABLE) {
+      expect(homeInvitePrompt(role, decideBuilderAccess(role, ACTIVE))).toBeNull();
+      expect(homeInvitePrompt(role, decideBuilderAccess(role, REVOKED))).toBeNull();
+      expect(homeInvitePrompt(role, { canBuild: false, reason: "unavailable" })).toBeNull();
+    }
   });
 });
 

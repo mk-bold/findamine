@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refres
 vi.mock("@/components/hunts/insights-panel", () => ({ default: () => null }));
 
 import BuilderInvite from "@/components/hunts/builder-invite";
-import { BuilderInviteCard, YourHunts } from "@/components/home/your-hunts";
+import { BuilderInviteCard, BuilderInviteLink, YourHunts } from "@/components/home/your-hunts";
 
 const invite = (props: Parameters<typeof BuilderInvite>[0]) => renderToStaticMarkup(createElement(BuilderInvite, props));
 const hunt = { id: "h1", title: "Creek walk", status: "published", stopCount: 4 };
@@ -39,6 +39,13 @@ describe("Home", () => {
     expect(yours(false)).not.toContain("/dashboard/hunts/new");
     expect(yours(false, [])).toBe("");
     expect(yours(true, [])).toContain("/dashboard/hunts/new");
+  });
+
+  it("gives players a plain text link to the invite page, not a card or a heading", () => {
+    const html = renderToStaticMarkup(createElement(BuilderInviteLink));
+    expect(html).toContain('href="/dashboard/hunts/new"');
+    expect(html).toContain("Have a hunt building invite?");
+    expect(html).not.toMatch(/<h\d|<section|rounded-card/);
   });
 
   it("points people who signed up to build at the invite page", () => {

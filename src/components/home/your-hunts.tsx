@@ -103,3 +103,17 @@ export function BuilderInviteCard() {
     </section>
   );
 }
+
+/** The same invitation for adults and parents: one quiet line at the end of Home. */
+export function BuilderInviteLink() {
+  return (
+    <p className="mx-4 mb-0 mt-6 px-1 text-sm">
+      <Link
+        href="/dashboard/hunts/new"
+        className="inline-flex min-h-11 items-center text-themed-muted underline underline-offset-2 hover:text-themed-text"
+      >
+        Have a hunt building invite?
+      </Link>
+    </p>
+  );
+}

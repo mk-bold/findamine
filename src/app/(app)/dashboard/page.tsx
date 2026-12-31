@@ -2,14 +2,14 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthId, getViewerRow } from "@/lib/auth/viewer";
-import { showsMyHunts, signedUpToBuild } from "@/lib/hunts/builder-rules";
+import { homeInvitePrompt, showsMyHunts } from "@/lib/hunts/builder-rules";
 import { getViewerBuilderAccess } from "@/lib/hunts/viewer-builder-access";
 import { ResumeCard } from "@/components/home/resume-card";
 import { WeeklyCard } from "@/components/home/weekly-card";
 import { StudySurveyCard } from "@/components/home/study-survey-card";
 import { NearYou, NearYouSkeleton } from "@/components/home/near-you";
 import { FriendsActivity } from "@/components/home/friends-activity";
-import { BuilderInviteCard, YourHunts } from "@/components/home/your-hunts";
+import { BuilderInviteCard, BuilderInviteLink, YourHunts } from "@/components/home/your-hunts";
 import { ClassHunts } from "@/components/home/class-hunts";
 import { loadClassHunts, loadCreatorHunts, loadNearHunts } from "@/components/home/home-queries";
 import { bandForUser } from "@/lib/utils/age-band";
@@ -37,6 +37,7 @@ export default async function HomePage() {
 
   const band = bandForUser(profile.effective_band, profile.role);
   const builderAccess = await getViewerBuilderAccess();
+  const invitePrompt = homeInvitePrompt(profile.role, builderAccess);
 
   return (
     <main className="mx-auto max-w-3xl pb-4">
@@ -55,7 +56,8 @@ export default async function HomePage() {
           <YourHuntsSection userId={profile.id} canBuild={builderAccess.canBuild} />
         </Suspense>
       )}
-      {builderAccess.reason === "no_grant" && signedUpToBuild(profile.role) && <BuilderInviteCard />}
+      {invitePrompt === "card" && <BuilderInviteCard />}
+      {invitePrompt === "link" && <BuilderInviteLink />}
     </main>
   );
 }
