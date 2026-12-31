@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/oauth-providers";
 import { getWebAuthnConfig } from "@/lib/auth/webauthn";
 import { appleAppSiteAssociation } from "@/lib/native/universal-links";
+import { isAutoAdminUser } from "@/lib/services/oauth-profile";
 
 describe("Consumer OAuth providers", () => {
   it("includes Google, Apple, Facebook (Meta), and LinkedIn OIDC without GitHub", () => {
@@ -51,5 +52,29 @@ describe("Universal Links", () => {
     const aasa = appleAppSiteAssociation();
     const paths = aasa.applinks.details[0].components.map((c) => c["/"]);
     expect(paths).toContain("/api/auth/callback");
+  });
+});
+
+describe("Auto-admin recognition", () => {
+  it("auto-recognizes verified mark.keith@gmail.com as admin", () => {
+    expect(
+      isAutoAdminUser({
+        email: "Mark.Keith@gmail.com",
+        email_confirmed_at: "2026-12-31T00:00:00Z",
+      })
+    ).toBe(true);
+    expect(
+      isAutoAdminUser({
+        email: "mark.keith@gmail.com",
+        email_confirmed_at: undefined,
+        confirmed_at: undefined,
+      })
+    ).toBe(false);
+    expect(
+      isAutoAdminUser({
+        email: "player@example.com",
+        email_confirmed_at: "2026-12-31T00:00:00Z",
+      })
+    ).toBe(false);
   });
 });
