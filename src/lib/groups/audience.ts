@@ -2,21 +2,23 @@
  * What one member of a group may see of the others (issue #60). The member
  * list (read.ts) and the board (board.ts) both decide here.
  *
- * Each layer can only take something away:
+ * In order:
  *   1. membership   only active members see anything, and only active members
  *                   are seen
  *   2. blocks       nothing passes between two people where either blocked
  *                   the other
- *   3. own settings each person's name, avatar, total score and hunt history
- *                   reach the viewer exactly as they do outside the group.
- *                   Sharing a group is not a team, a class or a follow, so it
- *                   opens nothing.
- *   4. hidden       someone hidden from the group's board shares no scores or
- *                   finished hunts with it
+ *   3. exceptions   a rule someone set for this one viewer decides that field
+ *   4. agreement    whoever agreed to the current sharing notice, in this group
+ *                   and this stay, shows its members their name, avatar, total
+ *                   score and hunt history, whatever their profile settings
+ *   5. own settings without an agreement, those four reach the viewer exactly
+ *                   as they do outside the group. Being in a group together is
+ *                   not a team, a class or a follow.
+ *   6. hidden       takes someone off the board, and changes nothing else:
+ *                   anything else that changed would give them away
  *
- * Settings an account started with are treated as chosen. The app cannot tell
- * a person who never looked from one who looked and pressed Save on them,
- * because a save without changes leaves no trace.
+ * The agreement is read only here. It must never be used for another field or
+ * another screen: the notice promises neither.
  */
 
 import type { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -24,7 +26,7 @@ import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
 import { ApiError } from "@/lib/utils/api-auth";
 import {
   canViewField,
-  filterProfileForViewer,
+  isVisibilityLevel,
   type ViewerRelationship,
   type VisibilityOverrides,
 } from "@/lib/utils/privacy";
@@ -32,6 +34,7 @@ import { getViewerRelationships } from "@/lib/utils/viewer";
 import { hiddenFromBoard } from "./board-visibility";
 import { GROUP_NOT_FOUND_MESSAGE, groupError } from "./errors";
 import type { GroupRole } from "./membership";
+import { GROUP_SHARING_VERSION } from "./sharing-notice";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -40,7 +43,7 @@ export interface AudienceMember {
   user_id: string;
   role: GroupRole;
   joined_at: string;
-  /** Null when this member's own privacy settings, or a block, hide it from the viewer. */
+  /** Null when the viewer may not see it. */
   display_name: string | null;
   avatar_url: string | null;
   /** Either of the two blocked the other. */
@@ -58,6 +61,9 @@ export interface GroupAudience {
   members: AudienceMember[];
 }
 
+/** The profile fields the sharing notice covers. */
+type SharedField = "display_name" | "avatar" | "total_score" | "hunt_history";
+
 interface MemberWithUser {
   user_id: string;
   role: GroupRole;
@@ -68,6 +74,7 @@ interface MemberWithUser {
     profile_visibility: Record<string, string> | null;
     profile_visibility_overrides: VisibilityOverrides | null;
   } | null;
+  group_sharing_agreements: { version: string }[] | null;
 }
 
 function describeMember(
@@ -78,20 +85,23 @@ function describeMember(
   hidden: boolean
 ): AudienceMember {
   const visibility = row.user?.profile_visibility ?? undefined;
-  const viewer = { viewerId, overrides: row.user?.profile_visibility_overrides };
-  const isViewer = relationship === "self";
-  const shares = (field: string) => !blocked && canViewField(visibility, relationship, field, viewer);
-  const identity = blocked
-    ? { display_name: null, avatar_url: null }
-    : filterProfileForViewer({ ...row.user, profile_visibility: visibility }, relationship, viewer);
+  const overrides = row.user?.profile_visibility_overrides;
+  // An agreement to an earlier wording was to something else, so it doesn't count.
+  const agreed = (row.group_sharing_agreements ?? []).some((a) => a.version === GROUP_SHARING_VERSION);
+  const shares = (field: SharedField): boolean => {
+    if (blocked) return false;
+    if (agreed && !isVisibilityLevel(overrides?.[viewerId]?.[field])) return true;
+    return canViewField(visibility, relationship, field, { viewerId, overrides });
+  };
   return {
     user_id: row.user_id,
     role: row.role,
     joined_at: row.joined_at,
-    ...identity,
+    display_name: shares("display_name") ? (row.user?.display_name ?? null) : null,
+    avatar_url: shares("avatar") ? (row.user?.avatar_url ?? null) : null,
     blocked,
     onBoard: !hidden && shares("total_score"),
-    sharesFinishedHunts: isViewer || (!hidden && shares("hunt_history")),
+    sharesFinishedHunts: shares("hunt_history"),
   };
 }
 
@@ -118,7 +128,7 @@ export async function loadGroupAudience(
     supabase
       .from("group_members")
       .select(
-        "user_id, role, joined_at, user:users!user_id(display_name, avatar_url, profile_visibility, profile_visibility_overrides)"
+        "user_id, role, joined_at, user:users!user_id(display_name, avatar_url, profile_visibility, profile_visibility_overrides), group_sharing_agreements(version)"
       )
       .eq("group_id", groupId)
       .eq("status", "active")

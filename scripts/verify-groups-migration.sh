@@ -56,8 +56,9 @@ SQL
 replay() { try --single-transaction -f "$ROOT/supabase/migrations/$1" | grep -E 'ERROR' | sed "s/^/$1: /" >>"$DIR/errors" || true; }
 for f in "$ROOT"/supabase/migrations/*.sql; do
   name=$(basename "$f")
+  [[ "$name" < "105_" ]] || continue # later ones build on 105
   case "$name" in
-    015_*|017_*|105_*) ;;
+    015_*|017_*) ;;
     018_*) replay "$name"; replay "$(basename "$ROOT"/supabase/migrations/017_*.sql)" ;;
     *) replay "$name" ;;
   esac

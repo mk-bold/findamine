@@ -1,9 +1,21 @@
--- 108: hiding yourself from a group's board (issue #60).
+-- 108: what group members agreed to share, and hiding from the board (#60).
 --
--- One setting per person per group: 'shown' (the default, stored as no row) or
--- 'hidden'. It can only hide. Whether a shown member's name, XP and finished
--- hunts reach a given viewer is still decided by that member's own privacy
--- settings (src/lib/groups/audience.ts).
+-- 1. The sharing agreement. Joining or creating a group means agreeing that
+-- its members see your name, weekly XP and finished hunts, also when your
+-- profile settings hide them elsewhere. This stores that someone agreed, to
+-- which version of the wording (GROUP_SHARING_VERSION in
+-- src/lib/groups/sharing-notice.ts) and when. It opens nothing by itself:
+-- src/lib/groups/audience.ts reads it, for this group's list and board only.
+--   * It belongs to one stay (group_members.id). Coming back is a new stay and
+--     needs a new agreement; the old one never counts for it.
+--   * Every version agreed to is kept. Rows are never changed.
+--   * Without one, the person's own profile settings decide, as before.
+--   * create_group_agreed and join_group_with_invite_agreed do both steps in
+--     one transaction. They wrap the functions of 105 and 107 under new names,
+--     so there is no second overload and 105 can still be run again.
+--
+-- 2. Hiding from the board. One setting per person per group: 'shown' (the default, stored as no row) or
+-- 'hidden'. It takes the person off the board and changes nothing else.
 --
 --   * It has its own table because every member may read group_members, and a
 --     column there would tell the group who is hidden. Clients get no access
@@ -16,9 +28,25 @@
 --
 -- Also adds the count of finished hunts, so a member list needs one query.
 --
--- Needs 105. Apply before deploying the code that reads it: the group page
+-- Needs 105, and 107 for join_group_with_invite_agreed to run (not to be
+-- created). Apply before deploying the code that reads it: the group page
 -- fails without it. Older code ignores it. Safe to run more than once.
 -- Rollback at the end of the file.
+
+create table if not exists public.group_sharing_agreements (
+  member_id uuid not null references public.group_members(id) on delete cascade,
+  version text not null,
+  agreed_at timestamptz not null default clock_timestamp(),
+  primary key (member_id, version),
+  constraint group_sharing_agreements_version_check check (char_length(version) between 1 and 40)
+);
+
+comment on table public.group_sharing_agreements is
+  'Which wording of the group sharing notice a member agreed to, per stay in the group. No client access.';
+
+alter table public.group_sharing_agreements enable row level security;
+revoke all on table public.group_sharing_agreements from public, anon, authenticated;
+grant select, insert, update, delete on table public.group_sharing_agreements to service_role;
 
 create table if not exists public.group_board_settings (
   group_id uuid not null references public.groups(id) on delete cascade,
@@ -37,6 +65,66 @@ create index if not exists idx_group_board_settings_user on public.group_board_s
 alter table public.group_board_settings enable row level security;
 revoke all on table public.group_board_settings from public, anon, authenticated;
 grant select, insert, update, delete on table public.group_board_settings to service_role;
+
+-- Records the caller's OWN agreement for their current stay; there is no
+-- parameter for anyone else's. Agreeing to the same version again keeps the
+-- first record. The API must pass the signed-in user as p_actor_id.
+create or replace function public.agree_to_group_sharing(
+  p_group_id uuid,
+  p_actor_id uuid,
+  p_version text
+)
+returns text
+language plpgsql
+set search_path = ''
+as $$
+begin
+  perform private.lock_group_as(p_group_id, p_actor_id);
+  insert into public.group_sharing_agreements (member_id, version)
+    select m.id, p_version from public.group_members m
+      where m.group_id = p_group_id and m.user_id = p_actor_id and m.status = 'active'
+    on conflict (member_id, version) do nothing;
+  return p_version;
+end;
+$$;
+
+-- Create a group with the owner's agreement on record, or neither.
+create or replace function public.create_group_agreed(
+  p_owner_id uuid,
+  p_name text,
+  p_sharing_version text
+)
+returns public.groups
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_group public.groups;
+begin
+  v_group := public.create_group(p_owner_id, p_name);
+  perform public.agree_to_group_sharing(v_group.id, p_owner_id, p_sharing_version);
+  return v_group;
+end;
+$$;
+
+-- Join through a link (107) with the agreement on record, or neither.
+create or replace function public.join_group_with_invite_agreed(
+  p_code text,
+  p_user_id uuid,
+  p_sharing_version text
+)
+returns public.groups
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_group public.groups;
+begin
+  v_group := public.join_group_with_invite(p_code, p_user_id);
+  perform public.agree_to_group_sharing(v_group.id, p_user_id, p_sharing_version);
+  return v_group;
+end;
+$$;
 
 -- Changes the caller's OWN setting; there is no parameter for anyone else's.
 -- The API must pass the signed-in user as p_actor_id.
@@ -99,13 +187,21 @@ as $$
 $$;
 
 revoke all on function private.forget_group_board_setting() from public, anon, authenticated;
+revoke all on function public.agree_to_group_sharing(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.agree_to_group_sharing(uuid, uuid, text) to service_role;
+revoke all on function public.create_group_agreed(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.create_group_agreed(uuid, text, text) to service_role;
+revoke all on function public.join_group_with_invite_agreed(text, uuid, text) from public, anon, authenticated;
+grant execute on function public.join_group_with_invite_agreed(text, uuid, text) to service_role;
 revoke all on function public.set_group_board_visibility(uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.set_group_board_visibility(uuid, uuid, text) to service_role;
 revoke all on function public.get_finished_hunt_counts(uuid[]) from public, anon, authenticated;
 grant execute on function public.get_finished_hunt_counts(uuid[]) to service_role;
 
--- Rollback (by hand; everyone who hid themselves is shown again):
+-- Rollback (by hand; deletes every agreement, and everyone who hid themselves is shown again):
 --   drop trigger if exists group_members_forget_board_setting on public.group_members;
 --   drop function if exists private.forget_group_board_setting(),
 --     public.set_group_board_visibility(uuid, uuid, text), public.get_finished_hunt_counts(uuid[]);
---   drop table if exists public.group_board_settings;
+--   drop function if exists public.join_group_with_invite_agreed(text, uuid, text),
+--     public.create_group_agreed(uuid, text, text), public.agree_to_group_sharing(uuid, uuid, text);
+--   drop table if exists public.group_board_settings, public.group_sharing_agreements;

@@ -1,7 +1,8 @@
 /**
  * Hiding yourself from one group's board (issue #60, migration 108).
  *
- * The setting can only hide. It is never shown to anyone else, owners and
+ * The setting takes you off the board and changes nothing else, so nobody can
+ * learn of it by comparing screens. It is never shown to anyone else, owners and
  * moderators included, and it outlasts leaving: someone who hid and comes back
  * is still hidden.
  *

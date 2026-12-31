@@ -38,6 +38,7 @@ import { POST as leave } from "@/app/api/v1/groups/[id]/leave/route";
 import { POST as transfer } from "@/app/api/v1/groups/[id]/transfer/route";
 import { DELETE as remove, PATCH as setRole } from "@/app/api/v1/groups/[id]/members/[userId]/route";
 import { joinGroup } from "@/lib/groups/membership";
+import { GROUP_SHARING_VERSION } from "@/lib/groups/sharing-notice";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -45,7 +46,7 @@ const [ME, ADA, BO, CY, OUTSIDER, YOUNG] = [1, 2, 3, 4, 5, 6].map(id);
 const [GROUP, OLD_GROUP, OTHER_GROUP] = [101, 102, 103].map(id);
 
 const RPCS = [
-  "create_group", "join_group", "rename_group", "archive_group",
+  "create_group_agreed", "join_group", "rename_group", "archive_group",
   "set_group_member_role", "remove_group_member", "leave_group", "transfer_group_ownership",
 ];
 
@@ -113,7 +114,7 @@ const seat = (groupId: string, userId: string) => ({ params: Promise.resolve({ i
 const ROUTES: [string, (headers?: Record<string, string>) => Promise<Response>][] = [
   ["list", (hd) => listGroups(req("GET", undefined, hd))],
   ["read", (hd) => readGroup(req("GET", undefined, hd), at(GROUP))],
-  ["create", (hd) => create(req("POST", { name: "Crew" }, hd))],
+  ["create", (hd) => create(req("POST", { name: "Crew", sharing_version: GROUP_SHARING_VERSION }, hd))],
   ["rename", (hd) => rename(req("PATCH", { name: "Crew" }, hd), at(GROUP))],
   ["archive", (hd) => archive(req("POST", undefined, hd), at(GROUP))],
   ["leave", (hd) => leave(req("POST", undefined, hd), at(GROUP))],
@@ -153,12 +154,19 @@ describe("the door, on every route", () => {
 
 describe("writes", () => {
   it("creates a group owned by the caller, whatever the body claims", async () => {
-    const res = await create(req("POST", { name: "  Trail   Crew ", owner_id: ADA, role: "admin" }));
+    const res = await create(req("POST", { name: "  Trail   Crew ", owner_id: ADA, role: "admin", sharing_version: GROUP_SHARING_VERSION }));
     expect(res.status).toBe(201);
-    expect(calls).toEqual([{ name: "create_group", args: { p_owner_id: ME, p_name: "Trail Crew" } }]);
+    expect(calls).toEqual([{ name: "create_group_agreed", args: { p_owner_id: ME, p_name: "Trail Crew", p_sharing_version: GROUP_SHARING_VERSION } }]);
     const { group } = await res.json();
     expect(group).toMatchObject({ id: GROUP, name: "Trail Crew", your_role: "owner", member_count: 1 });
     expect(group).not.toHaveProperty("created_by");
+  });
+
+  it("needs the owner to agree to the current sharing notice", async () => {
+    for (const sharing_version of [undefined, null, "", "v0", true]) {
+      expect((await create(req("POST", { name: "Trail Crew", sharing_version }))).status).toBe(400);
+    }
+    expect(calls).toEqual([]);
   });
 
   it("runs names through the word filter on create and rename", async () => {
@@ -239,7 +247,7 @@ describe("reading", () => {
     const byId = new Map(body.members.map((m: Row) => [m.user_id, m]));
     expect([...byId.keys()].sort()).toEqual([ME, ADA, BO, CY].sort());
     expect(byId.get(ADA)).toMatchObject({ role: "owner", display_name: "Ada", avatar_url: "Ada.png" });
-    // Sharing a group is not a "team" audience, and a per-person override holds.
+    // Without a sharing agreement, being in a group together is not a "team" audience, and a per-person override holds.
     expect(byId.get(BO)).toMatchObject({ display_name: null, avatar_url: null });
     expect(byId.get(CY)).toMatchObject({ display_name: null, avatar_url: "Cy.png" });
     for (const m of body.members) {

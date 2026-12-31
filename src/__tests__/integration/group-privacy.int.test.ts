@@ -27,12 +27,15 @@ vi.mock("@/lib/utils/rate-limit", () => {
   return { socialLimiter: limiter("write"), generalLimiter: limiter("read") };
 });
 
-import { GET as listGroups } from "@/app/api/v1/groups/route";
+import { GET as listGroups, POST as createGroup } from "@/app/api/v1/groups/route";
 import { GET as readGroup } from "@/app/api/v1/groups/[id]/route";
+import { GET as readProfile } from "@/app/api/v1/users/[id]/profile/route";
 import { GET as readSetting, PATCH as changeSetting } from "@/app/api/v1/groups/[id]/board-visibility/route";
 import { loadGroupAudience } from "@/lib/groups/audience";
 import { buildGroupBoard, type GroupBoard, type GroupScore } from "@/lib/groups/board";
 import type { GroupMemberView } from "@/lib/groups/read";
+import { agreeToGroupSharing } from "@/lib/groups/sharing";
+import { GROUP_SHARING_VERSION } from "@/lib/groups/sharing-notice";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { resolveLeaderboardVisibility } from "@/lib/utils/leaderboard-visibility";
 import { nonParticipantDefaults } from "@/lib/utils/non-participant-defaults";
@@ -40,7 +43,7 @@ import { VISIBILITY_LEVEL_VALUES } from "@/lib/utils/privacy";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [ME, ADA, BO, CY, GONE] = [1, 2, 3, 4, 5].map(id);
-const [GROUP, SOLO, OTHER] = [101, 102, 103].map(id);
+const [GROUP, SOLO, OTHER, NEW] = [101, 102, 103, 104].map(id);
 
 let db: SupabaseDouble;
 
@@ -50,7 +53,7 @@ const person = (userId: string, name: string): Row => ({
   metadata: { real_name: `${name} Secret` },
 });
 const member = (group: string, userId: string, role = "member", extra: Row = {}): Row => ({
-  group_id: group, user_id: userId, role, status: "active", joined_at: "2026-12-01T00:00:00Z", ...extra,
+  id: `${group}/${userId}`, group_id: group, user_id: userId, role, status: "active", joined_at: "2026-12-01T00:00:00Z", ...extra,
 });
 const finished = (userId: string, hunt: string): Row => ({ user_id: userId, hunt_id: hunt, status: "completed" });
 
@@ -71,7 +74,8 @@ beforeEach(() => {
         member(SOLO, ME, "owner"), member(OTHER, ADA, "owner"),
       ],
       play_sessions: [finished(ADA, "h1"), finished(ADA, "h1"), finished(ADA, "h2"), finished(ME, "h1")],
-      group_board_settings: [], user_blocks: [], team_members: [], roster_entries: [], player_follows: [], minion_links: [],
+      group_board_settings: [], group_sharing_agreements: [], friend_connections: [], points_ledger: [], user_badges: [], player_assessments: [],
+      user_blocks: [], team_members: [], roster_entries: [], player_follows: [], minion_links: [],
     },
     {
       rpc: {
@@ -80,6 +84,16 @@ beforeEach(() => {
           const rest = db.where("group_board_settings", (r) => r.group_id !== key.group_id || r.user_id !== key.user_id);
           db.replace("group_board_settings", [...rest, { ...key, board_visibility: args.p_visibility }]);
           return args.p_visibility;
+        },
+        create_group_agreed: (args) => {
+          db.table("groups").push({ id: NEW, name: args.p_name, status: "active", created_at: "2026-12-31", archived_at: null });
+          db.table("group_members").push(member(NEW, args.p_owner_id as string, "owner"));
+          agree(args.p_owner_id as string, NEW, args.p_sharing_version as string);
+          return { id: NEW, name: args.p_name, status: "active" };
+        },
+        agree_to_group_sharing: (args) => {
+          agree(args.p_actor_id as string, args.p_group_id as string, args.p_version as string);
+          return args.p_version;
         },
         get_finished_hunt_counts: (args) =>
           (args.p_user_ids as string[]).flatMap((userId) => {
@@ -101,6 +115,12 @@ const setUser = (userId: string, fields: Row) => Object.assign(db.where("users",
 const restrict = (userId: string, visibility: Record<string, string>) => setUser(userId, { profile_visibility: visibility });
 const hide = (userId: string, group = GROUP) =>
   db.table("group_board_settings").push({ group_id: group, user_id: userId, board_visibility: "hidden" });
+/** Record an agreement for the person's current stay. */
+const agree = (userId: string, group = GROUP, version = GROUP_SHARING_VERSION) =>
+  db.table("group_sharing_agreements").push({
+    member_id: db.where("group_members", (m) => m.group_id === group && m.user_id === userId && m.status === "active")[0].id,
+    version,
+  });
 const block = (blocker: string, blocked: string) => db.table("user_blocks").push({ blocker_id: blocker, blocked_id: blocked });
 
 async function board(viewer: string, scores: Record<string, number>, group = GROUP): Promise<GroupBoard> {
@@ -216,9 +236,7 @@ describe("the same person inside and outside the group", () => {
     }
   });
 
-  // Open question on #60: the settings a new account starts with are narrower
-  // than "group members see this". They are kept, not overridden.
-  it("an adult on untouched starting settings is unnamed and unranked until they follow the viewer", async () => {
+  it("without an agreement, an adult on starting settings is unnamed and unranked until they follow the viewer", async () => {
     restrict(ADA, nonParticipantDefaults("adult"));
     expect((await board(ME, SCORES)).entries.map((e) => e.user_id)).not.toContain(ADA);
     expect((await memberList(ME)).members.get(ADA)).toMatchObject({ display_name: null, finished_hunts: null });
@@ -235,21 +253,28 @@ describe("the member list", () => {
     expect(JSON.stringify([...members.values()])).not.toMatch(/Secret|location|latitude|visibility|email/);
   });
 
-  it("gives the same empty count for none finished, a private history and a hidden member", async () => {
+  it("gives the same empty count for none finished and a private history, but always your own", async () => {
     restrict(ADA, { hunt_history: "class" });
-    db.table("play_sessions").push(finished(CY, "h1"));
-    hide(CY);
     const { members } = await memberList(ME);
-    expect([ADA, BO, CY].map((u) => members.get(u)?.finished_hunts)).toEqual([null, null, null]);
-    // Your own is always there, and hiding never removes you from the list.
-    expect((await memberList(CY)).members.get(CY)?.finished_hunts).toBe(1);
-    expect(members.get(CY)?.display_name).toBe("Cy");
+    expect([ADA, BO].map((u) => members.get(u)?.finished_hunts)).toEqual([null, null]);
+    expect((await memberList(ADA)).members.get(ADA)?.finished_hunts).toBe(2);
+    expect((await memberList(BO)).members.get(BO)?.finished_hunts).toBe(0);
   });
 
-  it("never says who is hidden, to owners either", async () => {
+  it("is identical whether or not someone is hidden from the board, for everyone who can read it", async () => {
+    restrict(BO, nonParticipantDefaults("adult"));
+    db.table("play_sessions").push(finished(BO, "h1"));
+    agree(BO);
+    const everyone = async () => {
+      const seen = [];
+      for (const viewer of [ME, ADA, BO, CY]) seen.push([...(await memberList(viewer)).members.values()]);
+      return seen;
+    };
+    const before = await everyone();
+    hide(ADA);
     hide(BO);
-    const { members } = await memberList(ADA);
-    expect(members.get(BO)).toEqual({ ...members.get(CY), user_id: BO, display_name: "Bo", avatar_url: "Bo.png" });
+    expect(await everyone()).toEqual(before);
+    expect(before[0].map((m) => m.finished_hunts)).toEqual([2, 1, 1, null]);
   });
 
   it("counts the members the viewer can see, the same in the list of groups", async () => {
@@ -265,6 +290,104 @@ describe("the member list", () => {
     block(BO, ADA); // Owners keep the row, so they keep the count.
     expect(await counts(ADA)).toEqual([4, 4, 4]);
     expect((await memberList(ADA)).members.get(BO)).toMatchObject({ display_name: null, finished_hunts: null });
+  });
+});
+
+describe("agreeing to share with a group", () => {
+  const NOBODY = { display_name: "nobody", avatar: "nobody", total_score: "nobody", hunt_history: "nobody" };
+  const adaSeenBy = async (viewer: string, group = GROUP) => {
+    h.user = { id: viewer, role: "adult" };
+    const body = await (await readGroup(req(), at(group))).json();
+    const { display_name, avatar_url, finished_hunts } = body.members.find((m: GroupMemberView) => m.user_id === ADA);
+    const row = (await board(viewer, SCORES, group)).entries.find((e) => e.user_id === ADA);
+    return [display_name, avatar_url, finished_hunts, row ? [row.display_name, row.score] : null];
+  };
+  const UNSEEN = [null, null, null, null];
+  const SEEN = ["Ada", "Ada.png", 2, ["Ada", 30]];
+
+  it("lets two ordinary adults see each other after agreeing, and not before", async () => {
+    for (const u of [ME, ADA]) restrict(u, nonParticipantDefaults("adult"));
+    expect(await adaSeenBy(ME)).toEqual(UNSEEN);
+    expect((await board(ADA, SCORES)).entries.map((e) => e.user_id)).not.toContain(ME);
+
+    const supabase = await createSupabaseServiceClient();
+    for (const u of [ME, ADA]) await agreeToGroupSharing(supabase, GROUP, u, GROUP_SHARING_VERSION);
+    expect(await adaSeenBy(ME)).toEqual(SEEN);
+    expect((await board(ADA, SCORES)).entries.find((e) => e.user_id === ME)).toMatchObject({ display_name: "Me", score: 5 });
+  });
+
+  it("opens nothing outside the group, and writes nothing about the person", async () => {
+    restrict(ADA, NOBODY);
+    const outside = async () => {
+      h.user = { id: ME, role: "adult" };
+      const { drop, nameAllowed } = await resolveLeaderboardVisibility(ME, [ADA]);
+      const res = await readProfile(req(), { params: Promise.resolve({ id: ADA }) });
+      expect(res.status).toBe(200);
+      return [drop.has(ADA), nameAllowed.get(ADA), await res.json()];
+    };
+    const users = JSON.stringify(db.table("users"));
+    const before = await outside();
+    await agreeToGroupSharing(await createSupabaseServiceClient(), GROUP, ADA, GROUP_SHARING_VERSION);
+    expect(await adaSeenBy(ME)).toEqual(SEEN);
+    expect(await outside()).toEqual(before);
+    expect(before.slice(0, 2)).toEqual([true, false]);
+    expect(JSON.stringify(before[2])).not.toContain('"Ada"');
+    expect(JSON.stringify(db.table("users"))).toBe(users);
+    expect(db.log.filter((l) => /^privacy_|^behavioral/.test(l.table))).toEqual([]);
+  });
+
+  it("counts only in the group it was given in", async () => {
+    restrict(ADA, NOBODY);
+    db.table("group_members").push(member(OTHER, ME));
+    agree(ADA, OTHER);
+    expect(await adaSeenBy(ME)).toEqual(UNSEEN);
+    expect(await adaSeenBy(ME, OTHER)).toEqual(SEEN);
+  });
+
+  it("does not count for a new stay, or for another version of the wording", async () => {
+    restrict(ADA, NOBODY);
+    agree(ADA);
+    Object.assign(db.where("group_members", (m) => m.group_id === GROUP && m.user_id === ADA)[0], { status: "left" });
+    db.table("group_members").push(member(GROUP, ADA, "member", { id: "second-stay" }));
+    expect(await adaSeenBy(ME)).toEqual(UNSEEN);
+    agree(ADA, GROUP, "an-older-version");
+    expect(await adaSeenBy(ME)).toEqual(UNSEEN);
+    agree(ADA);
+    expect(await adaSeenBy(ME)).toEqual(SEEN);
+  });
+
+  it("gives way to a block, to an exception for this viewer, and to hiding from the board", async () => {
+    restrict(ADA, NOBODY);
+    agree(ADA);
+    setUser(ADA, { profile_visibility_overrides: { [ME]: { display_name: "nobody", hunt_history: "nobody" } } });
+    expect(await adaSeenBy(ME)).toEqual([null, "Ada.png", null, [null, 30]]);
+    setUser(ADA, { profile_visibility_overrides: { [ME]: { total_score: "nobody" } } });
+    expect(await adaSeenBy(ME)).toEqual(["Ada", "Ada.png", 2, null]);
+    expect(await adaSeenBy(CY)).toEqual(SEEN);
+    hide(ADA);
+    expect(await adaSeenBy(CY)).toEqual(["Ada", "Ada.png", 2, null]);
+    block(CY, ADA);
+    expect((await memberList(CY)).members.has(ADA)).toBe(false);
+    expect((await board(CY, SCORES)).entries.map((e) => e.user_id)).not.toContain(ADA);
+    db.where("group_members", (m) => m.group_id === GROUP && m.user_id === CY)[0].role = "moderator";
+    expect(await adaSeenBy(CY)).toEqual(UNSEEN);
+  });
+
+  it("makes an owner visible in the group they create", async () => {
+    restrict(ADA, nonParticipantDefaults("adult"));
+    h.user = { id: ADA, role: "adult" };
+    expect((await createGroup(req("POST", { name: "New Crew" }))).status).toBe(400);
+    expect((await createGroup(req("POST", { name: "New Crew", sharing_version: GROUP_SHARING_VERSION }))).status).toBe(201);
+    db.table("group_members").push(member(NEW, ME));
+    expect(await adaSeenBy(ME, NEW)).toEqual(SEEN);
+  });
+
+  it("refuses to record any version but the current one", async () => {
+    const supabase = await createSupabaseServiceClient();
+    for (const version of [undefined, "v0", ""]) {
+      await expect(agreeToGroupSharing(supabase, GROUP, ADA, version)).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(db.table("group_sharing_agreements")).toEqual([]);
   });
 });
 

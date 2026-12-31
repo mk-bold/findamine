@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Verify supabase/migrations/108_group_privacy.sql against a throwaway local
 # Postgres: replays every migration before it, then checks who can change and
-# read the board setting, leaving and rejoining, account deletion and the count
-# of finished hunts.
+# read the board setting and the sharing agreements, leaving and rejoining,
+# account deletion and the count of finished hunts.
 # Never touches a shared database: it creates and deletes its own cluster.
 #
 # Needs Postgres 17+ binaries with PostGIS.
@@ -114,9 +114,9 @@ has "anon cannot read settings" "$(try -c "set role anon; select * from public.g
 check "row-level security is on, with no policy" "$(sql -c "select relrowsecurity, (select count(*) from pg_policies where tablename='group_board_settings') from pg_class where oid='public.group_board_settings'::regclass")" "t|0"
 check "no client role can call the new functions" "$(sql -c "
   select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace, (values ('anon'),('authenticated')) r(role)
-  where n.nspname='public' and p.proname in ('set_group_board_visibility','get_finished_hunt_counts')
+  where n.nspname='public' and p.proname in ('set_group_board_visibility','get_finished_hunt_counts','agree_to_group_sharing','create_group_agreed','join_group_with_invite_agreed')
     and has_function_privilege(r.role, p.oid, 'execute')")" 0
-check "both exist" "$(sql -c "select count(*) from pg_proc where proname in ('set_group_board_visibility','get_finished_hunt_counts')")" 2
+check "both exist" "$(sql -c "select count(*) from pg_proc where proname in ('set_group_board_visibility','get_finished_hunt_counts','agree_to_group_sharing','create_group_agreed','join_group_with_invite_agreed')")" 5
 check "a hidden member is an ordinary row to the others" "$(as_user "$PAL" "select count(*) from public.group_members where group_id='$G'")" 3
 
 # ── Leaving, removal, archiving, deletion ──────────────────────
@@ -150,6 +150,59 @@ counts() { svc "select string_agg(finished_hunts::text, ',' order by finished_hu
 check "each hunt once, finished only, and only the people asked for" "$(counts "array['$PAL','$OWNER']::uuid[]")" 2
 check "several people in one call" "$(counts "array['$PAL','$OUT','$OWNER']::uuid[]")" 2,1
 check "nobody asked for, nobody returned" "$(counts "array[]::uuid[]")" ""
+
+# ── Sharing agreements ─────────────────────────────────────────
+# agreed <group> <user> -> "stay status:version" for every agreement, oldest stay first
+agreed() { sql -c "select string_agg(m.status || ':' || a.version, ',' order by m.joined_at, a.version) from public.group_members m
+  join public.group_sharing_agreements a on a.member_id = m.id where m.group_id='$1' and m.user_id='$2'"; }
+agree() { svc "select public.agree_to_group_sharing('$1','$2','$3')"; }
+
+AMY=$(user amy adult); BEN=$(user ben adult)
+A1=$(svc "select id from public.create_group_agreed('$AMY','Agreed Crew','v1')")
+check "creating records the owner's agreement" "$(agreed "$A1" "$AMY")" active:v1
+check "with the time" "$(sql -c "select bool_and(agreed_at > now() - interval '1 minute') from public.group_sharing_agreements")" t
+has "creating without a version fails" "$(svc "select public.create_group_agreed('$AMY','No Version',null)")" "null value"
+check "and leaves no group behind" "$(sql -c "select count(*) from public.groups where name='No Version'")" 0
+has "a teen cannot create this way either" "$(svc "select public.create_group_agreed('$(user tim teen)','Nope','v1')")" group_not_eligible
+
+svc "select public.join_group('$A1','$BEN')" >/dev/null
+check "joining by itself records nothing" "$(agreed "$A1" "$BEN")" ""
+check "a member agrees" "$(agree "$A1" "$BEN" v1),$(agreed "$A1" "$BEN")" v1,active:v1
+FIRST=$(sql -c "select max(agreed_at) from public.group_sharing_agreements")
+agree "$A1" "$BEN" v1 >/dev/null
+check "agreeing twice keeps the first record" "$(sql -c "select count(*) || ',' || (max(agreed_at) = '$FIRST') from public.group_sharing_agreements a join public.group_members m on m.id = a.member_id where m.user_id='$BEN'")" 1,true
+has "an outsider cannot agree" "$(agree "$A1" "$OUT" v1)" group_not_found
+has "a direct client cannot read agreements" "$(as_user "$BEN" "select * from public.group_sharing_agreements")" "permission denied"
+has "nor write them" "$(as_user "$BEN" "insert into public.group_sharing_agreements(member_id, version) select id, 'v2' from public.group_members")" "permission denied"
+has "nor can anon read them" "$(try -c "set role anon; select * from public.group_sharing_agreements")" "permission denied"
+check "row-level security is on there too, with no policy" "$(sql -c "select relrowsecurity, (select count(*) from pg_policies where tablename='group_sharing_agreements') from pg_class where oid='public.group_sharing_agreements'::regclass")" "t|0"
+
+svc "select public.leave_group('$A1','$BEN')" >/dev/null
+has "someone who left cannot agree" "$(agree "$A1" "$BEN" v2)" group_not_found
+svc "select public.join_group('$A1','$BEN')" >/dev/null
+check "an old agreement stays with the old stay" "$(agreed "$A1" "$BEN")" left:v1
+agree "$A1" "$BEN" v1 >/dev/null; agree "$A1" "$BEN" v2 >/dev/null
+check "a new stay has its own, and versions add up" "$(agreed "$A1" "$BEN")" left:v1,active:v1,active:v2
+svc "select public.delete_user_account('$BEN')" >/dev/null
+check "deleting the account deletes its agreements" "$(sql -c "select count(*) from public.group_sharing_agreements")" 1
+
+# 105 can run again after 108: no second overload, so calls stay unambiguous.
+check "105 applies again after 108" "$(try --single-transaction -f "$ROOT/supabase/migrations/105_groups.sql" | grep -c ERROR || true)" 0
+check "one version of each function" "$(sql -c "select count(*) from (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname like '%group%' and p.pronargs > 0 and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')
+  group by p.proname having count(*) > 1) d")" 0
+
+# The invite functions arrive with 107, which another branch adds.
+if [ -n "$(sql -c "select to_regproc('public.join_group_with_invite')")" ]; then
+  CODE=0123456789abcdef0123456789abcdef
+  svc "select public.create_group_invite('$A1','$AMY','$CODE',7)" >/dev/null
+  has "joining by link without a version fails" "$(svc "select public.join_group_with_invite_agreed('$CODE','$OUT',null)")" "null value"
+  check "and leaves no membership or use" "$(sql -c "select (select count(*) from public.group_members where group_id='$A1' and user_id='$OUT') + (select count(*) from public.group_invite_uses)")" 0
+  check "joining by link records the agreement" "$(svc "select name from public.join_group_with_invite_agreed('$CODE','$OUT','v1')"),$(agreed "$A1" "$OUT")" "Agreed Crew,active:v1"
+  has "a bad link is still refused" "$(svc "select public.join_group_with_invite_agreed('ffffffffffffffffffffffffffffffff','$PAL','v1')")" group_invite_not_found
+else
+  echo "SKIP joining by link: migration 107 is not here"
+fi
 
 [ "$fail" = 0 ] && echo "ALL PASSED"
 exit $fail

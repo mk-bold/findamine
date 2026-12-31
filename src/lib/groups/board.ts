@@ -7,9 +7,9 @@
  *   const scores = await ...weekly XP for ids, so private scores are not even loaded;
  *   return buildGroupBoard(audience, scores);
  *
- * Someone missing from a board hid themselves, keeps their score private,
- * blocked the viewer (or the reverse), or has no score yet. All of these look
- * the same, and the ranks and the total are worked out without them. So:
+ * Someone missing from a board hid themselves, does not share their score with
+ * the viewer, blocked them (or the reverse), or has no score yet. The board
+ * looks the same in every case, and the ranks and the total are worked out without them. So:
  *   * never show a total, a count or a rank worked out from the raw scores;
  *   * never list who is missing, or a member "with no score".
  */
@@ -28,7 +28,7 @@ export interface GroupBoardEntry {
   /** Tied players share a rank: 1, 2, 2, 4. */
   rank: number;
   score: number;
-  /** Null when this player's privacy settings hide it from the viewer. */
+  /** Null when the viewer may not see it. */
   display_name: string | null;
   avatar_url: string | null;
 }

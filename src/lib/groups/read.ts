@@ -23,7 +23,7 @@ export interface GroupMemberView {
   user_id: string;
   role: GroupRole;
   joined_at: string;
-  /** Null when this member's own privacy settings hide it from the viewer. */
+  /** Null when the viewer may not see it (audience.ts). */
   display_name: string | null;
   avatar_url: string | null;
   /**
@@ -101,7 +101,7 @@ export async function listMyGroups(supabase: ServiceClient, userId: string): Pro
  * blocking a moderator is not a way to become impossible to remove.
  *
  * Someone hidden from the board stays in this list, since the group knows who
- * is in it, but nothing here says they are hidden.
+ * is in it, and their row is the same as if they were shown.
  */
 export async function loadGroupForMember(
   supabase: ServiceClient,

@@ -44,8 +44,21 @@ async function callGroupFunction<T>(
   return data as T;
 }
 
-export function createGroup(supabase: ServiceClient, ownerId: string, name: string): Promise<GroupRow> {
-  return callGroupFunction(supabase, "create_group", { p_owner_id: ownerId, p_name: name });
+/**
+ * Create a group and record the owner's agreement to the sharing notice, both
+ * or neither. `sharingVersion` comes from assertSharingAgreed (./sharing.ts).
+ */
+export function createGroup(
+  supabase: ServiceClient,
+  ownerId: string,
+  name: string,
+  sharingVersion: string
+): Promise<GroupRow> {
+  return callGroupFunction(supabase, "create_group_agreed", {
+    p_owner_id: ownerId,
+    p_name: name,
+    p_sharing_version: sharingVersion,
+  });
 }
 
 /**

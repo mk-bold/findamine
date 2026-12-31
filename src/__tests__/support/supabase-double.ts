@@ -56,6 +56,9 @@ export const DEFAULT_EMBEDS: Record<string, Record<string, EmbedSpec>> = {
   survey_schedules: { surveys: { table: "surveys", localKey: "survey_id" } },
   survey_deliveries: { surveys: { table: "surveys", localKey: "survey_id" } },
   minion_links: {},
+  group_members: {
+    group_sharing_agreements: { table: "group_sharing_agreements", localKey: "id", foreignKey: "member_id", many: true },
+  },
 };
 
 export const DEFAULT_UNIQUE: Record<string, string[][]> = {
