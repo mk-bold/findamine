@@ -9,7 +9,7 @@ import { shellChromeFor, tabsFor, type NavUser } from "./nav-links";
 
 interface AppChromeProps {
   /** Signed-in user's role, or null for a signed-out visitor (public /browse). */
-  user: Pick<NavUser, "role"> | null;
+  user: Pick<NavUser, "role" | "shows_my_hunts"> | null;
   children: ReactNode;
 }
 
@@ -38,7 +38,7 @@ function ChromeBody({
   chrome,
   children,
 }: {
-  user: Pick<NavUser, "role"> | null;
+  user: Pick<NavUser, "role" | "shows_my_hunts"> | null;
   pathname: string;
   chrome: ReturnType<typeof shellChromeFor>;
   children: ReactNode;

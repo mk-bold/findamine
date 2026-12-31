@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, KeyRound, Plus } from "lucide-react";
 import InsightsPanel from "@/components/hunts/insights-panel";
 import { Tag } from "@/components/ui/chip";
 import { cn } from "@/lib/utils/cn";
@@ -17,6 +17,8 @@ interface YourHuntsProps {
   hunts: CreatorHuntSummary[];
   /** All of the creator's live hunts, not just the ones listed. */
   total: number;
+  /** Whether they can create hunts now. False once access is revoked: the list stays, creating goes. */
+  canBuild: boolean;
 }
 
 function statusTag(status: string) {
@@ -26,10 +28,11 @@ function statusTag(status: string) {
 }
 
 /**
- * Creators only: the three most recently edited hunts, a create shortcut, and
+ * For people who build hunts: the three most recently edited hunts, a create shortcut, and
  * the existing play insights panel (renders nothing until there's data).
  */
-export function YourHunts({ hunts, total }: YourHuntsProps) {
+export function YourHunts({ hunts, total, canBuild }: YourHuntsProps) {
+  if (!canBuild && hunts.length === 0) return null;
   return (
     <section aria-labelledby="home-your-hunts" className="mx-4 mt-7">
       <SectionHeader
@@ -75,6 +78,28 @@ export function YourHunts({ hunts, total }: YourHuntsProps) {
       <div className="mt-4 empty:hidden">
         <InsightsPanel />
       </div>
+    </section>
+  );
+}
+
+/** For people who signed up to make hunts but have no access yet. */
+export function BuilderInviteCard() {
+  return (
+    <section aria-labelledby="home-build-hunts" className="mx-4 mt-7">
+      <SectionHeader id="home-build-hunts" title="Build hunts" className="px-1" />
+      <Link
+        href="/dashboard/hunts/new"
+        className="flex min-h-16 items-center gap-3.5 rounded-card border border-themed-border bg-surface p-5 text-themed-text no-underline hover:bg-themed-bg"
+      >
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-light text-brand-dark" aria-hidden="true">
+          <KeyRound className="h-6 w-6" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-[family-name:var(--font-display)] text-lg font-semibold">Have an invite code?</span>
+          <span className="text-sm text-themed-muted">Hunt building is invite-only for now.</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-themed-muted" aria-hidden="true" />
+      </Link>
     </section>
   );
 }

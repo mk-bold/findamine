@@ -9,7 +9,7 @@
  *
  *   - players never read them here: a stop reaches a player through the play
  *     API, piece by piece
- *   - a builder (teacher, hunt creator) reads the rows they created and the
+ *   - a builder (someone with hunt building access) reads the rows they created and the
  *     shared library
  *   - admins and researchers read everything
  *
@@ -17,8 +17,8 @@
  */
 
 import { ApiError } from "@/lib/utils/api-auth";
+import { mayHoldBuilderAccess } from "./builder-rules";
 
-export const CONTENT_BUILDER_ROLES = ["teacher", "hunt_creator", "admin", "researcher"] as const;
 const READ_ALL_ROLES: readonly string[] = ["admin", "researcher"];
 
 export const LIBRARY_COLUMN = "is_library";
@@ -28,8 +28,13 @@ interface Reader {
   role: string;
 }
 
+/**
+ * Whether this role can hold hunt building access. The routes check the access
+ * itself first (requireHuntBuilder); this keeps teens and children out even if
+ * one forgets.
+ */
 export function isContentBuilder(role: string | null | undefined): boolean {
-  return !!role && (CONTENT_BUILDER_ROLES as readonly string[]).includes(role);
+  return mayHoldBuilderAccess(role);
 }
 
 /** Admins and researchers read every row. */

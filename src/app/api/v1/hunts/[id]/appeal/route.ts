@@ -1,6 +1,7 @@
 import { NextRequest, after } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
+import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { generalLimiter } from "@/lib/utils/rate-limit";
 import { internalError } from "@/lib/utils/internal-error";
@@ -33,8 +34,9 @@ export async function POST(
   try {
     assertTrustedOrigin(request);
     const { id } = await params;
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    // Asking again puts a rejected hunt back in the review queue, which is
+    // submitting it for publication, so it needs building access too.
+    const user = await requireHuntBuilder(await getAuthUser(request));
     await generalLimiter.check(request, user.id);
 
     const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;

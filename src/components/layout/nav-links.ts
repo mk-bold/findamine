@@ -27,10 +27,12 @@ export interface NavUser {
   role: string;
   privacy_friction?: PrivacyFriction;
   metadata?: Record<string, unknown> | null;
+  /** Hunt building access (lib/hunts/builder-rules), decided on the server. Missing means no. */
+  can_build_hunts?: boolean;
+  /** Whether My Hunts is theirs to visit: they can build, or could before (showsMyHunts). */
+  shows_my_hunts?: boolean;
 }
 
-/** Roles POST /api/v1/hunts accepts (hunt authoring). */
-export const HUNT_CREATOR_ROLES: readonly string[] = ["teacher", "hunt_creator", "admin", "researcher"];
 /** Roles /api/v1/roster* accepts — narrower than hunt authoring. */
 export const ROSTER_ROLES: readonly string[] = ["teacher", "admin"];
 /** Roles the /admin pages and /api/v1/admin/dashboard accept. */
@@ -68,7 +70,7 @@ export function navLinksFor(user: NavUser | null | undefined): NavLink[] {
     { href: "/dashboard", label: "Dashboard", icon: "dashboard" as const },
     { href: "/browse", label: "Browse", icon: "browse" as const },
     ...(has(PLAYER_ROLES) ? [{ href: "/leaderboard", label: "Leaderboard", icon: "leaderboard" as const }] : []),
-    ...(has(HUNT_CREATOR_ROLES) ? [{ href: "/dashboard/hunts/new", label: "Create", icon: "create" as const }] : []),
+    ...(user.can_build_hunts ? [{ href: "/dashboard/hunts/new", label: "Create", icon: "create" as const }] : []),
     ...(has(ROSTER_ROLES) ? [{ href: "/dashboard/rosters", label: "Rosters", icon: "rosters" as const }] : []),
     ...(has(ADMIN_ROLES) ? [{ href: "/admin", label: "Admin", icon: "admin" as const }] : []),
     ...(showPrivacyNavLink(user.privacy_friction, user.metadata)
@@ -100,16 +102,20 @@ const PROFILE_TAB: TabLink = { href: "/dashboard/profile", label: "Profile", ico
  * The bottom tab bar (and the lg+ top nav) for a signed-in user. Pure.
  *
  * Tabs are places, never actions (Apple HIG): "Create" lives as a "+" inside
- * My Hunts. Players get Ranks; anyone who can author hunts (teachers,
- * creators, admins, researchers) gets My Hunts in that slot. Rosters and
+ * My Hunts. Players get Ranks. My Hunts follows hunt building access, not the
+ * role, so a player with access has both. Rosters and
  * Admin are rare destinations and live in Profile. Privacy is NOT a tab: see
  * `showPrivacyShield`.
  */
-export function tabsFor(user: Pick<NavUser, "role"> | null | undefined): TabLink[] {
+export function tabsFor(user: Pick<NavUser, "role" | "shows_my_hunts"> | null | undefined): TabLink[] {
   if (!user) return [];
-  if (HUNT_CREATOR_ROLES.includes(user.role)) return [HOME_TAB, EXPLORE_TAB, MY_HUNTS_TAB, PROFILE_TAB];
-  if (PLAYER_ROLES.includes(user.role)) return [HOME_TAB, EXPLORE_TAB, RANKS_TAB, PROFILE_TAB];
-  return [HOME_TAB, EXPLORE_TAB, PROFILE_TAB];
+  return [
+    HOME_TAB,
+    EXPLORE_TAB,
+    ...(PLAYER_ROLES.includes(user.role) ? [RANKS_TAB] : []),
+    ...(user.shows_my_hunts ? [MY_HUNTS_TAB] : []),
+    PROFILE_TAB,
+  ];
 }
 
 /** Pages reached from the Profile tab: the Profile tab stays lit on them. */

@@ -395,3 +395,10 @@ export const appFeedbackAnonLimiter = createRateLimiter({
   prefix: "app-feedback-anon",
   keyBy: "ip",
 });
+
+/** Trying a hunt building invite code: 10 tries per 15 minutes per user. */
+export const inviteRedeemLimiter = createRateLimiter({
+  max: 10,
+  windowMs: 15 * 60 * 1000,
+  prefix: "hunt-invite-redeem",
+});

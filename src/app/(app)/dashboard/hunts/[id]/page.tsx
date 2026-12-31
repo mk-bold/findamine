@@ -47,6 +47,8 @@ interface HuntDetail {
   stops_frozen?: boolean;
   /** Admins and researchers may mark or unmark a study hunt. */
   viewer_can_set_study_hunt?: boolean;
+  /** False when their hunt building access is off: view, unpublish and delete only. */
+  viewer_can_build?: boolean;
   /** Someone has played it: stops stay frozen even after unpublishing. */
   has_play_sessions?: boolean;
   /** Scoring version and solve window can no longer change: the hunt has been played. */
@@ -182,7 +184,11 @@ export default function HuntDetailPage() {
     if (
       unpublishing &&
       !confirm(
-        "Unpublish this hunt?\n\nIt goes back to a draft so you can edit it. While it is unpublished nobody can start it, and anyone in the middle of playing may be cut off."
+        "Unpublish this hunt?\n\nIt goes back to a draft" +
+          (hunt.viewer_can_build === true
+            ? " so you can edit it."
+            : ". You can't publish it again while your hunt building access is off.") +
+          " While it is unpublished nobody can start it, and anyone in the middle of playing may be cut off."
       )
     ) {
       return;
@@ -334,10 +340,12 @@ export default function HuntDetailPage() {
   }
 
   const isDraft = hunt.status === "draft";
+  const canBuild = hunt.viewer_can_build === true;
+  const canEdit = isDraft && canBuild;
   // Stops are edited on drafts only, as before. A locked study hunt (or one
   // with assigned orders) also freezes them on a played-then-unpublished
   // draft (the API rejects it too); stop content can still be edited.
-  const stopsFrozen = !isDraft || !!hunt.stops_frozen;
+  const stopsFrozen = !canEdit || !!hunt.stops_frozen;
   const studyHunt = hunt.metadata?.[STUDY_HUNT_KEY] === true;
   const finds = hunt.finds || [];
   const showEditor = editor.mode !== "closed";
@@ -405,7 +413,7 @@ export default function HuntDetailPage() {
         </div>
 
         <div className="flex gap-2 flex-wrap">
-          <button
+          {(canBuild || !isDraft) && <button
             onClick={() => handlePublish()}
             disabled={actionLoading}
             className={`rounded-md px-3 py-1.5 text-sm font-medium ${
@@ -415,14 +423,14 @@ export default function HuntDetailPage() {
             } disabled:opacity-50`}
           >
             {isDraft ? "Submit for review" : "Unpublish"}
-          </button>
-          <button
+          </button>}
+          {canBuild && <button
             onClick={handleClone}
             disabled={actionLoading}
             className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
             Clone
-          </button>
+          </button>}
           <Link
             href={`/dashboard/hunts/${hunt.id}/analytics`}
             className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
@@ -465,11 +473,19 @@ export default function HuntDetailPage() {
         reviewStatus={hunt.review_status}
         reason={hunt.review_reason}
         busy={actionLoading}
-        onAppeal={(note) => handleAppeal({ note })}
+        onAppeal={canBuild ? (note) => handleAppeal({ note }) : undefined}
       />
 
       {/* Why the editing controls are gone */}
-      {!isDraft && (
+      {!canBuild && (
+        <div role="note" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 mb-4">
+          <strong>You can&apos;t edit this hunt right now because you don&apos;t have hunt building access.</strong>{" "}
+          {isDraft
+            ? "You can still view it or delete it."
+            : "You can still view it, unpublish it or delete it. Until then, players can keep playing it."}
+        </div>
+      )}
+      {canBuild && !isDraft && (
         <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 mb-4">
           <strong>This hunt is {hunt.status.replace(/_/g, " ")}, so its stops and settings are locked.</strong>{" "}
           To add, edit, reorder or remove stops, click <em>Unpublish</em> first, make your changes, then submit it again (it goes back through review).
@@ -517,7 +533,7 @@ export default function HuntDetailPage() {
       ) : (
         <div className="mb-4">
           {hunt.description && <p className="text-gray-600">{hunt.description}</p>}
-          <button
+          {canBuild && <button
             type="button"
             onClick={() => {
               setTitleDraft(hunt.title);
@@ -527,11 +543,11 @@ export default function HuntDetailPage() {
             className="text-xs text-sky-600 hover:underline mt-1"
           >
             Edit title &amp; description
-          </button>
+          </button>}
         </div>
       )}
 
-      <CoverImagePicker
+      {canBuild && <CoverImagePicker
         key={hunt.id}
         huntId={hunt.id}
         huntTitle={hunt.title}
@@ -541,10 +557,10 @@ export default function HuntDetailPage() {
           succeed(change.message ?? (change.coverImageUrl ? "Cover photo saved." : "Cover photo removed."));
           void fetchHunt();
         }}
-      />
+      />}
 
       {/* Hunt settings */}
-      {isDraft && (
+      {canEdit && (
         <details className="mb-4">
           <summary className="text-sm font-medium text-gray-700 cursor-pointer hover:text-gray-900">
             Hunt Settings
@@ -619,6 +635,7 @@ export default function HuntDetailPage() {
         </details>
       )}
 
+      {canBuild && <>
       {/* Scoring: read-only once the hunt is published or played */}
       <details className="mb-4">
         <summary className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer hover:text-gray-900">
@@ -712,8 +729,10 @@ export default function HuntDetailPage() {
         }
       />
 
+      </>}
+
       {/* Hunt center point */}
-      {isDraft && (
+      {canEdit && (
         <details className="mb-4">
           <summary className="text-sm font-medium text-gray-700 cursor-pointer hover:text-gray-900">
             Hunt Center Point {hunt.center_latitude != null ? `(${hunt.center_latitude.toFixed(4)}, ${hunt.center_longitude?.toFixed(4)})` : "(not set)"}
@@ -759,14 +778,14 @@ export default function HuntDetailPage() {
           </p>
         )}
 
-        {isDraft && unplacedCount > 0 && (
+        {canEdit && unplacedCount > 0 && (
           <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 mb-3">
             {unplacedCount} stop{unplacedCount !== 1 ? "s" : ""} from the AI builder still {unplacedCount !== 1 ? "have" : "has"} a placeholder location near the hunt center.
             Use <em>Edit</em> on each one to move it to its real spot — the hunt can&apos;t be published until you do.
           </div>
         )}
 
-        {isDraft && stopsFrozen && (
+        {canEdit && stopsFrozen && (
           <p className="text-xs text-gray-500 mb-3" role="note">
             This {studyHunt ? "study hunt" : scheduleWindow ? "hunt runs on a schedule and" : "hunt uses assigned orders and"} has been played, so its stops are locked in
             place: you can edit a stop&apos;s content, but not add, remove or reorder stops. Clone the hunt to change its
@@ -845,7 +864,7 @@ export default function HuntDetailPage() {
                           <p className="mt-0.5 text-red-800">
                             Requested another look{hold.appeal_note ? `: ${hold.appeal_note}` : "."}
                           </p>
-                        ) : (
+                        ) : canBuild && (
                           <button
                             type="button"
                             disabled={actionLoading}
@@ -864,7 +883,7 @@ export default function HuntDetailPage() {
                 </div>
 
                 {/* Actions */}
-                {isDraft && (
+                {canEdit && (
                   <div className="flex flex-col gap-1 shrink-0 items-center">
                     {!stopsFrozen && (
                     <>
@@ -919,7 +938,7 @@ export default function HuntDetailPage() {
         )}
 
         {/* Find editor (inline) */}
-        {isDraft && editor.mode !== "closed" && (
+        {canEdit && editor.mode !== "closed" && (
           <div className="mt-4">
             <FindEditor
               // Remount per stop so the form always starts from that stop's saved values.

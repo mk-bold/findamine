@@ -36,6 +36,9 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ createSupabaseServiceClient: async () => h.service }));
+vi.mock("@/lib/hunts/builder-access", async () =>
+  (await import("@/__tests__/support/builder-access")).creatorsHaveAccess()
+);
 vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils/api-auth")>()),
   getAuthUser: async () => h.user,

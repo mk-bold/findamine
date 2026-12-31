@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
 import {
   getAuthUser,
-  requireRole,
   errorResponse,
   ApiError,
   sanitizeFilterInput,
@@ -141,8 +141,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
 
     const body = await request.json();
     const title = typeof body.title === "string" ? body.title.trim() : "";

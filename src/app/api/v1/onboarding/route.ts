@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { getHuntBuilderAccess } from "@/lib/hunts/builder-access";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 
 /**
@@ -35,7 +36,8 @@ export async function GET(request: NextRequest) {
     if (!milestoneSet.has("first_hunt_started") && ["child", "teen", "adult", "parent"].includes(user.role)) {
       nextSteps.push("Join your first hunt");
     }
-    if (!milestoneSet.has("first_hunt_started") && ["teacher", "hunt_creator"].includes(user.role)) {
+    if (!milestoneSet.has("first_hunt_started") && ["teacher", "hunt_creator"].includes(user.role)
+      && (await getHuntBuilderAccess(user)).canBuild) {
       nextSteps.push("Create your first hunt");
     }
 

@@ -14,6 +14,9 @@ vi.mock("@/lib/supabase/server", async () => {
   const m = await import("@/__tests__/support/supabase-double");
   return { createSupabaseServiceClient: async () => m.current().client };
 });
+vi.mock("@/lib/hunts/builder-access", async () =>
+  (await import("@/__tests__/support/builder-access")).creatorsHaveAccess()
+);
 vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils/api-auth")>()),
   getAuthUser: async () => h.user,
@@ -84,21 +87,23 @@ beforeEach(() => {
 });
 
 describe("who reads what (lib/hunts/content-access)", () => {
-  it("builders are the roles that make hunts; only admins and researchers read everything", () => {
-    for (const role of ["teacher", "hunt_creator", "admin", "researcher"]) expect(isContentBuilder(role)).toBe(true);
-    for (const role of ["adult", "teen", "child", "parent", null, undefined, ""]) expect(isContentBuilder(role)).toBe(false);
+  it("builders are the roles that can hold building access; only admins and researchers read everything", () => {
+    for (const role of ["adult", "parent", "teacher", "hunt_creator", "admin", "researcher"]) expect(isContentBuilder(role)).toBe(true);
+    for (const role of ["teen", "child", null, undefined, ""]) expect(isContentBuilder(role)).toBe(false);
     expect(readsAllContent("admin")).toBe(true);
     expect(readsAllContent("researcher")).toBe(true);
     for (const role of ["teacher", "hunt_creator", "adult", null]) expect(readsAllContent(role)).toBe(false);
   });
 
-  it("a builder may read their own rows and library rows; a player none", () => {
+  it("a builder may read their own rows and library rows; a teen or child none", () => {
     const mine = { created_by: "ada", is_library: false };
     const theirs = { created_by: "bo", is_library: false };
     const shared = { created_by: null, is_library: true };
     expect([mine, theirs, shared].map((row) => mayReadContentRow(ada, row))).toEqual([true, false, true]);
     expect([mine, theirs, shared].map((row) => mayReadContentRow(admin, row))).toEqual([true, true, true]);
-    expect([mine, theirs, shared].map((row) => mayReadContentRow(player, row))).toEqual([false, false, false]);
+    for (const role of ["teen", "child"]) {
+      expect([mine, theirs, shared].map((row) => mayReadContentRow({ id: "ada", role }, row))).toEqual([false, false, false]);
+    }
     expect(mayReadContentRow(ada, null)).toBe(false);
     // Only a real true marks a library row.
     expect(mayReadContentRow(ada, { created_by: "bo", is_library: "true" })).toBe(false);

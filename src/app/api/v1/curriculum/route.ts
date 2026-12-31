@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { getHuntBuilderAccess } from "@/lib/hunts/builder-access";
 import { errorResponse, getAuthUser, sanitizeFilterInput } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { generalLimiter } from "@/lib/utils/rate-limit";
@@ -8,21 +9,19 @@ import { redactContent } from "../hunts/redact-finds";
 // Framework and standards listings are static reference data, identical for every viewer.
 const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
 
-/** Roles that may create hunts (POST /api/v1/hunts), and so copy library answer keys. */
-const HUNT_AUTHOR_ROLES = ["teacher", "hunt_creator", "admin", "researcher"];
 /** Most rows one request returns (the standards pages ask for up to 300). */
 const MAX_LIMIT = 500;
 
 type TaskRow = { content?: Record<string, unknown> | null } & Record<string, unknown>;
 
 /**
- * Library tasks keep their answer keys in `content`. Only hunt authors need
- * them (the find editor copies them into a new hunt); everyone else, including
+ * Library tasks keep their answer keys in `content`. Only people with
+ * hunt building access need them (the find editor copies them into a new hunt); everyone else, including
  * signed-out visitors, gets the task with the keys stripped.
  */
 async function taskShaper(request: NextRequest): Promise<(task: TaskRow) => TaskRow> {
-  const user = await getAuthUser(request);
-  if (user && HUNT_AUTHOR_ROLES.includes(user.role)) return (task) => task;
+  const access = await getHuntBuilderAccess(await getAuthUser(request));
+  if (access.canBuild) return (task) => task;
   return (task) => (task?.content ? { ...task, content: redactContent(task.content) } : task);
 }
 
