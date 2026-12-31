@@ -38,11 +38,12 @@ A hunt fails only when code is sure something is wrong. "I could not work it out
 | `clue-names-place`, `hint-names-place` | The clue and the first two hints don't name the place, in part or by its initials ("Maeser", "HBLL"). "The library" is fine, and so is a street, including grid addresses like "Ninth East". The second hint may say who the place is named for ("It's named for Karl G. Maeser"), but not the place's name ("the Maeser Building"). |
 | `hint-gives-answer` | Only the last challenge hint may give the answer. |
 | `fact-unsupported` | A graded question about the past ("Who founded it?") comes with something to answer it from: a primer by that stop, numbers in the question, or a listed source. |
+| `fact-contradicted` | When a question asks for the earliest first, the order doesn't run against the primer's own dates or times. |
 | `untried-challenge` | No team debate, data collection, sketch or audio challenges until real players have tried them. |
 
 Notes that make a hunt "needs review":
 
-- `fact-unverified`: the answer is not clearly in a primer and doesn't follow from one sum. Two-step sums and paraphrases land here. An order counts as confirmed when a primer gives dates or clock times that run forward, or lists the items in that sequence.
+- `fact-unverified`: the answer is not clearly in a primer and doesn't follow from one sum. Listing a source doesn't settle it, because code never opens sources. Two-step sums and paraphrases land here. An order counts as confirmed when a primer gives dates or clock times that run forward, or lists the items in that sequence.
 - `fact-on-site`: nothing in the hunt backs up the answer, but a player may be able to see it there ("How many columns are on the front?"). Someone has to confirm it at the place.
 - `typed-key-long`: a typed answer longer than three words, which must be matched exactly.
 - `safety-text`, `clue-names-place`, `hint-names-place` and `hint-gives-answer`, when the wording could be innocent ("trains run along the tracks").
@@ -61,7 +62,7 @@ Can people play it and enjoy the walk?
 | `duration-honest` | Stated time is within 25% of the walk plus the time each challenge takes |
 | `backtracking` | Route is at most 1.2 times the shortest one with the same start and finish |
 | `challenge-variety` | Three kinds of challenge in a five-stop hunt |
-| `on-site-share` | At least half the challenges need you to be there |
+| `on-site-share` | At least half the challenges need you to be there. A suggestion: missing it lowers this score and never fails a hunt |
 | `hint-ladder` | The last clue hint is the most specific |
 | `challenge-hints` | At least three hints per challenge |
 | `reading-level` | Adults: US grade 10 or easier. Teens 8, families 7, kids 5 |
