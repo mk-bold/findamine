@@ -31,6 +31,16 @@
 -- score or showing it to everyone. The badge is given once per person, carries
 -- no points, and names no group.
 --
+-- Nobody is told how many weeks they have won, not even themselves. A win is
+-- settled when the week closes; the board shows who can be seen today. When
+-- somebody ahead of you hides, blocks you, leaves or joins a study after the
+-- close, the page says "You finished 1st", and a count that did not go up would
+-- say that someone is missing. Counting from today's board instead makes the
+-- count jump, over all past weeks, at the moment somebody goes. Waiting before
+-- counting a week doesn't help: you remember where you finished. A number that
+-- is safe to show comes from your own play only, such as the weeks you played
+-- or your best week.
+--
 -- Needs 105, 106 and 108. Apply before deploying the code that uses it; older
 -- code ignores it. Safe to run more than once. Rollback at the end of the file.
 

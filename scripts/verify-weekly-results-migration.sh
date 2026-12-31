@@ -195,8 +195,24 @@ check "a week can be closed without results" "$(close "$W3" ,false),$(results "$
 check "and stays that way" "$(close "$W3"),$(results "$CREW" 2026-11-09)" "f|0|0,"
 W4="'2026-11-16','2026-11-16T07:00:00Z','2026-11-23T07:00:00Z'"
 play "$ANN" 90 2026-11-17T18:00:00Z; play "$BEN" 10 2026-11-17T18:00:00Z
+# For "a win and today's board" below. Nia is hidden when the week closes.
+NIA=$(user nia adult); KIM=$(user kim adult); LEE=$(user lee adult); MOE=$(user moe adult)
+play "$NIA" 99 2026-11-17T18:00:00Z; play "$KIM" 90 2026-11-17T18:00:00Z; play "$LEE" 50 2026-11-17T18:00:00Z; play "$MOE" 10 2026-11-17T18:00:00Z
+GAP=$(group Gap "$KIM" "$NIA" "$LEE" "$MOE"); hide "$GAP" "$NIA"
 close "$W4" >/dev/null
 check "winning again is stored, without a second badge" "$(results "$CREW" 2026-11-16),$(badges_of "$ANN")" "ann 90 won, ben 10,1"
+
+# ── A win and today's board ────────────────────────────────────
+# Why nobody is told how many weeks they have won (see 110's header): the count
+# would not move with the board, and the difference is somebody's hidden setting.
+shown() { svc "select public.set_group_board_visibility('$GAP','$1','shown')" >/dev/null; }
+# today <user>... -> that week's board for a viewer who can see these people, best first
+today() { svc "select string_agg(u.display_name, ',' order by r.xp desc) from public.get_group_week_results('$GAP','2026-11-16',array[$(printf "'%s'," "$@" | sed 's/,$//')]::uuid[]) r join public.users u on u.id=r.user_id"; }
+check "a week closes with one winner, over the people on the board then" "$(results "$GAP" 2026-11-16)" "nia 99, kim 90 won, lee 50, moe 10"
+hide "$GAP" "$KIM"
+check "the winner hides: the next one is first on today's board, with no win to count" "$(today "$LEE" "$MOE");$(badges_of "$LEE")" "lee,moe;0"
+shown "$KIM"; shown "$NIA"
+check "someone hidden comes back: the winner is second on today's board, with a win to count" "$(today "$NIA" "$KIM" "$LEE" "$MOE");$(badges_of "$KIM")" "nia,kim,lee,moe;1"
 
 # ── Reading and changing results ───────────────────────────────
 check "only the people asked for are read" "$(svc "select string_agg(xp::text, ' ') from public.get_group_week_results('$CREW','2026-10-26',array['$ANN','$TEEN']::uuid[])")" 50
