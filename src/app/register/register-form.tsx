@@ -3,15 +3,14 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, MapPin, Users } from "lucide-react";
+import { MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { postJson } from "@/app/login/auth-client";
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/app/login/auth-shell";
 import EmailCodeForm from "@/app/login/email-code-form";
 import OAuthButtons from "@/components/auth/oauth-buttons";
 import { safeNextPath } from "@/lib/utils/safe-next-path";
-import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
-import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
+import { SignupNameFields, SignupRoleFields, useSignupDetails } from "@/components/auth/signup-fields";
 import { PASSWORD_LENGTH_HINT, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-rules";
 import { TurnstileWidget, humanToken, type HumanCheckHandle } from "@/components/bot/turnstile-widget";
 
@@ -25,12 +24,7 @@ interface RegisterFormProps {
 export default function RegisterForm({ socialSignUp = false }: RegisterFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState("adult");
-  const [ageConfirmed, setAgeConfirmed] = useState(false);
-  // The clickwrap (decision D2): unticked until the person ticks it.
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const details = useSignupDetails();
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [loading, setLoading] = useState(false);
@@ -41,14 +35,6 @@ export default function RegisterForm({ socialSignUp = false }: RegisterFormProps
   // Deep link to return to after confirming; the server validates it.
   const next = searchParams.get("next") || "";
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
-  // Everyone who signs up confirms their age range: teens 13+, everyone else
-  // (adults, parents, teachers) 18+. No date of birth is asked for (App Store
-  // guideline 5.1.1(v)).
-  // Full name is asked of adult roles only; teens are never asked for one.
-  const needsFullName = asksFullName(role);
-  // Adults, parents and teachers confirm 18 or older with the age box; the
-  // server records it (and requires it for parent, teacher and creator roles).
-  const adultRole = role !== "teen";
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
@@ -71,12 +57,7 @@ export default function RegisterForm({ socialSignUp = false }: RegisterFormProps
       {
         email: email.trim().toLowerCase(),
         password,
-        display_name: displayName,
-        full_name: needsFullName ? fullName : undefined,
-        role,
-        age_confirmed: ageConfirmed,
-        adult_confirmed: adultRole && ageConfirmed,
-        accept_terms: termsAccepted,
+        ...details.payload,
         referral_code: referralCode || undefined,
         next: next || undefined,
         turnstile_token: human.token,
@@ -196,46 +177,7 @@ export default function RegisterForm({ socialSignUp = false }: RegisterFormProps
           </div>
         )}
 
-        <div>
-          <label htmlFor="displayName" className="block text-sm font-medium text-gray-700 mb-1">
-            Player name
-          </label>
-          <input
-            id="displayName"
-            type="text"
-            required
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            autoComplete="nickname"
-            aria-describedby="displayNameHelp"
-            className={AUTH_INPUT_CLASS}
-          />
-          <p id="displayNameHelp" className="mt-1 text-xs text-gray-500">
-            Shown to other players in Findamine.
-          </p>
-        </div>
-
-        {needsFullName && (
-          <div>
-            <label htmlFor="fullName" className="block text-sm font-medium text-gray-700 mb-1">
-              Full name
-            </label>
-            <input
-              id="fullName"
-              type="text"
-              required
-              autoComplete="name"
-              maxLength={FULL_NAME_MAX}
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              aria-describedby="fullNameHelp"
-              className={AUTH_INPUT_CLASS}
-            />
-            <p id="fullNameHelp" className="mt-1 text-xs text-gray-500">
-              Your first and last name.
-            </p>
-          </div>
-        )}
+        <SignupNameFields details={details} />
 
         <div>
           <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
@@ -268,83 +210,11 @@ export default function RegisterForm({ socialSignUp = false }: RegisterFormProps
           />
         </div>
 
-        <div>
-          <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-1">
-            I am a...
-          </label>
-          {/* appearance-none so the select matches the inputs' height and
-              text inset on every browser; the chevron replaces the native one. */}
-          <div className="relative">
-            <select
-              id="role"
-              value={role}
-              onChange={(e) => {
-                setRole(e.target.value);
-                setAgeConfirmed(false);
-              }}
-              className={`${AUTH_INPUT_CLASS} appearance-none pr-10`}
-            >
-              <option value="adult">College student / adult player (18+)</option>
-              <option value="teen">Teen player (13-17)</option>
-              <option value="teacher">Teacher / instructor</option>
-              <option value="parent">Parent</option>
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500"
-            />
-          </div>
-        </div>
-
-        <label htmlFor="ageConfirm" className="flex items-start gap-2.5 text-sm text-gray-700">
-          <input
-            id="ageConfirm"
-            type="checkbox"
-            required
-            checked={ageConfirmed}
-            onChange={(e) => setAgeConfirmed(e.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand focus:ring-brand/30"
-          />
-          <span>
-            {role === "teen" ? "I confirm I am 13 or older." : "I confirm I am 18 or older."}
-          </span>
-        </label>
-
-        {role === "teen" && (
-          <div className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-xs text-amber-800">
-            <strong>Under 13?</strong> You can&apos;t create an account here yourself.
-            Please ask a parent or teacher for help.
-          </div>
-        )}
-
-        <div>
-          <label htmlFor="acceptTerms" className="flex items-start gap-2.5 text-sm text-gray-700">
-            <input
-              id="acceptTerms"
-              type="checkbox"
-              required
-              checked={termsAccepted}
-              onChange={(e) => setTermsAccepted(e.target.checked)}
-              aria-describedby={role === "teen" ? "acceptTermsHelp" : undefined}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-brand focus:ring-brand/30"
-            />
-            <span>
-              I agree to the{" "}
-              <Link href={TERMS_PATH} className="text-brand hover:underline font-medium">Terms of Use</Link>
-              {" "}and the{" "}
-              <Link href={PRIVACY_PATH} className="text-brand hover:underline font-medium">Privacy Policy</Link>.
-            </span>
-          </label>
-          {role === "teen" && (
-            <p id="acceptTermsHelp" className="mt-1 pl-6.5 text-xs text-gray-500">
-              If you are under 18, read these terms with a parent or guardian.
-            </p>
-          )}
-        </div>
+        <SignupRoleFields details={details} />
 
         <TurnstileWidget ref={humanCheck} action="signup" />
 
-        <Button type="submit" block disabled={loading || !ageConfirmed || !termsAccepted}>
+        <Button type="submit" block disabled={loading || !details.confirmed}>
           {loading ? "Creating account..." : "Start exploring"}
         </Button>
       </form>
