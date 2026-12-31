@@ -196,7 +196,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <ClientFlagsProvider flags={{ journal: isJournalEnabled() }}>
         <AppChrome user={profile ? { role: profile.role } : null}>
           {children}
-          {adsEligible && <SponsoredCard eligible={adsEligible} />}
+          {adsEligible && profile && <SponsoredCard eligible={adsEligible} seed={profile.id} />}
         </AppChrome>
       </ClientFlagsProvider>
     </AgeBandProvider>

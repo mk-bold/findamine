@@ -34,6 +34,34 @@ export interface TextAdConfig {
   href: string;
 }
 
+export const SPONSOR_INQUIRY_HREF =
+  "mailto:sponsors@agenticlearning.one?subject=Findamine%20Sponsored%20Slot";
+
+/**
+ * Quiet, text-only House Ads fallback for free 13+ / adult users when no
+ * external ad network env vars are configured yet. Never shown to <13 or paid users.
+ */
+export const HOUSE_ADS: readonly TextAdConfig[] = [
+  {
+    title: "FacultaStudio — AI-assisted research & course workspace",
+    description: "Organize literature, syllabi, and empirical workflows in one place.",
+    domain: "facultastudio.com",
+    href: "https://facultastudio.com",
+  },
+  {
+    title: "Skilled Graph — Verifiable skills & learning pathways",
+    description: "Map competencies and track real-world project mastery.",
+    domain: "skilledgraph.com",
+    href: "https://skilledgraph.com",
+  },
+  {
+    title: "SEALED Research — Preregistered AI & behavioral studies",
+    description: "Transparent field experiments on learning, privacy, and human-AI trust.",
+    domain: "sealedresearch.org",
+    href: "https://sealedresearch.org",
+  },
+] as const;
+
 /**
  * Strict COPPA + paid-tier ad gate.
  *
@@ -81,6 +109,19 @@ export function canShowAdsForUser(input: AdEligibilityInput): boolean {
  * Optional env-configured quiet text-only sponsor card for free 13+ web users.
  * Returns null if no sponsor text is configured.
  */
+export function getHouseAdFallback(seed?: string): TextAdConfig {
+  if (!seed) return HOUSE_ADS[0];
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return HOUSE_ADS[hash % HOUSE_ADS.length];
+}
+
+export function getTextAdForDisplay(seed?: string): TextAdConfig {
+  return getEnvTextAdConfig() ?? getHouseAdFallback(seed);
+}
+
 export function getEnvTextAdConfig(): TextAdConfig | null {
   const title = (process.env.NEXT_PUBLIC_FINDAMINE_TEXT_AD_TITLE ?? "").trim();
   const description = (process.env.NEXT_PUBLIC_FINDAMINE_TEXT_AD_DESC ?? "").trim();

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { canShowAdsForUser, AD_POLICY_CONFIG } from "@/lib/ads/policy";
+import { canShowAdsForUser, AD_POLICY_CONFIG, HOUSE_ADS, getTextAdForDisplay, SPONSOR_INQUIRY_HREF } from "@/lib/ads/policy";
 import { initGatedAdMobBanner } from "@/lib/ads/mobile-admob";
 import { PLAN_CATALOG } from "@/lib/billing/plans";
 import { GET as getAdsTxt } from "@/app/ads.txt/route";
@@ -137,5 +137,12 @@ describe("COPPA & Free/Paid Ad Policy", () => {
     const body = await res.text();
     expect(body).toContain("OWNERDOMAIN=findamine.app");
     expect(body).toContain("CONTACT=support@findamine.app");
+  });
+
+  it("provides House Ads fallback (FacultaStudio, Skilled Graph, SEALED Research) and sponsor link", () => {
+    const domains = HOUSE_ADS.map((a) => a.domain);
+    expect(domains).toEqual(["facultastudio.com", "skilledgraph.com", "sealedresearch.org"]);
+    expect(getTextAdForDisplay("user-1").domain).toMatch(/facultastudio\.com|skilledgraph\.com|sealedresearch\.org/);
+    expect(SPONSOR_INQUIRY_HREF).toContain("mailto:sponsors@agenticlearning.one");
   });
 });
