@@ -111,10 +111,11 @@ alter table public.group_week_results enable row level security;
 revoke all on table public.group_weeks, public.group_week_results from public, anon, authenticated, service_role;
 grant select on table public.group_weeks, public.group_week_results to service_role;
 
-insert into public.badge_types (code, name, description, category, criteria) values
-  ('WEEKLY_WINNER', 'Weekly Winner', 'You finished a week at the top of a group board.', 'competition',
-   '{"type":"custom","rule":"weekly_group_winner"}')
-on conflict (code) do nothing;
+insert into public.badge_types (code, name, description, icon_url, category, criteria) values
+  ('WEEKLY_WINNER', 'Weekly Winner', 'You finished a week at the top of a group board.', '/badges/WEEKLY_WINNER.png',
+   'competition', '{"type":"custom","rule":"weekly_group_winner"}')
+-- A picture chosen since is kept.
+on conflict (code) do update set icon_url = excluded.icon_url where badge_types.icon_url is null;
 
 -- Closes one finished week for every group. Returns closed = false, and changes
 -- nothing, when it was closed before.

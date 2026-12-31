@@ -69,6 +69,11 @@ cat "$DIR/errors"
 check "migrations before 110 replay without errors" "$(wc -l <"$DIR/errors" | tr -d ' ')" 0
 M="$ROOT/supabase/migrations/110_weekly_results.sql"
 check "110 applies twice" "$(try --single-transaction -f "$M" | grep -c ERROR || true)$(try --single-transaction -f "$M" | grep -c ERROR || true)" 00
+icon() { sql -c "select count(*) || ' ' || coalesce(max(icon_url), 'none') from public.badge_types where code='WEEKLY_WINNER'"; }
+again() { sql -c "update public.badge_types set icon_url=$1 where code='WEEKLY_WINNER'"; try --single-transaction -f "$M" >/dev/null; icon; }
+check "the badge has its picture" "$(icon)" "1 /badges/WEEKLY_WINNER.png"
+check "and the picture is there" "$([ -s "$ROOT/public/badges/WEEKLY_WINNER.png" ] && echo yes)" yes
+check "applying again keeps another picture, and fills in a missing one" "$(again "'/badges/other.png'");$(again null)" "1 /badges/other.png;1 /badges/WEEKLY_WINNER.png"
 # The rest of the schema on top, so that everything below holds with it too.
 for f in "$ROOT"/supabase/migrations/*.sql; do
   if [[ "$(basename "$f")" > "$(basename "$M")" ]]; then replay "$(basename "$f")"; fi
@@ -231,6 +236,21 @@ check "row-level security is on, with no policy" "$(sql -c "select count(*), (se
 check "no client role can call the new functions" "$(sql -c "
   select count(*) || ',' || count(*) filter (where has_function_privilege(r.role, p.oid, 'execute')) from pg_proc p, (values ('anon'),('authenticated')) r(role)
   where p.proname in ('get_weekly_board_xp','can_use_weekly_boards','close_group_week','get_group_week_results')")" 8,0
+
+# ── Every group table and function, now that all of them exist ─
+TABLES="c.relnamespace='public'::regnamespace and c.relkind='r' and c.relname ~ '^group(s$|_)'"
+check "the group tables" "$(sql -c "select string_agg(c.relname, ' ' order by c.relname) from pg_class c where $TABLES")" "group_board_settings group_invite_uses group_invites group_members group_sharing_agreements group_week_results group_weeks groups"
+check "no client has any right on them, not on one column" "$(sql -c "
+  select coalesce(string_agg(r.role || ' ' || p.priv || ' ' || c.relname, ', '), '') from pg_class c, (values ('anon'),('authenticated')) r(role),
+    (values ('select'),('insert'),('update'),('delete'),('truncate'),('references'),('trigger')) p(priv)
+  where $TABLES and (has_table_privilege(r.role, c.oid, p.priv) or (p.priv in ('select','insert','update','references') and has_any_column_privilege(r.role, c.oid, p.priv)))")" ""
+check "row-level security is on for all, with no policy" "$(sql -c "select bool_and(c.relrowsecurity), (select count(*) from pg_policies where tablename ~ '^group(s$|_)') from pg_class c where $TABLES")" "t|0"
+check "none is sent out in realtime" "$(sql -c "select count(*) from pg_publication_tables where tablename ~ '^group(s$|_)'")" 0
+check "no client can call a function that touches them" "$(sql -c "
+  select coalesce(string_agg(distinct p.oid::regprocedure::text, ', '), '') from pg_proc p, (values ('anon'),('authenticated')) r(role)
+  where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and p.prokind='f'
+    and p.prosrc ~ '(public\.groups|group_(members|invites|invite_uses|sharing_agreements|board_settings|weeks|week_results)|in_running_study|can_use_groups)'
+    and has_function_privilege(r.role, p.oid, 'execute')")" ""
 
 # ── Accounts and groups that go ────────────────────────────────
 svc "select public.delete_user_account('$BEN')" >/dev/null
