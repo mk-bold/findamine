@@ -123,6 +123,13 @@ export default function LegalPage({ title, intro, sections, children, lastUpdate
             <Link href={CREATOR_GUIDELINES_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Creator guidelines</Link>
             <Link href={REMOVAL_REQUEST_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Ask to move a stop</Link>
             <Link href={FEEDBACK_PATH} className="inline-flex min-h-8 items-center hover:text-gray-700">Send feedback</Link>
+            <Link href="/register" className="inline-flex min-h-8 items-center hover:text-gray-700">Create account</Link>
+            <a
+              href="https://www.linkedin.com/company/agentic-learning-llc/"
+              className="inline-flex min-h-8 items-center hover:text-gray-700"
+            >
+              Agentic Learning LLC on LinkedIn
+            </a>
           </nav>
         </footer>
       </div>

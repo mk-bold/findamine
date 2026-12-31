@@ -1,40 +1,28 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/utils/api-auth";
-import { assertCleanText } from "@/lib/moderation/guard";
 import { emailRateLimitKey, registerEmailLimiter, registerIpLimiter } from "@/lib/utils/rate-limit";
 import { withLogging } from "@/lib/utils/with-logging";
 import { botGuard } from "@/lib/utils/bot-guard";
-import { trackEvent } from "@/lib/utils/track-event";
-import { enrollParticipant } from "@/lib/services/enrollment";
-import { redeemReferral } from "@/lib/services/referral";
 import {
-  isPlausibleEmail,
-  normalizeEmail,
-  resolveSelfRegisterRole,
-  resolveSignupAgreement,
-  resolveSignupFullName,
-  wasCreatedDuringRequest,
-  type SelfRegisterRole,
-} from "@/lib/utils/registration";
+  RECORD_FAILED_TAG,
+  readSignupDetails,
+  signupAcceptances,
+  signupProfileRow,
+  startNewAccount,
+  type SignupDetails,
+} from "@/lib/services/signup";
+import { isPlausibleEmail, normalizeEmail, wasCreatedDuringRequest } from "@/lib/utils/registration";
 import { logger } from "@/lib/utils/logger";
 import { isLongEnoughPassword, PASSWORD_TOO_SHORT_MESSAGE } from "@/lib/auth/password-rules";
 import { requireHuman, TURNSTILE_TOKEN_FIELD } from "@/lib/bot/turnstile";
-import { recordLegalAcceptances, type LegalAcceptanceInput } from "@/lib/legal/records";
-import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/constants/legal";
-import { minorBindingMetadata, termsBindingForAccount } from "@/lib/legal/age-assurance";
+import { recordLegalAcceptances } from "@/lib/legal/records";
 import {
   buildAuthConfirmUrl,
   resolveSiteUrl,
   safeNextPath,
   sendVerificationEmail,
 } from "@/lib/services/auth-emails";
-import { isAppUserAgent } from "@/lib/native/user-agent";
-import { bandForUser } from "@/lib/utils/age-band";
-import {
-  NON_PARTICIPANT_DEFAULTS_KEY,
-  nonParticipantDefaults,
-} from "@/lib/utils/non-participant-defaults";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -48,40 +36,6 @@ async function findProfileByAuthId(supabase: ServiceClient, authUserId: string) 
     .maybeSingle();
 }
 
-/** What the sign-up form's ticked boxes agreed to, at today's versions. */
-interface SignupAgreement {
-  ageConfirmedAdult: boolean;
-  platform: "app" | "web";
-}
-
-/**
- * The sign-up clickwrap records (decision D2): the Terms of Use and the
- * Privacy Policy, method "signup". A teen's record also says whether the
- * agreement can bind under the app-store law (D21). A brand-new account has
- * no store age signal yet, so the decision rests on the role and the date.
- */
-function signupAcceptances(
-  userId: string,
-  role: string,
-  agreement: SignupAgreement
-): LegalAcceptanceInput[] {
-  const metadata = {
-    role,
-    platform: agreement.platform,
-    ...minorBindingMetadata(termsBindingForAccount(role, null)),
-  };
-  // A re-send can reach an older account stored under a minor role: never
-  // record an adult confirmation against it.
-  const ageConfirmedAdult = agreement.ageConfirmedAdult && role !== "teen" && role !== "child";
-  return [
-    { userId, document: "terms", version: TERMS_VERSION, method: "signup", ageConfirmedAdult, metadata },
-    { userId, document: "privacy", version: PRIVACY_VERSION, method: "signup", ageConfirmedAdult, metadata },
-  ];
-}
-
-/** Logged whenever an agreement could not be stored, so a missing record is never silent. */
-const RECORD_FAILED_TAG = "legal.acceptance_record_failed";
-
 /**
  * The address already belongs to an account that never confirmed its email
  * (generateLink handed back that user with a fresh token). Nothing is created
@@ -90,7 +44,7 @@ const RECORD_FAILED_TAG = "legal.acceptance_record_failed";
 async function resendToExistingAccount(
   supabase: ServiceClient,
   profile: { id: string; display_name: string | null; role: string | null; deleted_at: string | null },
-  agreement: SignupAgreement & { role: SelfRegisterRole },
+  details: SignupDetails,
   email: string,
   confirmUrl: string,
   code: string
@@ -104,7 +58,7 @@ async function resendToExistingAccount(
   try {
     await recordLegalAcceptances(
       supabase,
-      signupAcceptances(profile.id, profile.role ?? agreement.role, agreement)
+      signupAcceptances(profile.id, profile.role ?? details.role, details)
     );
   } catch (err) {
     logger.error(RECORD_FAILED_TAG, {
@@ -132,7 +86,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
   const requestStartedAt = Date.now();
   await registerIpLimiter.check(request);
   const body = await request.json();
-  const { password, display_name, role, date_of_birth, age_confirmed } = body;
+  const { password } = body;
   const email = normalizeEmail(body.email);
 
   if (!email || !password) {
@@ -145,52 +99,9 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     throw new ApiError(400, PASSWORD_TOO_SHORT_MESSAGE);
   }
 
-  // Validate DOB if provided for any role
-  if (date_of_birth) {
-    const dob = new Date(date_of_birth);
-    if (isNaN(dob.getTime())) {
-      throw new ApiError(400, "Invalid date of birth");
-    }
-    if (dob.getTime() > Date.now()) {
-      throw new ApiError(400, "Date of birth cannot be in the future");
-    }
-  }
-
-  // Teens confirm they are 13+, adults 18+. A date of birth is optional
-  // (App Store 5.1.1(v)); if one is sent it is still checked.
-  const resolved = resolveSelfRegisterRole(role, {
-    ageConfirmed: age_confirmed,
-    dateOfBirth: date_of_birth,
-  });
-  if (!resolved.ok) {
-    throw new ApiError(resolved.status, resolved.message);
-  }
-  const userRole = resolved.role;
-  // The clickwrap (D2): the Terms and Privacy box, and for parent, teacher and
-  // creator sign-ups the 18-or-older confirmation. Checked before anything is
-  // created.
-  const agreementCheck = resolveSignupAgreement(userRole, {
-    acceptTerms: body.accept_terms,
-    adultConfirmed: body.adult_confirmed,
-  });
-  if (!agreementCheck.ok) {
-    throw new ApiError(400, agreementCheck.message);
-  }
-  const agreement = {
-    role: userRole,
-    ageConfirmedAdult: agreementCheck.ageConfirmedAdult,
-    platform: isAppUserAgent(request.headers.get("user-agent")) ? ("app" as const) : ("web" as const),
-  };
-  if (typeof display_name === "string") {
-    assertCleanText(display_name, { role: userRole, label: "That display name" });
-  }
-  // Full name (stored as metadata.real_name): required for adult roles, never
-  // taken from a teen. Private data, so it is not run through moderation,
-  // matching the profile route.
-  const fullName = resolveSignupFullName(userRole, body.full_name);
-  if (!fullName.ok) {
-    throw new ApiError(400, fullName.message);
-  }
+  // Role, age, agreement and names: the rules every way of signing up shares.
+  // Checked before anything is created.
+  const details = readSignupDetails(body, request.headers.get("user-agent"));
 
   // Resolve before creating anything so a misconfigured deploy leaves no orphans.
   const siteUrl = resolveSiteUrl(request.nextUrl.origin);
@@ -227,7 +138,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     "signup",
     safeNextPath(typeof body.next === "string" ? body.next : null, "/dashboard"),
     authUserId,
-    agreement.platform === "app"
+    details.platform === "app"
   );
   // The same token as a typed code, for people signing up in the phone app
   // (an emailed link opens in Safari, outside the app's session).
@@ -235,28 +146,12 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
 
   const { data: existingProfile } = await findProfileByAuthId(supabase, authUserId);
   if (existingProfile) {
-    return resendToExistingAccount(supabase, existingProfile, agreement, email, confirmUrl, code);
+    return resendToExistingAccount(supabase, existingProfile, details, email, confirmUrl, code);
   }
 
-  // Start with the private-leaning privacy map, not an empty one: an empty map
-  // is enforced as "everyone", and until now the (app) layout only wrote this
-  // map on the person's first page load. Stamped as a default, so enrollment
-  // below (or later, after consent) still gives a participant their assigned
-  // condition, exactly as it would replace an empty map.
   const { data: user, error: userError } = await supabase
     .from("users")
-    .insert({
-      auth_id: authUserId,
-      email,
-      display_name: display_name || null,
-      role: userRole,
-      date_of_birth: date_of_birth || null,
-      profile_visibility: nonParticipantDefaults(bandForUser(null, userRole)),
-      metadata: {
-        ...(fullName.value ? { real_name: fullName.value } : {}),
-        [NON_PARTICIPANT_DEFAULTS_KEY]: new Date().toISOString(),
-      },
-    })
+    .insert(signupProfileRow(authUserId, email, details))
     .select()
     .single();
 
@@ -265,7 +160,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     // now points at this auth user, deleting the auth user would cascade to it.
     const { data: racedProfile, error: lookupError } = await findProfileByAuthId(supabase, authUserId);
     if (racedProfile) {
-      return resendToExistingAccount(supabase, racedProfile, agreement, email, confirmUrl, code);
+      return resendToExistingAccount(supabase, racedProfile, details, email, confirmUrl, code);
     }
     logger.error("auth.register.profile_failed", { code: userError.code, error: userError.message });
     if (createdNow && !lookupError) {
@@ -283,7 +178,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
   // email below) and ask the person to try again. The delete cascades to any
   // agreement rows. Logged with a fixed tag either way.
   try {
-    await recordLegalAcceptances(supabase, signupAcceptances(user.id, userRole, agreement));
+    await recordLegalAcceptances(supabase, signupAcceptances(user.id, details.role, details));
   } catch (err) {
     logger.error(RECORD_FAILED_TAG, {
       flow: "signup",
@@ -300,7 +195,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
 
   const sent = await sendVerificationEmail({
     to: email,
-    displayName: display_name || null,
+    displayName: details.displayName,
     confirmUrl,
     code,
   });
@@ -316,24 +211,7 @@ export const POST = withLogging("POST /api/v1/auth/register", async (request: Ne
     throw new ApiError(503, EMAIL_FAILED_MESSAGE);
   }
 
-  // Adult players get the adult age band (themes, privacy defaults, export).
-  if (userRole === "adult") {
-    await supabase
-      .from("user_profiles")
-      .upsert({ user_id: user.id, age_band: "adult" }, { onConflict: "user_id" });
-  }
-
-  // Assign treatment + enroll at signup (idempotent; never throws). The (app)
-  // layout re-runs this on first authenticated load as a safety net.
-  await enrollParticipant(user.id);
-
-  // Optional: if the user arrived via a referral link, link them to the recruiter.
-  // A bad code never fails registration, but the person is told it didn't apply.
-  let referralApplied: boolean | undefined;
-  if (body.referral_code && typeof body.referral_code === "string") {
-    const redeemed = await redeemReferral(user.id, body.referral_code);
-    referralApplied = redeemed?.ok === true;
-  }
+  const referralApplied = await startNewAccount(supabase, user.id, details.role, body.referral_code);
 
   return Response.json(
     {

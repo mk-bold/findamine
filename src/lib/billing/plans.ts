@@ -38,6 +38,7 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
     maxPlayersPerHunt: CREATOR_PRO_PLAYER_CAP,
     features: [
       `Up to ${CREATOR_PRO_PLAYER_CAP} players per hunt`,
+      "Ad-free experience",
       "FindBot AI clue & lesson-aligned hunt generator",
       "Class rosters, team coaching, and hunt analytics",
     ],
@@ -49,6 +50,7 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
     maxPlayersPerHunt: EVENT_PASS_PLAYER_CAP,
     features: [
       `Up to ${EVENT_PASS_PLAYER_CAP} players for one hunt/event`,
+      "Ad-free experience",
       "Great for campus orientations, reunions & youth groups",
       "One-time $29 payment — never auto-renews",
     ],
@@ -60,6 +62,7 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
     maxPlayersPerHunt: SCHOOL_DISTRICT_PLAYER_CAP,
     features: [
       `Up to 10 educator seats & ${SCHOOL_DISTRICT_PLAYER_CAP} players per hunt`,
+      "Ad-free experience",
       "Shared school/district hunt & standards library",
       "FERPA school-official compliance & priority support",
     ],

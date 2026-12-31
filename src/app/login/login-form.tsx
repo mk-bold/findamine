@@ -14,7 +14,15 @@ import TotpChallenge from "./totp-challenge";
 import OAuthButtons from "@/components/auth/oauth-buttons";
 import { TurnstileWidget, humanToken, type HumanCheckHandle } from "@/components/bot/turnstile-widget";
 
-export type LoginNotice = "confirmed" | "link_invalid" | "signin_link_invalid" | "callback_failed" | null;
+export type LoginNotice =
+  | "confirmed"
+  | "link_invalid"
+  | "signin_link_invalid"
+  | "callback_failed"
+  | "social_signup_closed"
+  | "social_email_unverified"
+  | "social_email_in_use"
+  | null;
 
 /** How long before "Send a new code" can be pressed again. */
 const NEW_CODE_WAIT_SECONDS = 30;
@@ -367,6 +375,32 @@ export default function LoginForm({
           {notice === "callback_failed" && !error && (
             <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
               We couldn&apos;t finish signing you in. Please try again.
+            </div>
+          )}
+
+          {notice === "social_signup_closed" && !error && (
+            <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
+              We didn&apos;t find a Findamine account for that sign-in.{" "}
+              <Link href={registerHref} className="font-medium underline hover:no-underline">
+                Sign up with your email
+              </Link>{" "}
+              to create one. If you already have an account, sign in the way you usually do.
+            </div>
+          )}
+
+          {notice === "social_email_unverified" && !error && (
+            <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
+              That sign-in didn&apos;t share a confirmed email address, so we can&apos;t set up an account with it.{" "}
+              <Link href={registerHref} className="font-medium underline hover:no-underline">
+                Sign up with your email
+              </Link>{" "}
+              instead.
+            </div>
+          )}
+
+          {notice === "social_email_in_use" && !error && (
+            <div role="status" className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-sm text-amber-800">
+              A Findamine account already uses that email address. Please sign in the way you usually do.
             </div>
           )}
 

@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { getAuthId, getViewerRow } from "@/lib/auth/viewer";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 import { totpEnabled } from "@/lib/auth/sign-in-settings";
 import { safeNextPath } from "@/lib/services/auth-emails";
 import TopBar from "@/components/layout/top-bar";
@@ -26,6 +26,8 @@ import { applyNonParticipantDefaults } from "@/lib/services/non-participant-defa
 import TermsUpdateGate from "@/components/legal/terms-update-gate";
 import { termsGateApplies } from "@/lib/legal/requirements";
 import { TERMS_REACCEPT_REQUIRED_VERSION } from "@/lib/constants/legal";
+import { canShowAdsForUser, isUnder13OrChild } from "@/lib/ads/policy";
+import SponsoredCard from "@/components/ads/sponsored-card";
 
 /** Set by src/proxy.ts: the path + query being requested. */
 const REQUEST_PATH_HEADER = "x-findamine-path";
@@ -144,6 +146,36 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const hasGroups = groupsEnabled() && viewer !== null && canUseGroups(viewer);
 
+  // Strict COPPA + paid-tier ad gate: under-13 children and signed-out
+  // visitors get zero ads and zero extra billing queries.
+  let adsEligible = false;
+  if (profile && !isUnder13OrChild({ role: profile.role, ageBand, dateOfBirth: viewer?.date_of_birth })) {
+    const db = await createSupabaseServiceClient();
+    const [{ data: sub }, { data: pass }] = await Promise.all([
+      db
+        .from("user_subscriptions")
+        .select("plan_key, status")
+        .eq("user_id", profile.id)
+        .maybeSingle(),
+      db
+        .from("hunt_event_passes")
+        .select("id")
+        .eq("user_id", profile.id)
+        .eq("status", "active")
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    adsEligible = canShowAdsForUser({
+      userId: profile.id,
+      role: profile.role,
+      ageBand,
+      dateOfBirth: viewer?.date_of_birth,
+      subscriptionPlanKey: sub?.plan_key,
+      subscriptionStatus: sub?.status,
+      hasActiveEventPass: Boolean(pass),
+    });
+  }
+
   return (
     <AgeBandProvider initialBand={ageBand} initialLook={look}>
       {/* Top bar: logo/greeting, survey nudge and bell. Privacy settings
@@ -167,7 +199,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
       {/* Release flags for entry points only; each feature checks its own flag. */}
       <ClientFlagsProvider flags={{ journal: isJournalEnabled(), groups: hasGroups, weeklyBoards: hasGroups && weeklyBoardsEnabled() }}>
-        <AppChrome user={profile ? { role: profile.role } : null}>{children}</AppChrome>
+        <AppChrome user={profile ? { role: profile.role } : null}>
+          {children}
+          {adsEligible && profile && <SponsoredCard eligible={adsEligible} seed={profile.id} />}
+        </AppChrome>
       </ClientFlagsProvider>
     </AgeBandProvider>
   );

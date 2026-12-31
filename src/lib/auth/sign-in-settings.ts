@@ -39,6 +39,18 @@ export function totpEnabled(): boolean {
 }
 
 /**
+ * Creating a NEW account with Google, Apple, Facebook or LinkedIn. Off unless
+ * FINDAMINE_SOCIAL_SIGNUP_ENABLED is exactly "1". With it off the sign-up page
+ * offers email only, and the sign-in callback turns away anyone who has no
+ * Findamine account yet. With it on, a new person answers the sign-up
+ * questions on /finish-signup before they have an account. People who already have an account keep signing in
+ * with their provider either way.
+ */
+export function socialSignUpEnabled(): boolean {
+  return process.env.FINDAMINE_SOCIAL_SIGNUP_ENABLED === "1";
+}
+
+/**
  * Who may enroll an authenticator app: everyone except a child. A child's
  * account is managed by a parent or teacher.
  */
