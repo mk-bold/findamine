@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { getAuthUser, errorResponse, ApiError, requireRole } from "@/lib/utils/api-auth";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
+import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { uploadLimiter } from "@/lib/utils/rate-limit";
 import { logger } from "@/lib/utils/logger";
@@ -10,7 +11,6 @@ import { assertImageSafe } from "@/lib/safety/photo-moderation";
 import { requeuedMessage, settleRequeue } from "@/lib/hunts/review";
 import {
   COVER_BUCKET,
-  COVER_EDITOR_ROLES,
   COVER_MAX_BYTES,
   buildCoverPath,
   canEditCover,
@@ -35,15 +35,14 @@ const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 /** Bytes read to identify the file type. */
 const SNIFF_BYTES = 32;
 
-/** Origin, sign-in, role, rate limit, and owner/staff check shared by POST and DELETE. */
+/** Origin, sign-in, building access, rate limit, and owner/staff check shared by POST and DELETE. */
 async function authorize(
   request: NextRequest,
   params: Promise<{ id: string }>
 ): Promise<{ user: AuthUser; supabase: Db; hunt: CoverHunt }> {
   assertTrustedOrigin(request);
   const { id } = await params;
-  const user = await getAuthUser(request);
-  requireRole(user, ...COVER_EDITOR_ROLES);
+  const user = await requireHuntBuilder(await getAuthUser(request));
   await uploadLimiter.check(request, user.id);
   if (!isUuid(id)) throw new ApiError(404, "Hunt not found");
 
@@ -98,7 +97,7 @@ async function respond(
 /**
  * POST /api/v1/hunts/[id]/cover (multipart, field `file`): set the hunt's
  * cover photo. JPEG, PNG, WebP or HEIC, identified by content, up to 4 MB.
- * Owner (teacher/hunt_creator) or admin/researcher only.
+ * Owner with hunt building access, or admin/researcher only.
  *
  * Response 201: { data: { cover_image_url, review_status?, message? } }.
  * review_status/message appear when the change sent a listed hunt back to review.

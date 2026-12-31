@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { getHuntBuilderAccess, requireHuntBuilder } from "@/lib/hunts/builder-access";
 import { ApiError, errorResponse, getAuthUser } from "@/lib/utils/api-auth";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
 import { internalError } from "@/lib/utils/internal-error";
@@ -46,7 +47,8 @@ export async function GET(
     return Response.json({
       enabled: true,
       rules: readLearningRules((hunt.metadata as Record<string, unknown> | null) ?? null),
-      can_edit: hunt.created_by === user.id || user.role === "admin",
+      can_edit:
+        (hunt.created_by === user.id || user.role === "admin") && (await getHuntBuilderAccess(user)).canBuild,
     });
   } catch (error) {
     return errorResponse(error);
@@ -62,8 +64,7 @@ export async function PUT(
     assertTrustedOrigin(request);
 
     const { id: huntId } = await params;
-    const user = await getAuthUser(request);
-    if (!user) throw new ApiError(401, "Not authenticated");
+    const user = await requireHuntBuilder(await getAuthUser(request));
 
     const body = await request.json().catch(() => null);
     const parsed = parseLearningRules(body);

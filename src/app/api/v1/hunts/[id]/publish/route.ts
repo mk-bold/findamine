@@ -1,9 +1,9 @@
 import { NextRequest, after } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
 import { notifyReviewersOfPendingHunt } from "@/lib/moderation/notify";
 import {
   getAuthUser,
-  requireRole,
   errorResponse,
   ApiError,
 } from "@/lib/utils/api-auth";
@@ -38,8 +38,7 @@ export async function POST(
   try {
     assertTrustedOrigin(request);
     const { id } = await params;
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
     await publishLimiter.check(request, user.id);
 
     const supabase = await createSupabaseServiceClient();

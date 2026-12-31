@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { installDouble } from "@/__tests__/support/supabase-double";
 
+vi.mock("@/lib/hunts/builder-access", async () =>
+  (await import("@/__tests__/support/builder-access")).creatorsHaveAccess()
+);
 vi.mock("@/lib/supabase/server", async () => {
   const m = await import("@/__tests__/support/supabase-double");
   return {

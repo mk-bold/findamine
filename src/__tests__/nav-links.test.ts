@@ -65,11 +65,9 @@ describe("navLinksFor", () => {
     }
   });
 
-  it("shows Create to hunt-authoring roles only", () => {
-    for (const role of ["teacher", "hunt_creator", "admin", "researcher"]) {
-      expect(hrefs(role)).toContain("/dashboard/hunts/new");
-    }
-    for (const role of ["child", "teen", "adult", "parent"]) {
+  it("shows Create to people with hunt building access, whatever their role", () => {
+    for (const role of ["adult", "parent", "teacher", "hunt_creator", "admin", "researcher"]) {
+      expect(navLinksFor({ role, can_build_hunts: true }).map((l) => l.href)).toContain("/dashboard/hunts/new");
       expect(hrefs(role)).not.toContain("/dashboard/hunts/new");
     }
   });
@@ -100,7 +98,7 @@ describe("navLinksFor", () => {
   });
 });
 
-const tabHrefs = (role: string) => tabsFor({ role }).map((t) => t.href);
+const tabHrefs = (role: string, shows_my_hunts = false) => tabsFor({ role, shows_my_hunts }).map((t) => t.href);
 const ALL_ROLES = ["child", "teen", "adult", "parent", "teacher", "hunt_creator", "admin", "researcher"];
 
 describe("tabsFor (bottom tab bar)", () => {
@@ -116,15 +114,19 @@ describe("tabsFor (bottom tab bar)", () => {
     }
   });
 
-  it("gives creators, teachers, admins and researchers My Hunts instead of Ranks", () => {
+  it("gives My Hunts by access, not role, and players with it keep Ranks", () => {
     for (const role of ["teacher", "hunt_creator", "admin", "researcher"]) {
-      expect(tabHrefs(role)).toEqual(["/dashboard", "/browse", "/dashboard/hunts", "/dashboard/profile"]);
+      expect(tabHrefs(role, true)).toEqual(["/dashboard", "/browse", "/dashboard/hunts", "/dashboard/profile"]);
+      expect(tabHrefs(role, false)).toEqual(["/dashboard", "/browse", "/dashboard/profile"]);
+    }
+    for (const role of ["adult", "parent"]) {
+      expect(tabHrefs(role, true)).toEqual(["/dashboard", "/browse", "/leaderboard", "/dashboard/hunts", "/dashboard/profile"]);
     }
   });
 
   it("never makes Create, Rosters, Admin or Privacy a tab", () => {
     for (const role of ALL_ROLES) {
-      const tabs = tabHrefs(role);
+      const tabs = tabHrefs(role, true);
       expect(tabs).not.toContain("/dashboard/hunts/new");
       expect(tabs).not.toContain("/dashboard/rosters");
       expect(tabs).not.toContain("/admin");
@@ -140,7 +142,7 @@ describe("tabsFor (bottom tab bar)", () => {
 
 describe("activeTabHref", () => {
   const player = tabsFor({ role: "adult" });
-  const creator = tabsFor({ role: "teacher" });
+  const creator = tabsFor({ role: "teacher", shows_my_hunts: true });
 
   it("lights Home only on /dashboard itself", () => {
     expect(activeTabHref(player, "/dashboard")).toBe("/dashboard");

@@ -1,0 +1,100 @@
+{
+  "format_version": 1,
+  "key": "example-lantern-row",
+  "title": "The Lamplighter's Last Match",
+  "description": "Old Tobiah Wick lit the lamps on Lantern Row for forty years. Last night one stayed dark, and he left four clues about why. An easy walk of under half a mile.",
+  "audience": "adults",
+  "minutes": 24,
+  "region": "Port Quillory",
+  "theme": "A lamp left dark",
+  "narrative": "Tobiah has one match left and one lamp to light. Find out which lamp he skipped, and why, before he strikes it.",
+  "domains": ["history_community", "critical_thinking"],
+  "meta": { "clue_delivery": "fixed_order", "navigation_help": "easy" },
+  "stops": [
+    {
+      "place": "Quillory Ferry Office",
+      "lat": -48.8767,
+      "lng": -123.3933,
+      "radius": 35,
+      "loc_type": "historic",
+      "domain": "history_community",
+      "clue": "Tobiah bought his matches where nobody sells matches. Look for a green door with a brass fish for a handle, and a clock that runs nine minutes fast.",
+      "hints": ["Tickets were sold here once.", "Listen for gulls, then look for green paint.", "The Quillory Ferry Office."],
+      "primer": {
+        "title": "Nine minutes fast",
+        "text": "The clerk set this clock nine minutes fast in 1904 so that nobody would miss the last boat. The boats stopped in 1951. The clock was never put right, and Tobiah lit his first lamp by it.",
+        "items": ["Clock set fast: 1904", "Last boat: 1951"]
+      },
+      "task_title": "Keeping bad time",
+      "type": "numeric_entry",
+      "content": {
+        "question": "How many years did the fast clock help people catch a boat?",
+        "correct_answer": 47,
+        "partial_answers": { "46": 0.5, "48": 0.5 },
+        "unit": "years",
+        "hints": ["Both years are in the story of the clock.", "Take the earlier year from the later one.", "1951 - 1904."]
+      },
+      "fact_sources": [
+        { "url": "https://example.com/port-quillory/ferry-office", "fact": "The office clock was set nine minutes fast in 1904. The last ferry sailed in 1951." }
+      ]
+    },
+    {
+      "place": "Marrowby Pump",
+      "aliases": ["Old Marrowby"],
+      "lat": -48.8755,
+      "lng": -123.3933,
+      "radius": 30,
+      "loc_type": "urban",
+      "domain": "critical_thinking",
+      "safety": "The stones around the basin can be slick after rain. Stay on the paved side.",
+      "hazard_flags": ["steep_or_uneven"],
+      "clue": "He washed the soot off his hands here every night. Three iron spouts, and the shortest one is worn bright by dogs, not people.",
+      "hints": ["Walk away from the harbor.", "Look for iron, a stone basin and a low spout.", "The Marrowby Pump."],
+      "primer": {
+        "title": "Who drinks where",
+        "text": "Buckets went under the tall one. People used the one in the middle. Ember, Tobiah's terrier, drank from the short spout while he scrubbed the soot away.",
+        "items": ["Ember drank from the short spout"]
+      },
+      "task_title": "Ember's spout",
+      "type": "multiple_choice",
+      "content": {
+        "question": "Where did Ember the terrier drink while Tobiah washed?",
+        "options": ["The short spout", "The stone basin", "A puddle on the quay"],
+        "correct_answer": "The short spout",
+        "hints": ["Ember was not a large dog.", "Each spout had its own kind of customer.", "Dogs drank from the short one."]
+      }
+    },
+    {
+      "place": "Saint Orla's Steps",
+      "lat": -48.8755,
+      "lng": -123.3915,
+      "radius": 35,
+      "loc_type": "historic",
+      "domain": "history_community",
+      "clue": "Count the lamps as you climb, the way Tobiah did with his ladder on one shoulder. One lamp has clean glass and no soot at all.",
+      "hints": ["Go toward the bell you can hear on the hour.", "Find a wide stone stair with a lamp on every landing.", "Saint Orla's Steps."],
+      "task_title": "The clean lamp",
+      "type": "photo_observation",
+      "content": {
+        "question": "Photograph the lamp you think Tobiah left dark, with something in the picture that shows why you chose it.",
+        "hints": ["Compare the glass on two lamps.", "Soot gathers at the top.", "Any lamp counts if you can point to a reason."]
+      }
+    },
+    {
+      "place": "Lantern Row Bandstand",
+      "lat": -48.8767,
+      "lng": -123.3915,
+      "radius": 40,
+      "loc_type": "park",
+      "domain": "reading_writing",
+      "clue": "Sit where the brass band sat. A small nest is tucked in the last lamp on the rail, and now you know why Tobiah kept his match and let Ember sit guard.",
+      "hints": ["Head back toward the water.", "Look for a round roof with a rail and benches.", "The Lantern Row Bandstand."],
+      "task_title": "Tell Tobiah",
+      "type": "short_text",
+      "content": {
+        "question": "Look up at the last lamp and the nest inside it. In two sentences, tell Tobiah whether to strike his match, using something you can see from the bench.",
+        "hints": ["Think about who lives in the lamp.", "Remember the clean glass on the steps.", "Any honest answer counts."]
+      }
+    }
+  ]
+}

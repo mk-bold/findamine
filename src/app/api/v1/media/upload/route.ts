@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { uploadLimiter } from "@/lib/utils/rate-limit";
 import { logger } from "@/lib/utils/logger";
@@ -55,6 +56,8 @@ export async function POST(request: NextRequest) {
     if (!(file instanceof File)) throw new ApiError(400, "No file provided");
 
     const purpose = unwrap(resolvePurpose(formData.get("purpose"), formData.get("bucket")));
+    // Hunt images, audio and video are hunt content: building access, not just a role.
+    if (purpose === "hunt_media") await requireHuntBuilder(user);
     const policy = UPLOAD_POLICIES[purpose];
     const checkedExt = unwrap(checkUpload(policy, user.role, { type: file.type, size: file.size }));
     const { entityType, entityId } = unwrap(

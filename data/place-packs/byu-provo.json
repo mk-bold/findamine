@@ -1,0 +1,4094 @@
+{
+  "schemaVersion": 1,
+  "id": "byu-provo",
+  "name": "BYU Provo campus",
+  "audience": "Adults at BYU: students, staff and alumni",
+  "updated": "2026-12-31",
+  "bounds": {
+    "south": 40.243,
+    "west": -111.662,
+    "north": 40.262,
+    "east": -111.64
+  },
+  "attribution": [
+    {
+      "source": "OpenStreetMap",
+      "text": "Pin positions © OpenStreetMap contributors, available under the Open Database License",
+      "license": "ODbL 1.0",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "source": "BYU campus map",
+      "text": "Used only to check pins; no BYU map data is copied here",
+      "license": "No license stated",
+      "url": "https://map.byu.edu/"
+    }
+  ],
+  "doNotUse": [
+    {
+      "name": "Abraham O. Smoot Administration Building",
+      "reason": "Demolished at the end of 2025. Its replacement is due in 2028, and the site is under construction.",
+      "sources": [
+        "https://magazine.byu.edu/article/byu-new-administration-building/"
+      ],
+      "checked": "2026-12-31"
+    },
+    {
+      "name": "Brigham Young statue",
+      "reason": "Moved for the construction in 2026. We found no page that says where it stands now.",
+      "sources": [
+        "https://universe.byu.edu/campus/brigham-young-statue-moved-because-of-construction"
+      ],
+      "checked": "2026-12-31"
+    },
+    {
+      "name": "Harris Fine Arts Center",
+      "reason": "Demolished in 2023. The Arts Building stands there now.",
+      "sources": [
+        "https://www.thechurchnews.com/living-faith/2026/10/15/byu-new-arts-building-centennial-celebration/"
+      ],
+      "checked": "2026-12-31"
+    },
+    {
+      "name": "Widtsoe Building",
+      "reason": "Torn down in 2014.",
+      "sources": [
+        "https://magazine.byu.edu/article/y-how-youve-changed/"
+      ],
+      "checked": "2026-12-31"
+    },
+    {
+      "name": "Smith Family Living Center",
+      "reason": "Torn down in 2002. The Joseph F. Smith Building replaced it.",
+      "sources": [
+        "https://magazine.byu.edu/article/come-home-to-byu/"
+      ],
+      "checked": "2026-12-31"
+    },
+    {
+      "name": "Old Creamery on Ninth building",
+      "reason": "Closed December 2, 2025, to be torn down for parking. Use the new building.",
+      "sources": [
+        "https://universe.byu.edu/campus/an-ode-to-the-original-byu-creamery-on-ninth"
+      ],
+      "checked": "2026-12-31"
+    },
+    {
+      "name": "LOVE sculpture",
+      "reason": "A 1997 article puts it in the art museum's garden, but it is not in the museum's current list of 11.",
+      "sources": [
+        "https://universe.byu.edu/1997/11/02/solved-campus-mysteries",
+        "https://moa.byu.edu/sculpture-garden"
+      ],
+      "checked": "2026-12-31"
+    },
+    {
+      "name": "Utility tunnels",
+      "reason": "Real, but locked and dangerous. Never hint that players should look for a way in.",
+      "sources": [
+        "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+      ],
+      "checked": "2026-12-31"
+    }
+  ],
+  "places": [
+    {
+      "id": "maeser-building",
+      "name": "Karl G. Maeser Building",
+      "aliases": [
+        "MSRB",
+        "Maeser Memorial Building",
+        "Maeser Building"
+      ],
+      "namedFor": {
+        "who": "Karl G. Maeser, second principal of Brigham Young Academy and often called its founder",
+        "sources": [
+          "https://ur.byu.edu/karl-maeser-building"
+        ]
+      },
+      "kind": "building",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.245498,
+        "lng": -111.653275,
+        "radiusM": 30,
+        "status": "mapped",
+        "standAt": "On the walk beside the statue of Maeser, outside the building",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/1613224405",
+          "url": "https://www.openstreetmap.org/node/1613224405"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 6.5
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Classrooms and offices of the Honors Program",
+          "Jokes about the people buried here: the hill was a pioneer cemetery"
+        ],
+        "hazardFlags": [
+          "steep_or_uneven"
+        ],
+        "notes": "The statue and the front of the building are outdoors. The hill south and west of it is steep."
+      },
+      "facts": [
+        {
+          "id": "cemetery",
+          "text": "Before the university came, the hilltop was a pioneer cemetery, used from about 1850 to 1880. It closed because the sandy soil let graves cave in before a burial could happen.",
+          "sources": [
+            "https://universe.byu.edu/2023/11/01/the-ghostly-history-behind-the-oldest-building-on-byu-campus/",
+            "https://universe.byu.edu/2017/08/25/8-fun-facts-you-didnt-know-about-byu-campus"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "cemetery-app",
+          "text": "A program assistant at work in the building got a worried call from her mother, whose tracking app showed her daughter in a cemetery.",
+          "sources": [
+            "https://universe.byu.edu/2023/11/01/the-ghostly-history-behind-the-oldest-building-on-byu-campus/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "bunk-office",
+          "text": "It housed student soldiers during World War I. Ernest L. Wilkinson later came back as university president and found that his office was the room he had bunked in as a soldier.",
+          "sources": [
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27MSRB%27&outFields=Name,Description&returnGeometry=false&f=json",
+            "https://ur.byu.edu/karl-maeser-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "salary",
+          "text": "Some teachers gave as much as half a year's pay toward the building.",
+          "sources": [
+            "https://ur.byu.edu/karl-maeser-building",
+            "https://magazine.byu.edu/article/how-firm-a-foundation/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "tuition",
+          "text": "Early on, Maeser supported his family on tuition that was paid in pumpkins and turnips.",
+          "sources": [
+            "https://ur.byu.edu/karl-maeser-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "chalk-circle",
+          "text": "Maeser said that if he gave his word of honor not to leave a chalk circle drawn around him, he would die before he crossed the line.",
+          "sources": [
+            "https://ur.byu.edu/karl-maeser-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "statue-moved",
+          "text": "The bronze Maeser did leave his first spot. The statue by Ortho R. Fairbanks was unveiled in front of the Eyring Science Center in 1958 and moved here in 1985.",
+          "sources": [
+            "https://magazine.byu.edu/article/looking-back-maeser-statue/",
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "One source says it spent 25 years at the first spot; 1958 to 1985 is 27. Don't grade on the number of years."
+        },
+        {
+          "id": "beehive",
+          "text": "A beehive, a pioneer sign of hard work, sits on the roof.",
+          "sources": [
+            "https://magazine.byu.edu/article/how-firm-a-foundation/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Maeser swore he would never cross a chalk circle, yet his statue packed up and moved across campus.",
+          "basedOn": [
+            "chalk-circle",
+            "statue-moved"
+          ]
+        },
+        {
+          "text": "A university president discovered his grand office was his old army bunk room.",
+          "basedOn": [
+            "bunk-office"
+          ]
+        },
+        {
+          "text": "A phone app once told a worried mother her daughter was in a cemetery. It was well over a century out of date.",
+          "basedOn": [
+            "cemetery-app",
+            "cemetery"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The statue of Karl G. Maeser outside the building",
+          "action": "see",
+          "sources": [
+            "https://universe.byu.edu/2023/11/01/the-ghostly-history-behind-the-oldest-building-on-byu-campus/",
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": false
+        },
+        {
+          "text": "The beehive on the roof",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/how-firm-a-foundation/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The tall columns across the front",
+          "action": "count",
+          "sources": [
+            "https://universe.byu.edu/2023/11/01/the-ghostly-history-behind-the-oldest-building-on-byu-campus/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "grant-building",
+      "name": "Heber J. Grant Building",
+      "aliases": [
+        "HGB",
+        "Testing Center",
+        "Heber J. Grant Library"
+      ],
+      "namedFor": {
+        "who": "Heber J. Grant, seventh president of The Church of Jesus Christ of Latter-day Saints",
+        "sources": [
+          "https://universe.byu.edu/campus/from-library-to-testing-center-100-years-of-the-heber-j-grant-building"
+        ]
+      },
+      "kind": "building",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.245345,
+        "lng": -111.652455,
+        "radiusM": 30,
+        "status": "mapped",
+        "standAt": "On the walk by the south entrance",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/3498982941",
+          "url": "https://www.openstreetmap.org/node/3498982941"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 1.2
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Going inside: it is a working testing center",
+          "Noise near the doors, above all during finals"
+        ],
+        "hazardFlags": [],
+        "notes": "Play this one entirely outside. A service road runs close to the south side."
+      },
+      "facts": [
+        {
+          "id": "library-inscription",
+          "text": "It opened in 1925 as the campus library, and the south face still says \"Heber J. Grant Library\". Carved lamps and books sit by the doors.",
+          "sources": [
+            "https://universe.byu.edu/campus/from-library-to-testing-center-100-years-of-the-heber-j-grant-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "cigar-money",
+          "text": "Grant gave the school hundreds of books and shrugged off the cost as his \"cigar money\". He didn't smoke.",
+          "sources": [
+            "https://ur.byu.edu/heber-j-grant-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "The source credits the joke to his keeping the Word of Wisdom, a health code that rules out tobacco; \"didn't smoke\" is our reading of that."
+        },
+        {
+          "id": "runner-up",
+          "text": "Others pushed to name the library after a teacher, Alice Louise Reynolds.",
+          "sources": [
+            "https://ur.byu.edu/heber-j-grant-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "live-animals",
+          "text": "Between its lives as a library and a testing center, it was a life science museum with animal exhibits and live animal shows.",
+          "sources": [
+            "https://universe.byu.edu/campus/from-library-to-testing-center-100-years-of-the-heber-j-grant-building",
+            "https://magazine.byu.edu/article/testing-trivia/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "record-day",
+          "text": "The most tests handed out in one day, as of 2001, was 10,123, on June 16, 1999.",
+          "sources": [
+            "https://magazine.byu.edu/article/testing-trivia/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "prayers",
+          "text": "Students joke that more prayers are said here than anywhere else on campus.",
+          "sources": [
+            "https://universe.byu.edu/campus/from-library-to-testing-center-100-years-of-the-heber-j-grant-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "redwood",
+          "text": "A dawn redwood grows on the north side. The species was thought extinct until living trees turned up in China and were brought over in the 1940s. It is a conifer that drops its needles.",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "The article is from 2006. BYU's 2022 tree inventory also maps one about 20 m north of the building."
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "The wall says library, but nobody has borrowed a book here in decades.",
+          "basedOn": [
+            "library-inscription"
+          ]
+        },
+        {
+          "text": "A tree that was supposed to be extinct stands behind the building where students feel the same way.",
+          "basedOn": [
+            "redwood",
+            "prayers"
+          ]
+        },
+        {
+          "text": "The quietest building on campus used to host live animal shows.",
+          "basedOn": [
+            "live-animals"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The words \"Heber J. Grant Library\" on the south face",
+          "action": "read",
+          "sources": [
+            "https://universe.byu.edu/campus/from-library-to-testing-center-100-years-of-the-heber-j-grant-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Carved lamps and books by the doors",
+          "action": "count",
+          "sources": [
+            "https://universe.byu.edu/campus/from-library-to-testing-center-100-years-of-the-heber-j-grant-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The dawn redwood on the north side",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "brimhall-building",
+      "name": "George H. Brimhall Building",
+      "aliases": [
+        "BRMB",
+        "Mechanic Arts Building"
+      ],
+      "namedFor": {
+        "who": "George H. Brimhall, president of the university from 1904 to 1921",
+        "sources": [
+          "https://ur.byu.edu/george-h-brimhall-building"
+        ]
+      },
+      "kind": "building",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.246257,
+        "lng": -111.652682,
+        "radiusM": 30,
+        "status": "mapped",
+        "standAt": "On the walk along the west side",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/60110267",
+          "url": "https://www.openstreetmap.org/way/60110267"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 0.6
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Classrooms and newsrooms"
+        ],
+        "hazardFlags": [],
+        "notes": "The outside can be seen from the walks."
+      },
+      "facts": [
+        {
+          "id": "grew-up",
+          "text": "It began in 1918 as a one-story workshop. In 1935 two more stories were added on top.",
+          "sources": [
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27BRMB%27&outFields=Name,Description&returnGeometry=false&f=json",
+            "https://ur.byu.edu/george-h-brimhall-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "blacksmiths",
+          "text": "Early students learned blacksmithing, woodworking and car repair here.",
+          "sources": [
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27BRMB%27&outFields=Name,Description&returnGeometry=false&f=json",
+            "https://magazine.byu.edu/article/100-years-on-temple-hill/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "soldiers",
+          "text": "Before any classes, it briefly housed soldiers in training during World War I.",
+          "sources": [
+            "https://ur.byu.edu/george-h-brimhall-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "newsroom",
+          "text": "The old smithy is now the School of Communications, home of the student newspaper, the Daily Universe.",
+          "sources": [
+            "https://ur.byu.edu/george-h-brimhall-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "oak",
+          "text": "A magazine photo shows a large English oak against the building's Art Deco front.",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 2006. BYU's 2022 tree inventory maps English oaks along the west side."
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Where blacksmiths once hammered iron, reporters now hammer keyboards.",
+          "basedOn": [
+            "blacksmiths",
+            "newsroom"
+          ]
+        },
+        {
+          "text": "The top two floors are about 17 years younger than the bottom one.",
+          "basedOn": [
+            "grew-up"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The three stories: one from 1918, two from 1935",
+          "action": "count",
+          "sources": [
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27BRMB%27&outFields=Name,Description&returnGeometry=false&f=json"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "English oaks on the west side",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "stone-ball",
+      "name": "Stone ball at the Joseph Smith Building",
+      "aliases": [
+        "JSB rock",
+        "Costa Rican stone ball",
+        "Pre-Columbian Stone Ball",
+        "Joseph Smith Building",
+        "JSB"
+      ],
+      "namedFor": null,
+      "kind": "monument",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.246506,
+        "lng": -111.651574,
+        "radiusM": 25,
+        "status": "mapped",
+        "standAt": "On the walk beside the small roofed platform north of the Joseph Smith Building",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/10167577686",
+          "url": "https://www.openstreetmap.org/node/10167577686"
+        },
+        "crossChecks": [
+          {
+            "source": "Y Magazine",
+            "url": "https://magazine.byu.edu/article/come-home-to-byu/",
+            "method": "description",
+            "compared": "Sources put it just outside the Joseph Smith Building; the mapped point is 27 m from the building outline",
+            "disagreementM": null
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "respectful",
+        "avoid": [
+          "Touching, climbing on or sitting on the stone",
+          "Claims about how or whether it should have left Costa Rica",
+          "The First Vision statue courtyard inside the building as a game stop: people go there to pray",
+          "The baptismal font"
+        ],
+        "hazardFlags": [],
+        "notes": "The stone is outdoors. The Tree of Wisdom is only about 10 m away, so use one of the two per hunt."
+      },
+      "facts": [
+        {
+          "id": "unknown-purpose",
+          "text": "A hand-carved stone ball from Costa Rica sits outside. In 1997 its plaque gave its purpose as unknown.",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries",
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "Check the plaque's wording today before quoting it."
+        },
+        {
+          "id": "older-than-columbus",
+          "text": "It was made before Columbus reached the Americas.",
+          "sources": [
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium"
+        },
+        {
+          "id": "marker-theory",
+          "text": "A professor who looked after it said hand-cut stones like this often marked boundaries or graves, and that a bigger stone meant a more important person.",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "One professor's view in 1997, not settled archaeology."
+        },
+        {
+          "id": "roof-wish",
+          "text": "The same professor spent years asking for a shelter over the stone. By 2006 it had been moved onto a covered platform.",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries",
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "not-a-ball-game",
+          "text": "A 1997 student paper felt it had to explain that this is not a petrified four-square ball.",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "same-day",
+          "text": "The last high walls of the first Joseph Smith Building came down on October 16, 1991, 50 years to the day after it was dedicated.",
+          "sources": [
+            "https://rsc.byu.edu/joseph-smith-prophet-man/memorials-prophet"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "The label admits that nobody knows what it is for.",
+          "basedOn": [
+            "unknown-purpose"
+          ]
+        },
+        {
+          "text": "It waited years for a roof, and got one.",
+          "basedOn": [
+            "roof-wish"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The stone ball under its roof",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The plaque",
+          "action": "read",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The mural about Joseph Smith on the north outside wall of the building",
+          "action": "see",
+          "sources": [
+            "https://ur.byu.edu/joseph-smith-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "tree-of-wisdom",
+      "name": "Tree of Wisdom",
+      "aliases": [
+        "Tree of Life",
+        "Tree of Knowledge"
+      ],
+      "namedFor": null,
+      "kind": "sculpture",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.246548,
+        "lng": -111.651679,
+        "radiusM": 25,
+        "status": "mapped",
+        "standAt": "On the walk beside the white sculpture, south of the Kimball Tower",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/2624210297",
+          "url": "https://www.openstreetmap.org/node/2624210297"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU student map layer, 7 Wonders",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/EC_BYU_7Wonders_WFL1/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "The sculpture",
+            "disagreementM": 1.8
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Climbing the panels"
+        ],
+        "hazardFlags": [],
+        "notes": "On open lawn. The stone ball is only about 10 m away, so use one of the two per hunt."
+      },
+      "facts": [
+        {
+          "id": "wrong-name",
+          "text": "Students keep calling it the Tree of Life or the Tree of Knowledge. It is neither.",
+          "sources": [
+            "https://universe.byu.edu/2003/10/22/campus-sculpture-imparts-wisdom/",
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "ten-panels",
+          "text": "It is ten curved white panels in a row. From one side they fan out at the top like branches; from another they spread at the bottom like roots.",
+          "sources": [
+            "https://universe.byu.edu/2003/10/22/campus-sculpture-imparts-wisdom/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "understudy",
+          "text": "The one you see is a stand-in. Weather wore out the 1975 original, which was torn down in 2011 and replaced in December 2012.",
+          "sources": [
+            "https://magazine.byu.edu/article/a-new-tree/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "transplanted",
+          "text": "The first one was \"transplanted\" in 1996 from the library quad, to make room for the library to grow.",
+          "sources": [
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "designer-advice",
+          "text": "The designer, Frank J. Nackos, said the best way to see it is to walk up to it, through it and around it.",
+          "sources": [
+            "https://universe.byu.edu/2003/10/22/campus-sculpture-imparts-wisdom/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "A 2003 article prints his middle initial as K; the magazine has J."
+        },
+        {
+          "id": "price",
+          "text": "The original cost $21,766. The class of 1975 gave it for the university's hundredth birthday.",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries",
+            "https://universe.byu.edu/2003/10/22/campus-sculpture-imparts-wisdom/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Move ten steps and the branches turn into roots.",
+          "basedOn": [
+            "ten-panels"
+          ]
+        },
+        {
+          "text": "It has been uprooted, transplanted, cut down and regrown.",
+          "basedOn": [
+            "transplanted",
+            "understudy"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The white panels",
+          "action": "count",
+          "sources": [
+            "https://universe.byu.edu/2003/10/22/campus-sculpture-imparts-wisdom/",
+            "https://magazine.byu.edu/article/a-new-tree/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": false
+        },
+        {
+          "text": "The spot where the panels line up and the tree seems to flip",
+          "action": "see",
+          "sources": [
+            "https://universe.byu.edu/2003/10/22/campus-sculpture-imparts-wisdom/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "kimball-tower",
+      "name": "Spencer W. Kimball Tower",
+      "aliases": [
+        "KMBL",
+        "SWKT",
+        "Swicket",
+        "Kimball Tower"
+      ],
+      "namedFor": {
+        "who": "Spencer W. Kimball, twelfth president of the Church",
+        "sources": [
+          "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27KMBL%27&outFields=Name,Description&returnGeometry=false&f=json"
+        ]
+      },
+      "kind": "building",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.247657,
+        "lng": -111.651336,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "Outside the north doors",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/1639541944",
+          "url": "https://www.openstreetmap.org/node/1639541944"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "North door",
+            "disagreementM": 4.3
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Nursing labs and offices",
+          "The utility tunnels: they are locked, hot and dangerous"
+        ],
+        "hazardFlags": [],
+        "notes": "The north plaza and the grates are outdoors."
+      },
+      "facts": [
+        {
+          "id": "crooked-on-purpose",
+          "text": "The tower is turned 45 degrees from its neighbors on purpose. In a straight row, buildings funnel the wind and speed it up.",
+          "sources": [
+            "https://ur.byu.edu/spencer-w-kimball-tower",
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27KMBL%27&outFields=Name,Description&returnGeometry=false&f=json"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "tallest",
+          "text": "At about 161 feet it was the tallest building in Provo until 2018.",
+          "sources": [
+            "https://ur.byu.edu/spencer-w-kimball-tower"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "hidden-floors",
+          "text": "It has 12 floors, but two of them are below ground.",
+          "sources": [
+            "https://ur.byu.edu/tour-byu"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "hollow-pavement",
+          "text": "The pavement by the north doors sounded hollow and even shook when people walked on it. The slabs stand on pedestals with a drain underneath.",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 1997. Test it on the walk."
+        },
+        {
+          "id": "kissing-grate",
+          "text": "Grates northeast of the tower blow warm air out of the ground. On cold nights, Y Magazine said, they draw the chilly, the Marilyn Monroe impersonators and couples angling for a first kiss.",
+          "sources": [
+            "https://magazine.byu.edu/article/come-home-to-byu/",
+            "https://magazine.byu.edu/article/tunnel-vision/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 1999 and 2006."
+        },
+        {
+          "id": "lucina",
+          "text": "Nursing students here practice on Lucina, a robotic patient who breathes, has two heartbeats and gives birth.",
+          "sources": [
+            "https://universe.byu.edu/2017/08/25/8-fun-facts-you-didnt-know-about-byu-campus"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 2017."
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "It looks as if someone set it down crooked. That was the plan.",
+          "basedOn": [
+            "crooked-on-purpose"
+          ]
+        },
+        {
+          "text": "The sidewalk itself breathes warm air.",
+          "basedOn": [
+            "kissing-grate"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The tower's angle to every building around it",
+          "action": "see",
+          "sources": [
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27KMBL%27&outFields=Name,Description&returnGeometry=false&f=json",
+            "https://ur.byu.edu/spencer-w-kimball-tower"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": false
+        },
+        {
+          "text": "Hollow-sounding pavement by the north doors",
+          "action": "hear",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Warm-air grates northeast of the tower",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "eyring-science-center",
+      "name": "Carl F. Eyring Science Center",
+      "aliases": [
+        "ESC",
+        "Eyring Science Center",
+        "Physical Science Building"
+      ],
+      "namedFor": {
+        "who": "Carl F. Eyring, physicist and longtime dean, who drove the project and died of leukemia soon after it opened",
+        "sources": [
+          "https://magazine.byu.edu/article/byus-hall-of-wonders/"
+        ]
+      },
+      "kind": "building",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.247219,
+        "lng": -111.650517,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "Outside the west doors",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/10671795382",
+          "url": "https://www.openstreetmap.org/node/10671795382"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "West door",
+            "disagreementM": 1.9
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Labs, the roof and the underground research lab",
+          "Touching or pushing the pendulum"
+        ],
+        "hazardFlags": [],
+        "notes": "The lobby exhibits are indoors. Public hours were not confirmed, so give a player who finds it locked another way to finish."
+      },
+      "facts": [
+        {
+          "id": "thirty-seven",
+          "text": "The big pendulum in the lobby swings above a ring numbered 1 to 37, because at Provo's latitude its path takes about 37 hours to turn full circle. At the North Pole it would take 24.",
+          "sources": [
+            "https://magazine.byu.edu/article/facts-of-science/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "pendulum-rider",
+          "text": "Near the \"1\" there is a small chip in the floor. In the mid-1980s a youngster rode the pendulum, the wire snapped, and the 250-pound ball drove its spike into the terrazzo.",
+          "sources": [
+            "https://magazine.byu.edu/article/facts-of-science/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 1998. Check that the chip still shows."
+        },
+        {
+          "id": "stolen-ball",
+          "text": "The pendulum ball was once stolen. It was missing for weeks, until an anonymous tip said to dredge the botany pond.",
+          "sources": [
+            "https://magazine.byu.edu/article/byus-hall-of-wonders/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "The article does not say whether the ball was found in the pond."
+        },
+        {
+          "id": "carillon-prank",
+          "text": "In March 1956 the building's rooftop bells began clanging at about 11:30 at night. Someone had fixed a toy Erector Set motor to the keyboard and soldered the door locks. Nobody was ever caught.",
+          "sources": [
+            "https://magazine.byu.edu/article/byus-hall-of-wonders/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "Another Y Magazine piece says the bells were installed in 1957, so the year is shaky."
+        },
+        {
+          "id": "cats",
+          "text": "Two cats also turned up at that keyboard. Legend has them playing it at midnight; the student who found them says it was a Sunday afternoon.",
+          "sources": [
+            "https://magazine.byu.edu/article/byus-hall-of-wonders/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium"
+        },
+        {
+          "id": "breaker-note",
+          "text": "Workers renovating the building found a note behind a breaker box in which two students solemnly certified that they had looked inside on January 30, 1957.",
+          "sources": [
+            "https://magazine.byu.edu/article/facts-of-science/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "cub-scouts",
+          "text": "The lobby's model Allosaurus was painted blue and yellow. The campus joke was that it had eaten too many Cub Scouts.",
+          "sources": [
+            "https://magazine.byu.edu/article/byus-hall-of-wonders/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 1998. A newer page lists an Allosaurus skeleton, so the painted one may be gone."
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Someone stole a 250-pound ball, and the trail led to a duck pond.",
+          "basedOn": [
+            "stolen-ball",
+            "pendulum-rider"
+          ]
+        },
+        {
+          "text": "A 37-hour clock is laid out on the floor, and it only works at this latitude.",
+          "basedOn": [
+            "thirty-seven"
+          ]
+        },
+        {
+          "text": "The great bell riot was the work of a toy motor.",
+          "basedOn": [
+            "carillon-prank"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The pendulum and the numbers around it",
+          "action": "read",
+          "sources": [
+            "https://magazine.byu.edu/article/facts-of-science/",
+            "https://ur.byu.edu/carl-f-eyring-science-center"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The chip near the number 1",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/facts-of-science/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The green floor and staircases",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/byus-hall-of-wonders/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "botany-pond",
+      "name": "Botany Pond and Harrison Arboretum",
+      "aliases": [
+        "Duck Pond",
+        "Bertrand F. Harrison Arboretum",
+        "South Campus Stream and Trail"
+      ],
+      "namedFor": {
+        "who": "Bertrand F. Harrison, who taught botany here for 43 years",
+        "sources": [
+          "https://magazine.byu.edu/article/trees-for-all-seasons/"
+        ]
+      },
+      "kind": "garden",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.244707,
+        "lng": -111.651263,
+        "radiusM": 40,
+        "status": "mapped",
+        "standAt": "On the path north of the pond, back from the water",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/256670717",
+          "url": "https://www.openstreetmap.org/way/256670717"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU student map layer, BYU 7 Wonders",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_7_Wonders_WFL1/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the pond",
+            "disagreementM": 37.8
+          },
+          {
+            "source": "BYU student map layer, 7 Wonders",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/EC_BYU_7Wonders_WFL1/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the pond",
+            "disagreementM": 85.7,
+            "note": "This point was dropped west of the water, on the trail through the arboretum. The place has no single middle; the pin follows the mapped pond."
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Entering the water or wading",
+          "Feeding bread to the ducks, or chasing them",
+          "Releasing pets",
+          "Playing after dark"
+        ],
+        "hazardFlags": [
+          "near_water",
+          "steep_or_uneven"
+        ],
+        "notes": "BYU planned to drain and clean the pond in 2026. We could not confirm whether that happened or is under way. Check before using it."
+      },
+      "facts": [
+        {
+          "id": "spring",
+          "text": "Harrison and his students filled the pond from an underground spring they had found, plus water from a nearby canal.",
+          "sources": [
+            "https://universe.byu.edu/campus/byu-plans-to-clean-duck-pond-where-will-the-ducks-go"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "never-cleaned",
+          "text": "In 2025 the grounds director said the pond had not been cleaned since 1981 and would be drained the next year.",
+          "sources": [
+            "https://universe.byu.edu/campus/byu-plans-to-clean-duck-pond-where-will-the-ducks-go"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "poop-deck",
+          "text": "The grounds crew calls one much-washed area the \"poop deck\".",
+          "sources": [
+            "https://magazine.byu.edu/article/duck-duck-duck/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "From 2014."
+        },
+        {
+          "id": "night-shift",
+          "text": "With too many ducks, staff once worked odd shifts to try to catch them asleep.",
+          "sources": [
+            "https://magazine.byu.edu/article/duck-duck-duck/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "From 2014."
+        },
+        {
+          "id": "dunking",
+          "text": "Freshmen caught without their beanies risked being thrown in, a custom that lasted into the 1960s. Newly engaged men got the same.",
+          "sources": [
+            "https://magazine.byu.edu/article/stories-of-the-century-rooted-at-byu/",
+            "https://universe.byu.edu/2001/03/22/botany-pond-a-y-tradition"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "ball-tip",
+          "text": "When the science center's pendulum ball was stolen, an anonymous tip told people to dredge this pond.",
+          "sources": [
+            "https://magazine.byu.edu/article/byus-hall-of-wonders/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "The article does not say whether the ball was found here."
+        },
+        {
+          "id": "knees",
+          "text": "Bald cypresses planted here in the 1940s have bony \"knees\" sticking up out of the water.",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 2006."
+        },
+        {
+          "id": "tree-map",
+          "text": "The trees were first laid out like a map of the United States, with giant sequoia for California and bald cypress for the Gulf Coast.",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "duck-race",
+          "text": "The restored stream west of here follows an 1800s canal and has five waterfalls. It opened in 2011 with a walk where people followed $1 rubber ducks downstream while staff freed the stuck ones.",
+          "sources": [
+            "https://news.byu.edu/news/byus-renovated-south-campus-stream-and-trail-officially-open-april"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "The trees are a map of the country, if you know where to stand.",
+          "basedOn": [
+            "tree-map"
+          ]
+        },
+        {
+          "text": "University staff were once paid to sneak up on sleeping ducks.",
+          "basedOn": [
+            "night-shift"
+          ]
+        },
+        {
+          "text": "This pond has swallowed freshmen, fiancés and, by one anonymous tip, a stolen pendulum ball.",
+          "basedOn": [
+            "dunking",
+            "ball-tip"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Cypress knees at the water's edge",
+          "action": "count",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The plaque about Professor Harrison and his students",
+          "action": "read",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Ducks",
+          "action": "see",
+          "sources": [
+            "https://traditions.byu.edu/tk-duck-pond"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "life-sciences-building",
+      "name": "Life Sciences Building",
+      "aliases": [
+        "LSB"
+      ],
+      "namedFor": null,
+      "kind": "building",
+      "cluster": "south-hill",
+      "pin": {
+        "lat": 40.245576,
+        "lng": -111.649237,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "Outside the upper door on the north side",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/9482627715",
+          "url": "https://www.openstreetmap.org/node/9482627715"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Upper north door",
+            "disagreementM": 0.8
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Labs, above all the anatomy labs"
+        ],
+        "hazardFlags": [
+          "steep_or_uneven"
+        ],
+        "notes": "The upper door is outdoors at hilltop level. Public hours were not confirmed."
+      },
+      "facts": [
+        {
+          "id": "mountain-river",
+          "text": "The architect designed the building as a mountain with a river running through it. The river is the glass staircase up the middle.",
+          "sources": [
+            "https://ur.byu.edu/life-sciences-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "fading-brick",
+          "text": "The red brick gets lighter the higher it goes.",
+          "sources": [
+            "https://ur.byu.edu/life-sciences-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "spring-below",
+          "text": "A botany professor found an underground spring where the building now stands, and used it to fill the duck pond.",
+          "sources": [
+            "https://universe.byu.edu/campus/byu-plans-to-clean-duck-pond-where-will-the-ducks-go"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "nine-floors-gone",
+          "text": "It took over from the nine-story Widtsoe Building, once home to 15 aquariums set into its walls. That building is gone.",
+          "sources": [
+            "https://ur.byu.edu/life-sciences-building",
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "The building is a mountain, and its staircase is the river.",
+          "basedOn": [
+            "mountain-river"
+          ]
+        },
+        {
+          "text": "The architect gave it a river. Nature had already left a spring underneath.",
+          "basedOn": [
+            "mountain-river",
+            "spring-below"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Brick that changes from dark to light",
+          "action": "see",
+          "sources": [
+            "https://ur.byu.edu/life-sciences-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The glass staircase through the middle",
+          "action": "see",
+          "sources": [
+            "https://ur.byu.edu/life-sciences-building",
+            "https://magazine.byu.edu/article/y-how-youve-changed/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "joseph-f-smith-building",
+      "name": "Joseph F. Smith Building",
+      "aliases": [
+        "JFSB"
+      ],
+      "namedFor": {
+        "who": "Joseph F. Smith, sixth president of the Church",
+        "sources": [
+          "https://universe.byu.edu/2005/09/20/new-jfsb-unique"
+        ]
+      },
+      "kind": "building",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.248157,
+        "lng": -111.650571,
+        "radiusM": 40,
+        "status": "mapped",
+        "standAt": "On the plaza outside the east doors",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/14210641479",
+          "url": "https://www.openstreetmap.org/node/14210641479"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "East door",
+            "disagreementM": 2.6
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "The preschool and its playground",
+          "Offices"
+        ],
+        "hazardFlags": [],
+        "notes": "Pin is outdoors on the east side. The courtyard and exhibit gallery are through the building; public hours were not confirmed."
+      },
+      "facts": [
+        {
+          "id": "spinning-room",
+          "text": "One lecture hall is a turntable. It seats 250, or its outer parts swing round to make three separate rooms.",
+          "sources": [
+            "https://universe.byu.edu/2005/09/20/new-jfsb-unique",
+            "https://ur.byu.edu/joseph-f-smith-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "broken-tablets",
+          "text": "The courtyard fountain runs over rocks meant to look like broken stone tablets.",
+          "sources": [
+            "https://universe.byu.edu/2022/02/07/photo-story-architectural-symbolism-seen-throughout-joseph-f-smith-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "two-faces",
+          "text": "Outside it shows a modern glass front. Inside is a courtyard ringed with arches, like an old European monastery or university.",
+          "sources": [
+            "https://magazine.byu.edu/article/new-building-honors-joseph-f-smith/",
+            "https://universe.byu.edu/2005/09/20/new-jfsb-unique"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "stair-sun",
+          "text": "A sunburst sits above the spiral staircase, which stands for climbing toward knowledge and light.",
+          "sources": [
+            "https://universe.byu.edu/2022/02/07/photo-story-architectural-symbolism-seen-throughout-joseph-f-smith-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "There is a classroom here that can turn itself into three.",
+          "basedOn": [
+            "spinning-room"
+          ]
+        },
+        {
+          "text": "The fountain looks as if somebody dropped a set of stone tablets in it.",
+          "basedOn": [
+            "broken-tablets"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The courtyard fountain and its slabs",
+          "action": "see",
+          "sources": [
+            "https://universe.byu.edu/2022/02/07/photo-story-architectural-symbolism-seen-throughout-joseph-f-smith-building",
+            "https://universe.byu.edu/2005/09/20/new-jfsb-unique"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The sunburst over the spiral stairs",
+          "action": "see",
+          "sources": [
+            "https://universe.byu.edu/2022/02/07/photo-story-architectural-symbolism-seen-throughout-joseph-f-smith-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Arches around the courtyard",
+          "action": "count",
+          "sources": [
+            "https://universe.byu.edu/2022/02/07/photo-story-architectural-symbolism-seen-throughout-joseph-f-smith-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "massasoit-statue",
+      "name": "Statue of Chief Massasoit",
+      "aliases": [
+        "Massasoit",
+        "The Indian statue"
+      ],
+      "namedFor": {
+        "who": "Massasoit, the Wampanoag leader who helped the Pilgrims at Plymouth",
+        "sources": [
+          "https://universe.byu.edu/2017/08/25/8-fun-facts-you-didnt-know-about-byu-campus"
+        ]
+      },
+      "kind": "sculpture",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.24828,
+        "lng": -111.649897,
+        "radiusM": 25,
+        "status": "mapped",
+        "standAt": "On the walk beside the statue, between the Joseph F. Smith Building and the library",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/13449444562",
+          "url": "https://www.openstreetmap.org/node/13449444562"
+        },
+        "crossChecks": [
+          {
+            "source": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q96406492",
+            "method": "coordinates",
+            "compared": "The statue",
+            "disagreementM": 1.8,
+            "note": "Wikidata may have copied OpenStreetMap, so this may not be an independent check."
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "respectful",
+        "avoid": [
+          "Costume, accent or \"Indian\" jokes",
+          "Calling him a Utah leader"
+        ],
+        "hazardFlags": [],
+        "notes": "An open walk."
+      },
+      "facts": [
+        {
+          "id": "wrong-state",
+          "text": "He never led anyone in Utah. Massasoit lived in what is now Massachusetts and Rhode Island, and students asked in the early 2000s guessed he was a Utah chief.",
+          "sources": [
+            "https://universe.byu.edu/2002/02/04/indian-statue-a-welcoming-symbol"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "same-sculptor",
+          "text": "The sculptor, Cyrus Dallin, also made the Angel Moroni on top of the Salt Lake Temple.",
+          "sources": [
+            "https://universe.byu.edu/2002/02/04/indian-statue-a-welcoming-symbol"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "found-mold",
+          "text": "It exists because a mold of the chief turned up on campus. The bronze was cast in 1981; the plaster version had lived in the old fine arts center.",
+          "sources": [
+            "https://universe.byu.edu/2002/02/04/indian-statue-a-welcoming-symbol",
+            "https://magazine.byu.edu/article/100-years-on-temple-hill/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "One source says a mold was found, the other a plaster figure."
+        },
+        {
+          "id": "siblings",
+          "text": "He has twins: one looks over Plymouth, Massachusetts, and another stands at the Utah State Capitol.",
+          "sources": [
+            "https://universe.byu.edu/2002/02/04/indian-statue-a-welcoming-symbol"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "corn",
+          "text": "His people taught the Pilgrims to grow corn and kept many of them from starving.",
+          "sources": [
+            "https://universe.byu.edu/2017/08/25/8-fun-facts-you-didnt-know-about-byu-campus"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "He is most of a continent away from home, and people keep assuming he is a local.",
+          "basedOn": [
+            "wrong-state"
+          ]
+        },
+        {
+          "text": "One sculptor made both this chief and the angel on the Salt Lake Temple.",
+          "basedOn": [
+            "same-sculptor"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The statue",
+          "action": "see",
+          "sources": [
+            "https://universe.byu.edu/2017/08/25/8-fun-facts-you-didnt-know-about-byu-campus",
+            "https://magazine.byu.edu/article/100-years-on-temple-hill/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": false
+        }
+      ]
+    },
+    {
+      "id": "lee-library",
+      "name": "Harold B. Lee Library",
+      "aliases": [
+        "HBLL",
+        "The library",
+        "J. Reuben Clark Library"
+      ],
+      "namedFor": {
+        "who": "Harold B. Lee, eleventh president of the Church",
+        "sources": [
+          "https://ur.byu.edu/harold-b-lee-library"
+        ]
+      },
+      "kind": "building",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.249237,
+        "lng": -111.64899,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "Outside the north entrance",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/1606596571",
+          "url": "https://www.openstreetmap.org/node/1606596571"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "North entrance",
+            "disagreementM": 3.6
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "The sixth floor and other staff areas",
+          "Noise, or crowds of players inside",
+          "Setting off the security gates"
+        ],
+        "hazardFlags": [],
+        "notes": "Pin is outdoors on the north side. Opening hours change by term, so check them."
+      },
+      "facts": [
+        {
+          "id": "sixth-floor",
+          "text": "The sixth floor has a big \"No Public Access\" sign. Behind it are tidy cubicles where new books are catalogued.",
+          "sources": [
+            "https://universe.byu.edu/campus/library-staff-reveal-secrets-of-the-harold-b-lee-library"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "forbidden-books",
+          "text": "Rumor says the locked collection is full of witchcraft. A library spokesman said it is mostly unbound texts and pop-up books.",
+          "sources": [
+            "https://universe.byu.edu/campus/library-staff-reveal-secrets-of-the-harold-b-lee-library"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "tree-lightning",
+          "text": "In the 1976 expansion a student protested to save a favorite tree. Then lightning struck the tree, and people took it as a sign to go ahead.",
+          "sources": [
+            "https://universe.byu.edu/campus/the-history-of-the-byu-harold-b-lee-library"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "A story told by library staff."
+        },
+        {
+          "id": "bar-tab",
+          "text": "The oldest thing in the collection is a bartender's inventory from ancient Mesopotamia, dated 2055 B.C.",
+          "sources": [
+            "https://ur.byu.edu/harold-b-lee-library"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "shelf-miles",
+          "text": "It has about 98 miles of shelves.",
+          "sources": [
+            "https://universe.byu.edu/campus/the-history-of-the-byu-harold-b-lee-library",
+            "https://ur.byu.edu/harold-b-lee-library"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "alarm-romance",
+          "text": "A student who spotted a woman he wanted to meet talked the security desk into setting off the book alarm as she left. They married in June.",
+          "sources": [
+            "https://magazine.byu.edu/article/library-tales-stories-from-the-stacks/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "His own telling, printed in Y Magazine."
+        },
+        {
+          "id": "car-shelves",
+          "text": "On the first floor, giant metal shelves are packed like a bank vault. Each is said to weigh as much as your car.",
+          "sources": [
+            "https://universe.byu.edu/campus/library-staff-reveal-secrets-of-the-harold-b-lee-library"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "The oldest item in the whole university library is a stock list from a bar.",
+          "basedOn": [
+            "bar-tab"
+          ]
+        },
+        {
+          "text": "The forbidden books are pop-up books.",
+          "basedOn": [
+            "forbidden-books"
+          ]
+        },
+        {
+          "text": "Lightning settled the argument about the tree.",
+          "basedOn": [
+            "tree-lightning"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The \"No Public Access\" sign at the sixth floor doors",
+          "action": "read",
+          "sources": [
+            "https://universe.byu.edu/campus/library-staff-reveal-secrets-of-the-harold-b-lee-library"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The stairs just inside the north entrance",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/library-tales-stories-from-the-stacks/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "clark-building",
+      "name": "Herald R. Clark Building",
+      "aliases": [
+        "HRCB",
+        "Kennedy Center"
+      ],
+      "namedFor": {
+        "who": "Herald R. Clark, commerce dean and bookstore manager",
+        "sources": [
+          "https://ur.byu.edu/herald-r-clark-building"
+        ]
+      },
+      "kind": "building",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.247542,
+        "lng": -111.649221,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "On the walk along the east side",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/60110271",
+          "url": "https://www.openstreetmap.org/way/60110271"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 1.7
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Offices and classrooms"
+        ],
+        "hazardFlags": [],
+        "notes": "The outside can be seen from the walks."
+      },
+      "facts": [
+        {
+          "id": "bookstore-paid",
+          "text": "The man it is named for ran the campus bookstore, and the bookstore's profits paid for the building.",
+          "sources": [
+            "https://ur.byu.edu/herald-r-clark-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "bargain-stars",
+          "text": "Clark tracked the tours of famous performers and booked them when they came near Provo, often for less than their usual fee.",
+          "sources": [
+            "https://magazine.byu.edu/article/stories-of-the-century-rooted-at-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "famous-guests",
+          "text": "Speakers in the series he ran included Helen Keller and Robert Frost.",
+          "sources": [
+            "https://magazine.byu.edu/article/stories-of-the-century-rooted-at-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "The series ran before and after his time; don't say he booked these two himself."
+        },
+        {
+          "id": "ambassadors",
+          "text": "It is now the Kennedy Center for international studies, which has hosted more than 250 ambassadors from 104 countries.",
+          "sources": [
+            "https://ur.byu.edu/herald-r-clark-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "first-born",
+          "text": "First Born, a statue of a family holding hands, moved to the walk east of this building in 2002, when its old home was torn down.",
+          "sources": [
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 2006. OpenStreetMap still shows it about 20 m east of the building."
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Textbook money built it.",
+          "basedOn": [
+            "bookstore-paid"
+          ]
+        },
+        {
+          "text": "Its namesake was a commerce dean with a gift for getting famous people to Provo cheaply.",
+          "basedOn": [
+            "bargain-stars",
+            "famous-guests"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "First Born, the family holding hands, east of the building",
+          "action": "count",
+          "sources": [
+            "https://magazine.byu.edu/article/come-home-to-byu/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "knight-building",
+      "name": "Jesse Knight Building",
+      "aliases": [
+        "JKB"
+      ],
+      "namedFor": {
+        "who": "Jesse Knight, a mining millionaire who kept the school going",
+        "sources": [
+          "https://ur.byu.edu/jesse-knight-building"
+        ]
+      },
+      "kind": "building",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.249955,
+        "lng": -111.650162,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "On the walk at the south door",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/1614508748",
+          "url": "https://www.openstreetmap.org/node/1614508748"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "South door",
+            "disagreementM": 2.4
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "The BYU Police office",
+          "Classrooms"
+        ],
+        "hazardFlags": [],
+        "notes": "The new administration building is going up just east, and the work may close nearby walks."
+      },
+      "facts": [
+        {
+          "id": "half-floors",
+          "text": "An addition in 1966 brought in half-floors, making it one of the oddest layouts on campus.",
+          "sources": [
+            "https://ur.byu.edu/jesse-knight-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "patron-saint",
+          "text": "Knight is nicknamed the \"patron saint\" of BYU. His mining money covered salaries when the school had no church funding.",
+          "sources": [
+            "https://ur.byu.edu/jesse-knight-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "weeping-beech",
+          "text": "A weeping beech with snaking branches grows at the northeast corner.",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 2006. BYU's 2022 tree inventory also maps a twisted beech there, but it is close to the construction site."
+        },
+        {
+          "id": "police-and-poets",
+          "text": "The campus police share the building with writing centers and language classes.",
+          "sources": [
+            "https://ur.byu.edu/jesse-knight-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Some of its floors are only half there.",
+          "basedOn": [
+            "half-floors"
+          ]
+        },
+        {
+          "text": "Police officers and essay tutors work under one roof.",
+          "basedOn": [
+            "police-and-poets"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The weeping beech at the northeast corner",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/trees-for-all-seasons/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "wilkinson-center",
+      "name": "Ernest L. Wilkinson Student Center",
+      "aliases": [
+        "WSC",
+        "The Wilk",
+        "Wilkinson Center"
+      ],
+      "namedFor": {
+        "who": "Ernest L. Wilkinson, president of the university from 1951 to 1971",
+        "sources": [
+          "https://ur.byu.edu/ernest-l-wilkinson-center"
+        ]
+      },
+      "kind": "building",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.248684,
+        "lng": -111.648407,
+        "radiusM": 40,
+        "status": "mapped",
+        "standAt": "On the plaza outside the west doors",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/3498982972",
+          "url": "https://www.openstreetmap.org/node/3498982972"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "West door",
+            "disagreementM": 6.2
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "The counseling offices",
+          "Memorial Hall as a joke: it honors the dead"
+        ],
+        "hazardFlags": [],
+        "notes": "Pin is outdoors on the west side. Building hours were not confirmed."
+      },
+      "facts": [
+        {
+          "id": "left-the-room",
+          "text": "Just before the dedication the board asked Wilkinson to step out of a meeting. He feared he had pushed too many buildings. They were voting to name this one after him.",
+          "sources": [
+            "https://ur.byu.edu/ernest-l-wilkinson-center"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "sitting-president",
+          "text": "It is the only building on campus named for a president who was still in office.",
+          "sources": [
+            "https://ur.byu.edu/ernest-l-wilkinson-center"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "crowd-count",
+          "text": "On one day in October 1968, more than 34,000 people were counted coming in.",
+          "sources": [
+            "https://ur.byu.edu/ernest-l-wilkinson-center"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "bowling",
+          "text": "It was built with a bowling alley, a barber shop and two ballrooms.",
+          "sources": [
+            "https://ur.byu.edu/ernest-l-wilkinson-center",
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27WSC%27&outFields=Name,Description&returnGeometry=false&f=json"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "students-paid",
+          "text": "Students paid 60 percent of the cost.",
+          "sources": [
+            "https://ur.byu.edu/ernest-l-wilkinson-center",
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27WSC%27&outFields=Name,Description&returnGeometry=false&f=json"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "He was sent out of the room thinking he was in trouble, and came back to find his name on the building.",
+          "basedOn": [
+            "left-the-room"
+          ]
+        },
+        {
+          "text": "One October day it held more visitors than many towns have people.",
+          "basedOn": [
+            "crowd-count"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "A bowling alley inside",
+          "action": "hear",
+          "sources": [
+            "https://ur.byu.edu/ernest-l-wilkinson-center"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "byu-letters",
+      "name": "The big B, Y and U",
+      "aliases": [
+        "BYU letters",
+        "BYU sign"
+      ],
+      "namedFor": null,
+      "kind": "monument",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.249326,
+        "lng": -111.647884,
+        "radiusM": 25,
+        "status": "mapped",
+        "standAt": "On the walk beside the letters, between the Arts Building and the Wilkinson Center",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/1266528539",
+          "url": "https://www.openstreetmap.org/way/1266528539"
+        },
+        "crossChecks": [
+          {
+            "source": "Y Magazine",
+            "url": "https://magazine.byu.edu/article/byu-graduation-photo-op/",
+            "method": "description",
+            "compared": "Sources put the letters between the Arts Building and the Wilkinson Center; the mapped letters are 34 m from one and 22 m from the other",
+            "disagreementM": null
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Climbing the letters",
+          "Pushing into a graduation photo line"
+        ],
+        "hazardFlags": [],
+        "notes": "On an open walk."
+      },
+      "facts": [
+        {
+          "id": "eight-feet",
+          "text": "The three letters are each 8 feet tall.",
+          "sources": [
+            "https://magazine.byu.edu/article/byu-graduation-photo-op/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "just-in-time",
+          "text": "They were put up in 2024 just in time for graduation, with excavators still at work behind them, and graduates lined up for photos.",
+          "sources": [
+            "https://magazine.byu.edu/article/byu-graduation-photo-op/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "cellophane",
+          "text": "Before the football game against Utah, workers have wrapped them in plastic to protect them from vandals.",
+          "sources": [
+            "https://universe.byu.edu/campus/byu-statues-wrapped-for-safety-during-utah-rivalry-game"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "For one week the school's own name gets shrink-wrapped like leftovers.",
+          "basedOn": [
+            "cellophane"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Three letters taller than any basketball player",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/byu-graduation-photo-op/",
+            "https://universe.byu.edu/campus/byu-statues-wrapped-for-safety-during-utah-rivalry-game"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "arts-building",
+      "name": "Arts Building",
+      "aliases": [
+        "New Arts Building",
+        "ARTS"
+      ],
+      "namedFor": null,
+      "kind": "building",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.249894,
+        "lng": -111.6489,
+        "radiusM": 40,
+        "status": "mapped",
+        "standAt": "On the walk west of the building",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/1273036169",
+          "url": "https://www.openstreetmap.org/way/1273036169"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 1.1
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Rehearsals and studios in use"
+        ],
+        "hazardFlags": [],
+        "notes": "Opened in October 2026. No map we found shows its doors yet, so the pin is on the walk about 20 m west of the wall."
+      },
+      "facts": [
+        {
+          "id": "brand-new",
+          "text": "It opened with a party on October 10, 2026.",
+          "sources": [
+            "https://www.thechurchnews.com/living-faith/2026/10/15/byu-new-arts-building-centennial-celebration/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "doomed-doodles",
+          "text": "Its predecessor, the Harris Fine Arts Center, came down in 2023. Before that, students drew their own ending on a classroom wall: a dragon, asteroids, a T-Rex and a tombstone reading \"Harris 2022\".",
+          "sources": [
+            "https://magazine.byu.edu/article/bravo/",
+            "https://www.thechurchnews.com/living-faith/2026/10/15/byu-new-arts-building-centennial-celebration/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "terrazzo",
+          "text": "The old building was loved for its speckled terrazzo stairs, so the new one was planned with sweeping terrazzo stairs and benches.",
+          "sources": [
+            "https://cfac.byu.edu/terrazzo-stairs-and-acoustic-clouds-byus-new-arts-building-approaches-completion",
+            "https://ur.byu.edu/arts-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "Both sources were written before it opened."
+        },
+        {
+          "id": "high-school",
+          "text": "While it was being built, art students took classes in an old high school.",
+          "sources": [
+            "https://www.thechurchnews.com/living-faith/2026/10/15/byu-new-arts-building-centennial-celebration/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Students drew a tombstone for the old building before it was gone.",
+          "basedOn": [
+            "doomed-doodles"
+          ]
+        },
+        {
+          "text": "University students spent three years back in high school.",
+          "basedOn": [
+            "high-school"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Terrazzo stairs and benches",
+          "action": "see",
+          "sources": [
+            "https://cfac.byu.edu/terrazzo-stairs-and-acoustic-clouds-byus-new-arts-building-approaches-completion"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Moving lights hanging in the first-floor atrium",
+          "action": "see",
+          "sources": [
+            "https://www.thechurchnews.com/living-faith/2026/10/15/byu-new-arts-building-centennial-celebration/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "museum-of-art",
+      "name": "BYU Museum of Art and Juno",
+      "aliases": [
+        "MOA",
+        "Juno"
+      ],
+      "namedFor": null,
+      "kind": "museum",
+      "cluster": "museums",
+      "pin": {
+        "lat": 40.250905,
+        "lng": -111.647676,
+        "radiusM": 30,
+        "status": "mapped",
+        "standAt": "By the bronze sculpture Juno at the foot of the front steps",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/1096165744",
+          "url": "https://www.openstreetmap.org/way/1096165744"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Main entrance",
+            "disagreementM": 1.2
+          },
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 0.7
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Touching or climbing the sculpture",
+          "Touching any art inside"
+        ],
+        "hazardFlags": [
+          "near_traffic"
+        ],
+        "notes": "Juno is outdoors. A road runs about 11 m away. We could not confirm the museum's hours."
+      },
+      "facts": [
+        {
+          "id": "what-is-it",
+          "text": "Visitors have guessed that Juno is a gorilla, an elephant, a jungle gym or a monument to water slides. It is a Roman goddess.",
+          "sources": [
+            "https://moa.byu.edu/all-about-juno/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "craned-in",
+          "text": "The bronze weighs 4,900 pounds and was put in place with a crane.",
+          "sources": [
+            "https://moa.byu.edu/all-about-juno/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "six-legs",
+          "text": "It stands on six blocky supports.",
+          "sources": [
+            "https://moa.byu.edu/all-about-juno/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "rock-canyon",
+          "text": "The museum says it looks as if part of a cliff fell off nearby Rock Canyon and landed here.",
+          "sources": [
+            "https://moa.byu.edu/all-about-juno/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "first-art",
+          "text": "The university's art collection began in 1909 with one donated painting of a sycamore tree.",
+          "sources": [
+            "https://news.byu.edu/news/byu-museum-art-celebrates-100-years-collecting-art-byu"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "lost-art",
+          "text": "Before the museum opened in 1993 there was nowhere to keep the collection properly, and more than 900 pieces were lost.",
+          "sources": [
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27MOA%27&outFields=Name,Description&returnGeometry=false&f=json"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Gorilla, elephant or water slide: she is actually queen of the gods.",
+          "basedOn": [
+            "what-is-it"
+          ]
+        },
+        {
+          "text": "More than 900 artworks were lost before there was a proper museum to put them in.",
+          "basedOn": [
+            "lost-art"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Juno's blocky supports",
+          "action": "count",
+          "sources": [
+            "https://moa.byu.edu/all-about-juno/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "A line in the sculpture that disappears when you step sideways",
+          "action": "see",
+          "sources": [
+            "https://moa.byu.edu/all-about-juno/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "moa-sculpture-garden",
+      "name": "Museum of Art Sculpture Garden",
+      "aliases": [
+        "MOA Sculpture Garden",
+        "Christina"
+      ],
+      "namedFor": null,
+      "kind": "garden",
+      "cluster": "museums",
+      "pin": {
+        "lat": 40.25038,
+        "lng": -111.648341,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "On the walk by the pond, south of the museum",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/495176943",
+          "url": "https://www.openstreetmap.org/node/495176943"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "South museum door beside the garden",
+            "disagreementM": 5.3
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Climbing on the art",
+          "Entering the pond"
+        ],
+        "hazardFlags": [
+          "near_water"
+        ],
+        "notes": "Open all year. The pin is about 8 m from the pond."
+      },
+      "facts": [
+        {
+          "id": "eleven",
+          "text": "The museum lists 11 sculptures. The ones near the pond look like people, and the abstract ones come later in the walk.",
+          "sources": [
+            "https://moa.byu.edu/sculpture-garden",
+            "https://moa.byu.edu/sculpture-garden-guide"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "christina",
+          "text": "Christina is a Danish girl whose family is moving to America. Her bronze hair and dress blow in a wind you can't feel.",
+          "sources": [
+            "https://moa.byu.edu/sculpture-garden-guide"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "fractions",
+          "text": "Some sculptures carry a fraction. It tells you which copy you are looking at: 2/5 is the second of five.",
+          "sources": [
+            "https://moa.byu.edu/sculpture-garden-guide"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "pixel-deer",
+          "text": "Buck is a steel deer built of blocks, like something out of an old video game, and finished in car paint.",
+          "sources": [
+            "https://moa.byu.edu/sculpture-garden-guide"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "Lent by the artist, so check that it is still there."
+        },
+        {
+          "id": "sleepwalker",
+          "text": "One bronze figure is called Sleepwalking.",
+          "sources": [
+            "https://moa.byu.edu/sculpture-garden-guide"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "There is a deer here that escaped from an 8-bit video game and is painted like a car.",
+          "basedOn": [
+            "pixel-deer"
+          ]
+        },
+        {
+          "text": "A girl stands in a wind that blows only on her.",
+          "basedOn": [
+            "christina"
+          ]
+        },
+        {
+          "text": "The fractions are not homework. They are serial numbers.",
+          "basedOn": [
+            "fractions"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Signatures and fractions on the bronzes",
+          "action": "count",
+          "sources": [
+            "https://moa.byu.edu/sculpture-garden-guide"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Christina, at the south side of the museum",
+          "action": "see",
+          "sources": [
+            "https://moa.byu.edu/sculpture-garden-guide",
+            "https://moa.byu.edu/sculpture-garden"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Buck, the orange pixel deer",
+          "action": "see",
+          "sources": [
+            "https://moa.byu.edu/sculpture-garden-guide"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "carillon-tower",
+      "name": "Centennial Carillon Tower",
+      "aliases": [
+        "BELL",
+        "Bell Tower"
+      ],
+      "namedFor": null,
+      "kind": "monument",
+      "cluster": "north-campus",
+      "pin": {
+        "lat": 40.252902,
+        "lng": -111.647641,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "On the walk north of the tower",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/1028561240",
+          "url": "https://www.openstreetmap.org/way/1028561240"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the tower outline",
+            "disagreementM": 1.9
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Going into or up the tower"
+        ],
+        "hazardFlags": [
+          "near_traffic"
+        ],
+        "notes": "A road runs about 10 m away. The bells play on the hour, and weekday recitals begin at noon during terms."
+      },
+      "facts": [
+        {
+          "id": "clydesdales",
+          "text": "The ground was broken in February 1975 by the university president, in nineteenth-century costume, driving a team of Clydesdale horses.",
+          "sources": [
+            "https://ur.byu.edu/carillon-bell-tower"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "fists",
+          "text": "The bells are played with fists, not fingers. The harder the player hits the wooden batons, the louder the ring.",
+          "sources": [
+            "https://ur.byu.edu/carillon-bell-tower",
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "fear-of-heights",
+          "text": "One student bell player in 1997 had an extreme fear of heights and had to climb about 100 stairs to reach the keyboard.",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "missing-bells",
+          "text": "For 50 years the tower was two bells short, and players rewrote the music to get round it. In July 2025 it got one of them: a new three-and-a-half-ton bell, the biggest of all.",
+          "sources": [
+            "https://universe.byu.edu/campus/the-byu-carillon-tower-gains-a-brand-new-bell",
+            "https://magazine.byu.edu/article/byu-bell-tower-upgrade/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "bourdon",
+          "text": "The biggest bell in a carillon is called the bourdon.",
+          "sources": [
+            "https://magazine.byu.edu/article/byu-bell-tower-upgrade/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "hourly-hymn",
+          "text": "Every hour the bells play a line of the hymn \"Come, Come, Ye Saints\", two notes lower since the new bell came.",
+          "sources": [
+            "https://ur.byu.edu/carillon-bell-tower",
+            "https://magazine.byu.edu/article/byu-bell-tower-upgrade/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "This is an instrument you punch.",
+          "basedOn": [
+            "fists"
+          ]
+        },
+        {
+          "text": "It played with missing teeth for half a century.",
+          "basedOn": [
+            "missing-bells"
+          ]
+        },
+        {
+          "text": "The university president arrived in costume, behind a team of giant horses.",
+          "basedOn": [
+            "clydesdales"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The hymn on the hour",
+          "action": "hear",
+          "sources": [
+            "https://ur.byu.edu/carillon-bell-tower",
+            "https://magazine.byu.edu/article/byu-bell-tower-upgrade/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": false
+        },
+        {
+          "text": "The tower: 97 feet of it",
+          "action": "see",
+          "sources": [
+            "https://ur.byu.edu/carillon-bell-tower",
+            "https://magazine.byu.edu/article/100-years-on-temple-hill/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": false
+        }
+      ]
+    },
+    {
+      "id": "bean-museum",
+      "name": "Monte L. Bean Life Science Museum",
+      "aliases": [
+        "MLBM",
+        "Bean Museum"
+      ],
+      "namedFor": {
+        "who": "Monte L. Bean, a Seattle businessman who paid for it with his wife, Birdie",
+        "sources": [
+          "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27MLBM%27&outFields=Name,Description&returnGeometry=false&f=json"
+        ]
+      },
+      "kind": "museum",
+      "cluster": "north-campus",
+      "pin": {
+        "lat": 40.253694,
+        "lng": -111.647491,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "On the walk north of the museum",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/83852440",
+          "url": "https://www.openstreetmap.org/way/83852440"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 1.7
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": {
+          "text": "Monday to Friday 10 am to 9 pm, Saturday 10 am to 5 pm. Holiday hours differ.",
+          "sources": [
+            "https://mlbean.byu.edu/"
+          ],
+          "checked": "2026-12-31"
+        },
+        "sensitivity": "none",
+        "avoid": [
+          "Touching the mounted animals"
+        ],
+        "hazardFlags": [
+          "near_traffic",
+          "limited_hours"
+        ],
+        "notes": "A road runs about 11 m from the pin. The public entrance is on the east side; walk it to move the pin there."
+      },
+      "facts": [
+        {
+          "id": "shasta",
+          "text": "Shasta the liger, half lion and half tiger, is here, stuffed. She was born at Hogle Zoo in 1948 at 1 pound 12 ounces and lived 24 years.",
+          "sources": [
+            "https://archive.sltrib.com/article.php?id=3848935&itype=CMSID"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "birthday-cards",
+          "text": "Eight thousand people came to Shasta's birthday party in 1962, and children sent her more than 6,000 cards.",
+          "sources": [
+            "https://archive.sltrib.com/article.php?id=3848935&itype=CMSID"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "ice-cream-bet",
+          "text": "A student once bet her friends ice cream that ligers don't exist. Then they took her here.",
+          "sources": [
+            "https://magazine.byu.edu/article/a-day-at-the-museum/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "flying-tarantula",
+          "text": "The museum's tarantula, Mary Jane, was once flung through the air by a startled child. A worker dived and caught her.",
+          "sources": [
+            "https://magazine.byu.edu/article/a-day-at-the-museum/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "One worker's own story."
+        },
+        {
+          "id": "giraffe-globe",
+          "text": "An 8-foot globe hangs between two 17-foot giraffes, above a rhino.",
+          "sources": [
+            "https://magazine.byu.edu/article/all-creatures-great-and-small/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "From 2014."
+        },
+        {
+          "id": "sego-lilies",
+          "text": "The columns on the new wing are topped with carved sego lilies.",
+          "sources": [
+            "https://magazine.byu.edu/article/all-creatures-great-and-small/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "resurrection-question",
+          "text": "After a reptile show, the host asked for questions. A 3-year-old asked when the resurrection would happen.",
+          "sources": [
+            "https://magazine.byu.edu/article/a-day-at-the-museum/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "A cat with 6,000 birthday cards lives here, in a manner of speaking.",
+          "basedOn": [
+            "shasta",
+            "birthday-cards"
+          ]
+        },
+        {
+          "text": "Mary Jane has eight legs and has flown.",
+          "basedOn": [
+            "flying-tarantula"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Shasta the liger",
+          "action": "see",
+          "sources": [
+            "https://archive.sltrib.com/article.php?id=3848935&itype=CMSID",
+            "https://magazine.byu.edu/article/all-creatures-great-and-small/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Sego lilies on top of the outside columns",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/all-creatures-great-and-small/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "marriott-center",
+      "name": "Marriott Center",
+      "aliases": [
+        "MC",
+        "J. Willard Marriott Center"
+      ],
+      "namedFor": {
+        "who": "J. Willard Marriott, the hotel founder who helped pay for it",
+        "sources": [
+          "https://ur.byu.edu/marriott-center"
+        ]
+      },
+      "kind": "building",
+      "cluster": "north-campus",
+      "pin": {
+        "lat": 40.254064,
+        "lng": -111.650259,
+        "radiusM": 45,
+        "status": "mapped",
+        "standAt": "On the walk west of the arena",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/83857518",
+          "url": "https://www.openstreetmap.org/way/83857518"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 1.3
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Getting in when there is no event",
+          "Game days and Tuesday mornings, when crowds arrive"
+        ],
+        "hazardFlags": [],
+        "notes": "Play it from outside. It is a huge building, so the pin is only one side of it."
+      },
+      "facts": [
+        {
+          "id": "roof-first",
+          "text": "The roof was built first, on the ground. Then 38 jacks lifted it 8 feet a day for two weeks, and the seats were dug out underneath.",
+          "sources": [
+            "https://magazine.byu.edu/article/center-of-it-all/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "roof-weight",
+          "text": "The steel in the roof weighs more than 2.5 million pounds and is held by 50,000 bolts.",
+          "sources": [
+            "https://magazine.byu.edu/article/center-of-it-all/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "loggins",
+          "text": "In 1983 Kenny Loggins fell seven feet off the dark stage just before his entrance and broke three ribs. He came back six weeks later and dedicated the show to his nurses.",
+          "sources": [
+            "https://magazine.byu.edu/article/center-of-it-all/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "steve-martin",
+          "text": "In 1976 the warm-up act for the Carpenters was a little-known comic with a banjo and balloon animals: Steve Martin.",
+          "sources": [
+            "https://magazine.byu.edu/article/center-of-it-all/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "long-beds",
+          "text": "It was planned with a resting room holding 15 beds, each seven feet long, for basketball players.",
+          "sources": [
+            "https://ur.byu.edu/marriott-center"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "The same page also puts 15 seven-foot beds in the newer annex next door."
+        },
+        {
+          "id": "door-count",
+          "text": "It opened with 72 sets of double doors.",
+          "sources": [
+            "https://magazine.byu.edu/article/center-of-it-all/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "They built the roof first and put the building under it.",
+          "basedOn": [
+            "roof-first"
+          ]
+        },
+        {
+          "text": "Kenny Loggins missed the stage. The nurses got the encore.",
+          "basedOn": [
+            "loggins"
+          ]
+        },
+        {
+          "text": "Somewhere in here there were beds for giants.",
+          "basedOn": [
+            "long-beds"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Blue tile and golden brick",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/center-of-it-all/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The sets of double doors along one side",
+          "action": "count",
+          "sources": [
+            "https://magazine.byu.edu/article/center-of-it-all/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "victory-bell",
+      "name": "Victory Bell",
+      "aliases": [
+        "Y Bell"
+      ],
+      "namedFor": null,
+      "kind": "monument",
+      "cluster": "north-campus",
+      "pin": {
+        "lat": 40.253473,
+        "lng": -111.650189,
+        "radiusM": 30,
+        "status": "mapped",
+        "standAt": "On the walk beside the bell's open arch",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/13793115288",
+          "url": "https://www.openstreetmap.org/node/13793115288"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU Athletics",
+            "url": "https://byucougars.com/the-victory-bell",
+            "method": "description",
+            "compared": "BYU Athletics puts it at the southwest corner of the Marriott Center; the mapped bell is 17 m from the building outline",
+            "disagreementM": null
+          }
+        ]
+      },
+      "access": {
+        "setting": "outdoors",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Ringing the bell",
+          "Home game nights, when it is in use"
+        ],
+        "hazardFlags": [],
+        "notes": "Outdoors, near a road."
+      },
+      "facts": [
+        {
+          "id": "stolen",
+          "text": "The bell was stolen in 1958. It turned up six months later in a field in Springville.",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "cracked",
+          "text": "In 1949 students celebrating a basketball win over Utah climbed the tower and beat the bell until it cracked.",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "fell",
+          "text": "In 1973, while ringing for the dedication of the Marriott Center, it fell and shattered. A university repairman welded it, and it kept its old tone.",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "quiet-bell",
+          "text": "The bell before this one was so quiet it could barely be heard outside its own building, so it was given to the Boy Scouts.",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "trailer",
+          "text": "For a while it rode on a trailer to away games. That made it easy to steal.",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "benches",
+          "text": "Steel beams from its old tower were turned into what BYU Athletics calls the strongest park benches in the region.",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "The page does not say exactly where the benches are."
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "This bell has been cracked, patched, kidnapped, dropped and welded, and it still works weekends.",
+          "basedOn": [
+            "cracked",
+            "stolen",
+            "fell"
+          ]
+        },
+        {
+          "text": "The thieves left it in a field.",
+          "basedOn": [
+            "stolen"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The bell in its open arch",
+          "action": "see",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Signs of the weld or the bronze patch",
+          "action": "see",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Arch stone that matches the arena's pillars",
+          "action": "see",
+          "sources": [
+            "https://byucougars.com/the-victory-bell"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "tanner-building",
+      "name": "N. Eldon Tanner Building",
+      "aliases": [
+        "TNRB"
+      ],
+      "namedFor": {
+        "who": "N. Eldon Tanner, a businessman and church leader nicknamed \"Mr. Integrity\"",
+        "sources": [
+          "https://ur.byu.edu/n-eldon-tanner-building"
+        ]
+      },
+      "kind": "building",
+      "cluster": "west-campus",
+      "pin": {
+        "lat": 40.250445,
+        "lng": -111.651824,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "On the walk east of the building",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/60110280",
+          "url": "https://www.openstreetmap.org/way/60110280"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 0.6
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Classrooms and offices"
+        ],
+        "hazardFlags": [],
+        "notes": "The pin is outdoors on the east side. Building hours were not confirmed."
+      },
+      "facts": [
+        {
+          "id": "diamond",
+          "text": "The business school stands on the old baseball diamond.",
+          "sources": [
+            "https://magazine.byu.edu/article/y-how-youve-changed/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "flags",
+          "text": "Flags from around the world hang inside for the students who have taken classes here.",
+          "sources": [
+            "https://ur.byu.edu/n-eldon-tanner-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "mr-integrity",
+          "text": "Tanner once oversaw a company that built a 2,000-mile pipeline across Canada.",
+          "sources": [
+            "https://ur.byu.edu/n-eldon-tanner-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "private-money",
+          "text": "It was the first building on campus paid for entirely by private gifts.",
+          "sources": [
+            "https://ur.byu.edu/n-eldon-tanner-building",
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27TNRB%27&outFields=Name,Description&returnGeometry=false&f=json"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "People used to steal bases here. Now they study accounting.",
+          "basedOn": [
+            "diamond"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "World flags in the tall atrium",
+          "action": "count",
+          "sources": [
+            "https://ur.byu.edu/n-eldon-tanner-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Seven stories around one open space",
+          "action": "count",
+          "sources": [
+            "https://ur.byu.edu/n-eldon-tanner-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "hinckley-center",
+      "name": "Gordon B. Hinckley Alumni and Visitors Center",
+      "aliases": [
+        "HC",
+        "Hinckley Center"
+      ],
+      "namedFor": {
+        "who": "Gordon B. Hinckley, fifteenth president of the Church, who broke the ground on his 96th birthday",
+        "sources": [
+          "https://ur.byu.edu/gordon-b-hinckley-alumni-visitors-center",
+          "https://magazine.byu.edu/article/100-years-on-temple-hill/"
+        ]
+      },
+      "kind": "building",
+      "cluster": "west-campus",
+      "pin": {
+        "lat": 40.251851,
+        "lng": -111.651573,
+        "radiusM": 30,
+        "status": "mapped",
+        "standAt": "At the main public door",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/3498983101",
+          "url": "https://www.openstreetmap.org/node/3498983101"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Main door",
+            "disagreementM": 1.1
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Private events"
+        ],
+        "hazardFlags": [
+          "near_traffic"
+        ],
+        "notes": "A road runs about 11 m from the door. An old article gave hours of weekdays 8 to 6 and Saturday 10 to 3; confirm before relying on them."
+      },
+      "facts": [
+        {
+          "id": "tiny-couple",
+          "text": "Inside is a 9-by-12-foot model of campus with 81 buildings and only two people. They are the couple who paid for it, holding hands where they left for their first date.",
+          "sources": [
+            "https://magazine.byu.edu/article/model-campus/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "The model is updated as campus changes, so 81 may be out of date."
+        },
+        {
+          "id": "race-to-finish",
+          "text": "The last 120 hours of construction ran round the clock, with tile laid at night and Persian rugs put down on floors that had just been mopped.",
+          "sources": [
+            "https://ur.byu.edu/gordon-b-hinckley-alumni-visitors-center"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "birthdays",
+          "text": "Ground was broken on Hinckley's 96th birthday, and it was dedicated on his 97th.",
+          "sources": [
+            "https://magazine.byu.edu/article/100-years-on-temple-hill/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "mini-trees",
+          "text": "The model has about 600 tiny trees and a tiny bell tower.",
+          "sources": [
+            "https://magazine.byu.edu/article/model-campus/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "A whole campus with only two people on it, and they are on a date.",
+          "basedOn": [
+            "tiny-couple"
+          ]
+        },
+        {
+          "text": "It was built from one birthday to the next.",
+          "basedOn": [
+            "birthdays"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The only two people in the campus model",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/model-campus/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The tiny Maeser statue in the model",
+          "action": "see",
+          "sources": [
+            "https://magazine.byu.edu/article/model-campus/"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "paleontology-museum",
+      "name": "BYU Museum of Paleontology",
+      "aliases": [
+        "MOP",
+        "Earth Science Museum"
+      ],
+      "namedFor": null,
+      "kind": "museum",
+      "cluster": "stadium",
+      "pin": {
+        "lat": 40.255933,
+        "lng": -111.657015,
+        "radiusM": 60,
+        "status": "mapped",
+        "standAt": "On the sidewalk south of the museum",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/83861539",
+          "url": "https://www.openstreetmap.org/way/83861539"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 2
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": {
+          "text": "Monday to Friday 9 am to 5 pm. Free.",
+          "sources": [
+            "https://geology.byu.edu/museum-information"
+          ],
+          "checked": "2026-12-31"
+        },
+        "sensitivity": "none",
+        "avoid": [
+          "Handling fossils that are not marked for touching",
+          "Crossing University Parkway between lights"
+        ],
+        "hazardFlags": [
+          "near_traffic",
+          "limited_hours"
+        ],
+        "notes": "The mapped walk is about 44 m from the building and a busy road is close. Move the pin to the front door after a walk. This place is well away from the other clusters."
+      },
+      "facts": [
+        {
+          "id": "stadium-bones",
+          "text": "For years the football stadium across the street had about 125 tons of dinosaur bones stored under it.",
+          "sources": [
+            "https://universe.byu.edu/1997/11/02/solved-campus-mysteries",
+            "https://geology.byu.edu/museum-information"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high",
+          "note": "The bones have since moved to the museum. The 125 tons is a 1997 figure."
+        },
+        {
+          "id": "dinosaur-jim",
+          "text": "The first curator, \"Dinosaur Jim\" Jensen, found an 8-foot shoulder blade in 1972. Its owner was named Supersaurus.",
+          "sources": [
+            "https://magazine.byu.edu/article/dinosaur-jim-jensen/"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "missionary-diggers",
+          "text": "Jensen liked to hire returned missionaries for his digs.",
+          "sources": [
+            "https://universe.byu.edu/campus/dinosaurs-in-provo-byu-museum-of-paleontology-turns-50"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "touch",
+          "text": "Visitors can touch real fossils.",
+          "sources": [
+            "https://geology.byu.edu/museum-information"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "found-as-boy",
+          "text": "The present curator got his start as a boy, when he found baby dinosaur fossils and showed them to Jensen.",
+          "sources": [
+            "https://universe.byu.edu/campus/dinosaurs-in-provo-byu-museum-of-paleontology-turns-50"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "Football fans spent years cheering on top of 125 tons of dinosaur.",
+          "basedOn": [
+            "stadium-bones"
+          ]
+        },
+        {
+          "text": "A boy showed Dinosaur Jim some baby bones, and ended up with his job.",
+          "basedOn": [
+            "found-as-boy"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The Allosaurus near the entrance",
+          "action": "see",
+          "sources": [
+            "https://universe.byu.edu/campus/dinosaurs-in-provo-byu-museum-of-paleontology-turns-50"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Real fossils you may touch",
+          "action": "see",
+          "sources": [
+            "https://geology.byu.edu/museum-information"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "engineering-building",
+      "name": "Engineering Building",
+      "aliases": [
+        "EB"
+      ],
+      "namedFor": null,
+      "kind": "building",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.246493,
+        "lng": -111.648318,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "On the walk outside the northeast doors",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/14212329853",
+          "url": "https://www.openstreetmap.org/node/14212329853"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Door nearest the pin",
+            "disagreementM": 3.8
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Labs and project rooms"
+        ],
+        "hazardFlags": [],
+        "notes": "The pin is outdoors. Building hours were not confirmed."
+      },
+      "facts": [
+        {
+          "id": "harveys",
+          "text": "The café inside, Harvey's, shares a name with Harvey Fletcher, the physicist whose engineering lab once stood nearby.",
+          "sources": [
+            "https://ur.byu.edu/engineering-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "The page gives both names but does not say outright that the café is named for him."
+        },
+        {
+          "id": "stereo",
+          "text": "Fletcher is called the father of stereophonic sound. He was the first to record stereo, and he helped develop the first working hearing aid.",
+          "sources": [
+            "https://ur.byu.edu/engineering-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "block-y",
+          "text": "As a student, Fletcher helped lay out the giant Y on the mountainside.",
+          "sources": [
+            "https://ur.byu.edu/engineering-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "sky-bridge",
+          "text": "A sky bridge joins it to the Clyde Building next door.",
+          "sources": [
+            "https://ur.byu.edu/engineering-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "The man who gave the world stereo also helped draw the Y on the mountain.",
+          "basedOn": [
+            "stereo",
+            "block-y"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The sky bridge to the Clyde Building",
+          "action": "see",
+          "sources": [
+            "https://ur.byu.edu/engineering-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "The Y on the mountain to the east",
+          "action": "see",
+          "sources": [
+            "https://ur.byu.edu/engineering-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "talmage-building",
+      "name": "James E. Talmage Building",
+      "aliases": [
+        "TMCB",
+        "Talmage Building"
+      ],
+      "namedFor": {
+        "who": "James E. Talmage, scientist and apostle, who received the academy's first college diploma",
+        "sources": [
+          "https://ur.byu.edu/james-e-talmage-building"
+        ]
+      },
+      "kind": "building",
+      "cluster": "library-quad",
+      "pin": {
+        "lat": 40.249492,
+        "lng": -111.651114,
+        "radiusM": 35,
+        "status": "mapped",
+        "standAt": "On the walk outside the northwest door",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "node/1614508765",
+          "url": "https://www.openstreetmap.org/node/1614508765"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, accessible doors",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/Doors/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Northwest door",
+            "disagreementM": 0.7
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "quiet_study",
+        "avoid": [
+          "Computer labs and offices"
+        ],
+        "hazardFlags": [],
+        "notes": "The pin is outdoors. The panda is in the lobby; building hours were not confirmed."
+      },
+      "facts": [
+        {
+          "id": "panda",
+          "text": "A giant statue of Po from Kung Fu Panda stands in the lobby.",
+          "sources": [
+            "https://universe.byu.edu/2017/08/25/8-fun-facts-you-didnt-know-about-byu-campus",
+            "https://ur.byu.edu/james-e-talmage-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "panda-maker",
+          "text": "Po was designed by a former BYU student, Jason Turner.",
+          "sources": [
+            "https://ur.byu.edu/james-e-talmage-building"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "It is unclear whether this means the film character or the statue."
+        },
+        {
+          "id": "earthquake",
+          "text": "It was the first building on campus designed to resist earthquakes, and nothing made of masonry may be added on top.",
+          "sources": [
+            "https://ur.byu.edu/james-e-talmage-building",
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27TMCB%27&outFields=Name,Description&returnGeometry=false&f=json"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "night-computers",
+          "text": "The computer area was built apart from the classrooms so the machines could run 24 hours a day.",
+          "sources": [
+            "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0/query?where=Acronym%3D%27TMCB%27&outFields=Name,Description&returnGeometry=false&f=json"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "A kung fu panda guards the math department.",
+          "basedOn": [
+            "panda"
+          ]
+        },
+        {
+          "text": "The computers had their own wing so they could stay up all night.",
+          "basedOn": [
+            "night-computers"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "Po the panda in the lobby",
+          "action": "see",
+          "sources": [
+            "https://universe.byu.edu/2017/08/25/8-fun-facts-you-didnt-know-about-byu-campus",
+            "https://ur.byu.edu/james-e-talmage-building"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    },
+    {
+      "id": "creamery-on-ninth",
+      "name": "BYU Creamery on Ninth East",
+      "aliases": [
+        "CONE",
+        "The Creamery"
+      ],
+      "namedFor": null,
+      "kind": "food",
+      "cluster": "east-campus",
+      "pin": {
+        "lat": 40.2506,
+        "lng": -111.644499,
+        "radiusM": 40,
+        "status": "mapped",
+        "standAt": "On the walk at the north side of the new building",
+        "source": {
+          "name": "OpenStreetMap",
+          "ref": "way/83863361",
+          "url": "https://www.openstreetmap.org/way/83863361"
+        },
+        "crossChecks": [
+          {
+            "source": "BYU campus map, building outlines",
+            "url": "https://services.arcgis.com/FvF9MZKp3JWPrSkg/arcgis/rest/services/BYU_Campus_Buildings/FeatureServer/0",
+            "method": "coordinates",
+            "compared": "Middle of the building outline",
+            "disagreementM": 4
+          }
+        ]
+      },
+      "access": {
+        "setting": "both",
+        "hours": null,
+        "sensitivity": "none",
+        "avoid": [
+          "Making players buy anything",
+          "Sunday play"
+        ],
+        "hazardFlags": [],
+        "notes": "New building, opened December 2025. Hours were not confirmed. It is a working grocery store with a busy parking lot."
+      },
+      "facts": [
+        {
+          "id": "widows-gift",
+          "text": "The first store here was Kent's Market. When it closed in 1999, the owner's widow left the building to the university.",
+          "sources": [
+            "https://universe.byu.edu/campus/an-ode-to-the-original-byu-creamery-on-ninth",
+            "https://dining.byu.edu/creameries/history-of-the-creameries"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "first-grocery",
+          "text": "When it opened in 2000 it was billed as the first full-service grocery store on any American college campus.",
+          "sources": [
+            "https://universe.byu.edu/campus/an-ode-to-the-original-byu-creamery-on-ninth"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "new-place",
+          "text": "The new building opened on December 4, 2025, two days after the old one closed.",
+          "sources": [
+            "https://news.byu.edu/announcements/new-byu-creamery-on-ninth-east-open",
+            "https://universe.byu.edu/campus/an-ode-to-the-original-byu-creamery-on-ninth"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "walk-up",
+          "text": "It has a walk-up window, with patio heaters for winter and misters for summer.",
+          "sources": [
+            "https://news.byu.edu/announcements/new-byu-creamery-on-ninth-east-open"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "graham-canyon",
+          "text": "The best-known flavor, Graham Canyon, is vanilla with graham cracker bits and honeycomb candy.",
+          "sources": [
+            "https://universe.byu.edu/2016/05/06/byu-creamery-has-rich-flavors-history"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "high"
+        },
+        {
+          "id": "cold-room",
+          "text": "The dairy lab that makes the ice cream keeps it in a giant freezer at 20 below zero Fahrenheit.",
+          "sources": [
+            "https://universe.byu.edu/2016/05/06/byu-creamery-has-rich-flavors-history"
+          ],
+          "checked": "2026-12-31",
+          "confidence": "medium",
+          "note": "From 2016."
+        }
+      ],
+      "oddDetails": [
+        {
+          "text": "A widow left the university a grocery store.",
+          "basedOn": [
+            "widows-gift"
+          ]
+        },
+        {
+          "text": "The canyon on the menu is made of crackers.",
+          "basedOn": [
+            "graham-canyon"
+          ]
+        }
+      ],
+      "visibleThings": [
+        {
+          "text": "The walk-up window",
+          "action": "see",
+          "sources": [
+            "https://news.byu.edu/announcements/new-byu-creamery-on-ninth-east-open"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        },
+        {
+          "text": "Heaters or misters on the covered patio",
+          "action": "see",
+          "sources": [
+            "https://news.byu.edu/announcements/new-byu-creamery-on-ninth-east-open"
+          ],
+          "checked": "2026-12-31",
+          "needsWalk": true
+        }
+      ]
+    }
+  ]
+}

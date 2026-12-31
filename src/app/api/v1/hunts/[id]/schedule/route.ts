@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
+import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { logger } from "@/lib/utils/logger";
 import { deliveryLocked } from "../../delivery-guard";
@@ -58,8 +59,7 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
 
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") throw new ApiError(400, "A schedule is required");

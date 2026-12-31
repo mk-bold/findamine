@@ -14,6 +14,9 @@ vi.mock("@/lib/supabase/server", async () => {
   const m = await import("@/__tests__/support/supabase-double");
   return { createSupabaseServiceClient: async () => m.current().client };
 });
+vi.mock("@/lib/hunts/builder-access", async () =>
+  (await import("@/__tests__/support/builder-access")).creatorsHaveAccess()
+);
 vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils/api-auth")>()),
   getAuthUser: async () => h.user,

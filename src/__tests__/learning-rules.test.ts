@@ -15,6 +15,9 @@ const { getAuthUser, huntRow, updateHunt } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/utils/origin", () => ({ assertTrustedOrigin: vi.fn() }));
+vi.mock("@/lib/hunts/builder-access", async () =>
+  (await import("@/__tests__/support/builder-access")).creatorsHaveAccess()
+);
 vi.mock("@/lib/utils/api-auth", async () => {
   const actual = await vi.importActual<typeof import("@/lib/utils/api-auth")>("@/lib/utils/api-auth");
   return { ...actual, getAuthUser };
@@ -107,7 +110,7 @@ describe("GET/PUT /api/v1/hunts/[id]/learning-rules", () => {
   });
 
   it("blocks non-owners from modifying hunt learning rules", async () => {
-    getAuthUser.mockResolvedValueOnce({ id: "p1", role: "player" });
+    getAuthUser.mockResolvedValueOnce({ id: "p1", role: "teacher" });
     huntRow.mockResolvedValueOnce({ data: { id: "h1", created_by: "teacher1", metadata: {} }, error: null });
 
     const res = await PUT(

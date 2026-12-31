@@ -1,15 +1,15 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { requireHuntBuilder } from "@/lib/hunts/builder-access";
 import {
   getAuthUser,
-  requireRole,
   errorResponse,
   ApiError,
 } from "@/lib/utils/api-auth";
 import type { AuthUser } from "@/lib/types/database";
 import type { UserRole } from "@/lib/types/enums";
 import { checkText, jsonStrings } from "@/lib/hunts/text-filter";
-import { CONTENT_BUILDER_ROLES, mayReadContentRow, ownOrLibraryFilter, readsAllContent } from "@/lib/hunts/content-access";
+import { mayReadContentRow, ownOrLibraryFilter, readsAllContent } from "@/lib/hunts/content-access";
 
 /** Most rows one list request returns. */
 const MAX_LIST_LIMIT = 200;
@@ -56,13 +56,12 @@ function pickFields(body: unknown, allowed: string[], user: AuthUser): Record<st
 }
 
 /**
- * Generic CRUD route factory for simple tables (tasks, primers, standards).
- * Reduces boilerplate across similar endpoints.
+ * Generic CRUD route factory for the tables stops are built from (tasks,
+ * primers). Every handler needs hunt building access (requireHuntBuilder).
  */
 export function createCrudHandlers(
   table: string,
   options: {
-    writeRoles?: UserRole[];
     allowedInsertFields: string[];
     ownerColumn?: string;
     /** Player-visible fields screened by the content filter on write. */
@@ -70,7 +69,6 @@ export function createCrudHandlers(
   }
 ) {
   const {
-    writeRoles = ["teacher", "hunt_creator", "admin", "researcher"],
     allowedInsertFields,
     ownerColumn = "created_by",
     textFields = [],
@@ -81,8 +79,7 @@ export function createCrudHandlers(
       // A builder's tool: these rows are what stops are made of (a task
       // carries its answer key), so players never list them, and a builder
       // lists the shared library and their own rows (lib/hunts/content-access).
-      const user = await getAuthUser(request);
-      requireRole(user, ...CONTENT_BUILDER_ROLES);
+      const user = await requireHuntBuilder(await getAuthUser(request));
 
       const { searchParams } = new URL(request.url);
       const library = searchParams.get("library");
@@ -114,8 +111,7 @@ export function createCrudHandlers(
 
   async function POST(request: NextRequest) {
     try {
-      const user = await getAuthUser(request);
-      requireRole(user, ...writeRoles);
+      const user = await requireHuntBuilder(await getAuthUser(request));
 
       const body = await request.json().catch(() => null);
       const supabase = await createSupabaseServiceClient();
@@ -146,7 +142,6 @@ export function createCrudHandlers(
 export function createItemHandlers(
   table: string,
   options: {
-    writeRoles?: UserRole[];
     allowedUpdateFields: string[];
     ownerColumn?: string;
     /** Player-visible fields screened by the content filter on write. */
@@ -154,7 +149,6 @@ export function createItemHandlers(
   }
 ) {
   const {
-    writeRoles = ["teacher", "hunt_creator", "admin", "researcher"],
     allowedUpdateFields,
     ownerColumn = "created_by",
     textFields = [],
@@ -191,8 +185,7 @@ export function createItemHandlers(
     { params }: { params: Promise<{ id: string }> }
   ) {
     try {
-      const user = await getAuthUser(request);
-      requireRole(user, ...CONTENT_BUILDER_ROLES);
+      const user = await requireHuntBuilder(await getAuthUser(request));
 
       const { id } = await params;
       const supabase = await createSupabaseServiceClient();
@@ -221,8 +214,7 @@ export function createItemHandlers(
   ) {
     try {
       const { id } = await params;
-      const user = await getAuthUser(request);
-      requireRole(user, ...writeRoles);
+      const user = await requireHuntBuilder(await getAuthUser(request));
 
       const body = await request.json().catch(() => null);
       const supabase = await createSupabaseServiceClient();
@@ -257,8 +249,7 @@ export function createItemHandlers(
   ) {
     try {
       const { id } = await params;
-      const user = await getAuthUser(request);
-      requireRole(user, ...writeRoles);
+      const user = await requireHuntBuilder(await getAuthUser(request));
 
       const supabase = await createSupabaseServiceClient();
 

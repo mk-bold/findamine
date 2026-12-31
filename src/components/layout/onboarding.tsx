@@ -31,6 +31,10 @@ import { useTourAnchor } from "./use-tour-anchor";
 
 interface OnboardingProps {
   role?: string;
+  /** Hunt building access. Without it a teacher or creator gets the player tour. */
+  canBuildHunts?: boolean;
+  /** Whether they have the My Hunts tab, so the tour can point at it. */
+  showsMyHunts?: boolean;
   /** Signed-in user's id. Optional: resolved from the browser session when absent. */
   userId?: string;
 }
@@ -142,7 +146,7 @@ function currentLocation(pathname: string): string {
  * the part being described. Shown once per user (server milestone), replayable
  * from Settings.
  */
-export default function Onboarding({ role, userId }: OnboardingProps) {
+export default function Onboarding({ role, canBuildHunts = false, showsMyHunts = false, userId }: OnboardingProps) {
   const router = useRouter();
   const pathname = usePathname();
   const reducedMotion = useReducedMotion();
@@ -170,11 +174,15 @@ export default function Onboarding({ role, userId }: OnboardingProps) {
   );
   const visible = show && !blocked;
 
-  const steps = stepsForUser(role, tabsFor(role ? { role } : null).map((t) => t.icon));
+  const tourRole = canBuildHunts ? role : undefined;
+  const steps = stepsForUser(
+    tourRole,
+    tabsFor(role ? { role, shows_my_hunts: showsMyHunts } : null).map((t) => t.icon)
+  );
   const index = clampStep(step, steps.length);
   const current = steps[index];
-  const destination = onboardingDestination(role);
-  const finalCta = finalCtaLabel(role);
+  const destination = onboardingDestination(tourRole);
+  const finalCta = finalCtaLabel(tourRole);
   const { rect, settled } = useTourAnchor(current?.anchor, `${index}:${current?.id}`, visible);
   const stepId = current?.id;
   const total = steps.length;

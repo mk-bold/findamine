@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { getHuntBuilderAccess, requireHuntBuilder } from "@/lib/hunts/builder-access";
 import {
   getAuthUser,
-  requireRole,
   errorResponse,
   ApiError,
 } from "@/lib/utils/api-auth";
@@ -78,9 +78,10 @@ export async function GET(
     }
     // The editor shows clue delivery (and, for study hunts, the stop list)
     // read-only once locked, and the study toggle to admins/researchers only.
-    const [has_play_sessions, metadata, stopHoldsRes] = await Promise.all([
+    const [has_play_sessions, metadata, builderAccess, stopHoldsRes] = await Promise.all([
       huntHasPlaySessions(supabase, hunt.id, ROUTE),
       fullDeliveryMetadata(supabase, hunt, ROUTE),
+      getHuntBuilderAccess(user),
       supabase
         .from("stop_safety_holds")
         .select("find_id, reason, held_at, appeal_note, appealed_at")
@@ -109,6 +110,9 @@ export async function GET(
         // A locked scheduled hunt freezes its stops too (issue #14).
         stops_frozen: stopsFrozen({ locked: delivery_locked, metadata }) || (delivery_locked && isScheduledHunt(hunt as HuntWindowSource)),
         viewer_can_set_study_hunt: isReviewer(user.role),
+        // False once building access is revoked: the owner can still view,
+        // unpublish and delete the hunt, and the page hides the rest.
+        viewer_can_build: builderAccess.canBuild,
       },
     });
   } catch (error) {
@@ -122,8 +126,7 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    const user = await requireHuntBuilder(await getAuthUser(request));
 
     const body = await request.json();
     const supabase = await createSupabaseServiceClient();
@@ -263,8 +266,10 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+    // No building access needed: whoever made a hunt can always take it down,
+    // also after their access was revoked. Ownership is checked below.
     const user = await getAuthUser(request);
-    requireRole(user, "teacher", "hunt_creator", "admin", "researcher");
+    if (!user) throw new ApiError(401, "Not authenticated");
 
     const supabase = await createSupabaseServiceClient();
 

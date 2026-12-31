@@ -14,6 +14,8 @@
  * Pure: no I/O, unit tested directly.
  */
 
+import { BUILDER_GRANTABLE_ROLES, BUILDER_STAFF_ROLES } from "@/lib/hunts/builder-rules";
+
 export type UploadPurpose = "hunt_media" | "avatar" | "capture";
 
 export interface UploadPolicy {
@@ -50,8 +52,8 @@ const VIDEO_TYPES = {
 
 /** Everyone who signs up themselves. Children (COPPA) never upload media. */
 const NON_CHILD_ROLES = ["teen", "adult", "parent", "teacher", "hunt_creator", "admin", "researcher"] as const;
-/** Roles that may create hunts (matches POST /api/v1/hunts). */
-export const HUNT_MEDIA_ROLES = ["teacher", "hunt_creator", "admin", "researcher"] as const;
+/** Roles that can hold hunt building access. The route checks the access itself (requireHuntBuilder). */
+export const HUNT_MEDIA_ROLES = [...BUILDER_GRANTABLE_ROLES, ...BUILDER_STAFF_ROLES] as const;
 /** Roles that may attach media to a hunt they did not create. */
 export const HUNT_MEDIA_STAFF_ROLES = ["admin", "researcher"] as const;
 

@@ -27,6 +27,9 @@ vi.mock("@/lib/supabase/server", async () => {
   const m = await import("@/__tests__/support/supabase-double");
   return { createSupabaseServiceClient: async () => m.current().client };
 });
+vi.mock("@/lib/hunts/builder-access", async () =>
+  (await import("@/__tests__/support/builder-access")).creatorsHaveAccess()
+);
 vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils/api-auth")>()),
   getAuthUser: async () => h.user,
@@ -89,11 +92,15 @@ describe("gate decision", () => {
     expect(needsTermsReaccept({ role: "child", requiredVersion: "2027-01-15", latestTermsVersion: null })).toBe(false);
   });
 
-  it("asks creators for the creator agreement once, never admins, researchers or players", () => {
+  it("asks everyone who can hold building access for the creator agreement once, never staff or minors", () => {
+    for (const role of ["adult", "parent"]) {
+      expect(needsCreatorAgreement(role, null)).toBe(true);
+      expect(needsCreatorAgreement(role, CREATOR_AGREEMENT_VERSION)).toBe(false);
+    }
     expect(needsCreatorAgreement("teacher", null)).toBe(true);
     expect(needsCreatorAgreement("hunt_creator", "2026-01-01")).toBe(true);
     expect(needsCreatorAgreement("teacher", CREATOR_AGREEMENT_VERSION)).toBe(false);
-    for (const role of ["admin", "researcher", "adult", "teen", "child"]) {
+    for (const role of ["admin", "researcher", "teen", "child"]) {
       expect(needsCreatorAgreement(role, null)).toBe(false);
     }
   });
