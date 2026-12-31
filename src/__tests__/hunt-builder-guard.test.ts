@@ -174,6 +174,7 @@ const GUARDED: [string, string][] = [
   ["hunts/[id]/learning-rules", "PUT"],
   ["hunts/[id]/appeal", "POST"],
   ["hunts/[id]/finds", "POST"],
+  ["hunts/[id]/finds/order", "PUT"],
   ["hunts/[id]/finds/[findId]", "PUT"],
   ["hunts/[id]/finds/[findId]", "DELETE"],
   ["locations", "GET"],

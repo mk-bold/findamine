@@ -1,10 +1,13 @@
 import NewHuntForm from "@/components/hunts/new-hunt-form";
+import StartHunt from "@/components/hunts/workspace/start-hunt";
 import CreatorAgreementGate from "@/components/hunts/creator-agreement";
 import BuilderInvite from "@/components/hunts/builder-invite";
 import { getViewerRow, type ViewerRow } from "@/lib/auth/viewer";
 import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 import { BUILDER_INVITE_PARAM } from "@/lib/hunts/builder-rules";
 import { getViewerBuilderAccess } from "@/lib/hunts/viewer-builder-access";
+import { recentDrafts } from "@/lib/hunts/workspace/drafts";
+import { huntWorkspaceEnabled } from "@/lib/hunts/workspace/flag";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { latestAcceptance } from "@/lib/legal/records";
 import { needsCreatorAgreement } from "@/lib/legal/requirements";
@@ -53,6 +56,16 @@ export default async function NewHuntPage({
   // Shared with the (app) layout's lookup for this request: no extra query.
   const viewer = await getViewerRow();
   const agreementRequired = await creatorAgreementRequired(viewer);
+
+  // The new builder's place-first start. The full form (presets, "Build with
+  // AI") stays one link away.
+  if (huntWorkspaceEnabled() && viewer && (await searchParams).form !== "full") {
+    return (
+      <CreatorAgreementGate required={agreementRequired}>
+        <StartHunt drafts={await recentDrafts(await createSupabaseServiceClient(), viewer.id)} />
+      </CreatorAgreementGate>
+    );
+  }
 
   // "Build with AI" is offered only to accounts the gate allows; POST
   // /api/v1/ai/recommend-hunt enforces the same rule.

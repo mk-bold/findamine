@@ -23,6 +23,8 @@ import { NAVIGATION_HELP_LABELS, readNavigationHelp } from "@/lib/play/navigatio
 import { DifficultySettings } from "@/components/hunts/difficulty-settings";
 import { CREATOR_GUIDELINES_PATH } from "@/lib/constants/legal";
 import { HAZARD_LABELS, normalizeHazardFlags } from "@/lib/safety/hazards";
+import { useClientFlags } from "@/lib/features/client-flags";
+import { workspacePath } from "@/lib/hunts/workspace/defaults";
 
 interface HuntDetail {
   id: string;
@@ -100,6 +102,7 @@ type EditorState = { mode: "closed" } | { mode: "add" } | { mode: "edit"; find: 
 export default function HuntDetailPage() {
   const { id } = useParams();
   const router = useRouter();
+  const flags = useClientFlags();
 
   const [hunt, setHunt] = useState<HuntDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -413,6 +416,11 @@ export default function HuntDetailPage() {
         </div>
 
         <div className="flex gap-2 flex-wrap">
+          {flags.huntWorkspace && canEdit && (
+            <Link href={workspacePath(hunt.id)} className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+              Open in the builder
+            </Link>
+          )}
           {(canBuild || !isDraft) && <button
             onClick={() => handlePublish()}
             disabled={actionLoading}

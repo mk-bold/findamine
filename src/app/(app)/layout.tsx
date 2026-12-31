@@ -19,6 +19,7 @@ import type { AgeBand } from "@/lib/themes/tokens";
 import { bandForUser } from "@/lib/utils/age-band";
 import { LOOK_COOKIE, isLooksEnabled, resolveLook } from "@/lib/themes/looks";
 import { ClientFlagsProvider } from "@/lib/features/client-flags";
+import { huntWorkspaceEnabled } from "@/lib/hunts/workspace/flag";
 import { isJournalEnabled } from "@/lib/journal/entry";
 import { researchEligibility } from "@/lib/utils/research-eligibility";
 import { applyNonParticipantDefaults } from "@/lib/services/non-participant-defaults";
@@ -199,7 +200,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
       {/* Release flags for entry points only; each feature checks its own flag. */}
-      <ClientFlagsProvider flags={{ journal: isJournalEnabled() }}>
+      <ClientFlagsProvider flags={{ journal: isJournalEnabled(), huntWorkspace: huntWorkspaceEnabled() }}>
         <AppChrome user={profile ? { role: profile.role, shows_my_hunts: myHunts } : null}>
           {children}
           {adsEligible && profile && <SponsoredCard eligible={adsEligible} seed={profile.id} />}
