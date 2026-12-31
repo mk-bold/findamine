@@ -10,9 +10,11 @@ import { createContext, useContext, type ReactNode } from "react";
 export interface ClientFlags {
   /** The discovery journal (FINDAMINE_JOURNAL_ENABLED). */
   journal: boolean;
+  /** Groups (FINDAMINE_GROUPS_ENABLED). */
+  groups: boolean;
 }
 
-const OFF: ClientFlags = { journal: false };
+const OFF: ClientFlags = { journal: false, groups: false };
 
 const ClientFlagsContext = createContext<ClientFlags>(OFF);
 

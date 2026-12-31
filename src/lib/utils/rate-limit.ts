@@ -13,11 +13,14 @@ import { USE_UPSTASH, getUpstashRedis } from "./upstash";
  * in-memory (per instance) instead of failing.
  */
 
+/** All a limiter reads. A page has no NextRequest: pass `{ headers: await headers() }`. */
+type HasHeaders = Pick<NextRequest, "headers">;
+
 /**
  * The caller's IP: the first hop of x-forwarded-for, which Vercel's edge sets
  * itself (a client-sent value is not passed through), else x-real-ip.
  */
-export function getClientIp(request: NextRequest): string {
+export function getClientIp(request: HasHeaders): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (forwarded) return forwarded;
   return request.headers.get("x-real-ip")?.trim() || "unknown";
@@ -33,7 +36,7 @@ function fingerprint(value: string): string {
  * session (getAuthUser). An unverified cookie or token is never read here, so
  * sending a made-up one cannot mint a fresh bucket.
  */
-function ipKey(request: NextRequest): string {
+function ipKey(request: HasHeaders): string {
   return `ip:${hashIp(getClientIp(request))}`;
 }
 
@@ -102,7 +105,7 @@ export interface RateLimiter {
    * Pass the user id whenever the route has one: the IP bucket alone is a
    * loose ceiling sized for a whole class behind one campus NAT.
    */
-  check(request: NextRequest, userId?: string | null): Promise<void>;
+  check(request: HasHeaders, userId?: string | null): Promise<void>;
   /** Count one request against an explicit key, e.g. an email fingerprint. */
   checkKey(key: string): Promise<void>;
 }
@@ -207,7 +210,7 @@ function createRateLimiter(opts: {
       : createBucket(opts.max * (opts.ipShare ?? DEFAULT_IP_SHARE), opts.windowMs, `${opts.prefix}:ip`);
 
   return {
-    async check(request: NextRequest, userId?: string | null): Promise<void> {
+    async check(request: HasHeaders, userId?: string | null): Promise<void> {
       // The two buckets are independent counters: consume them concurrently.
       // allSettled so both are always counted; the IP bucket's error wins,
       // matching the old IP-then-user order.
@@ -302,6 +305,19 @@ export const consentVerifyLimiter = createRateLimiter({
   prefix: "consent-verify",
   keyBy: "ip",
 });
+
+/**
+ * Group invite codes looked up or used, per IP, signed in or not. The codes
+ * are 128 random bits, so this is a ceiling against floods, sized (like
+ * sign-in) for a lecture hall opening the same link.
+ */
+export const groupInviteLimiter = createRateLimiter({
+  max: 300,
+  windowMs: 10 * 60 * 1000,
+  prefix: "group-invite",
+  keyBy: "ip",
+});
+
 export const aiLimiter = createRateLimiter({
   max: 20,
   windowMs: 60 * 1000, // 20 requests per minute per user

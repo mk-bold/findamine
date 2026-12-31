@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/support/supabase-double";
 
@@ -28,7 +28,7 @@ vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
 }));
 vi.mock("@/lib/utils/rate-limit", () => {
   const limiter = (name: string) => ({ check: async () => void h.limited.push(name) });
-  return { socialLimiter: limiter("write"), generalLimiter: limiter("read") };
+  return { socialLimiter: limiter("write"), generalLimiter: limiter("read"), groupInviteLimiter: limiter("invite") };
 });
 
 import { GET as listGroups, POST as create } from "@/app/api/v1/groups/route";
@@ -63,6 +63,7 @@ const member = (group: string, userId: string, role: string, extra: Row = {}): R
 });
 
 beforeEach(() => {
+  vi.stubEnv("FINDAMINE_GROUPS_ENABLED", "1");
   h.user = { id: ME, role: "adult" };
   h.limited = [];
   calls = [];
@@ -101,6 +102,8 @@ beforeEach(() => {
   );
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 function req(method: string, body?: unknown, headers: Record<string, string> = {}): NextRequest {
   return new NextRequest("http://localhost/api/v1/groups", {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body),
@@ -123,6 +126,16 @@ const ROUTES: [string, (headers?: Record<string, string>) => Promise<Response>][
 const WRITES = ROUTES.slice(2);
 
 describe("the door, on every route", () => {
+  it.each(ROUTES)("%s: is not found unless the switch is exactly 1", async (_name, call) => {
+    for (const value of ["", "0", "true"]) {
+      vi.stubEnv("FINDAMINE_GROUPS_ENABLED", value);
+      const res = await call();
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "Not found" });
+    }
+    expect(calls).toEqual([]);
+  });
+
   it.each(ROUTES)("%s: signed-out visitors get 401", async (_name, call) => {
     h.user = null;
     expect((await call()).status).toBe(401);
@@ -201,7 +214,7 @@ describe("writes", () => {
   });
 });
 
-describe("joinGroup (for #58; no route)", () => {
+describe("joinGroup (no route)", () => {
   it("passes when the invite was made, and null when there is none", async () => {
     const supabase = await createSupabaseServiceClient();
     await joinGroup(supabase, GROUP, ADA);

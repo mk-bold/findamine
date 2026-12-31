@@ -9,6 +9,7 @@ It builds on Windows. You don't need a Mac.
 - **No push notifications yet.** Android push needs Firebase (a `google-services.json` file plus an FCM sender on the server). Without it, registering for push crashes the app. So `@capacitor/push-notifications` is left out of the Android build (`android.includePlugins` in `capacitor.config.ts`), and `pushSupported()` in `src/lib/native/push.ts` hides the Settings toggle on Android.
 - **Status bar.** Capacitor 8's built-in SystemBars handles Android's edge-to-edge screen and the safe-area insets the site already pads for (`plugins.SystemBars`). The `@capacitor/status-bar` plugin is left out of Android because its overlay mode fights that.
 - **Camera.** The camera plugin hands off to the phone's camera app, so the app declares no `CAMERA` permission. Location is foreground only. The microphone (`RECORD_AUDIO`) is for spoken challenge answers.
+- **Invite links.** Group invites (`https://findamine.app/join/...`) open in the app through Android App Links. This needs a build that has the `autoVerify` filter in `AndroidManifest.xml`, and `ANDROID_APP_CERT_SHA256` set on the Vercel Production environment to the SHA-256 fingerprint of the **app signing key** (Play Console > App integrity, not the upload key). The site then serves `/.well-known/assetlinks.json` (`src/lib/native/android-app-links.ts`). Until then the links open in the browser.
 
 ## Build a release bundle
 
