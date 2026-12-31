@@ -35,6 +35,7 @@ import { loadGroupAudience } from "@/lib/groups/audience";
 import { buildGroupBoard, type GroupBoard, type GroupScore } from "@/lib/groups/board";
 import type { GroupMemberView } from "@/lib/groups/read";
 import { agreeToGroupSharing } from "@/lib/groups/sharing";
+import { GROUPS_STUDY_MESSAGE } from "@/lib/groups/invite-rules";
 import { GROUP_SHARING_VERSION } from "@/lib/groups/sharing-notice";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { resolveLeaderboardVisibility } from "@/lib/utils/leaderboard-visibility";
@@ -46,6 +47,7 @@ const [ME, ADA, BO, CY, GONE] = [1, 2, 3, 4, 5].map(id);
 const [GROUP, SOLO, OTHER, NEW] = [101, 102, 103, 104].map(id);
 
 let db: SupabaseDouble;
+let inStudy: string[];
 
 const person = (userId: string, name: string): Row => ({
   id: userId, role: "adult", display_name: name, avatar_url: `${name}.png`, date_of_birth: null, deleted_at: null,
@@ -61,6 +63,7 @@ beforeEach(() => {
   vi.stubEnv("FINDAMINE_GROUPS_ENABLED", "1");
   h.user = { id: ME, role: "adult" };
   h.limited = [];
+  inStudy = [];
   db = installDouble(
     {
       users: [person(ME, "Me"), person(ADA, "Ada"), person(BO, "Bo"), person(CY, "Cy"), person(GONE, "Gone")],
@@ -96,6 +99,9 @@ beforeEach(() => {
           agree(args.p_actor_id as string, args.p_group_id as string, args.p_version as string);
           return args.p_version;
         },
+        // The rule itself is SQL, tested by scripts/verify-group-study-pause.sh.
+        users_in_running_study: (args) =>
+          (args.p_user_ids as string[]).filter((u) => inStudy.includes(u)).map((user_id) => ({ user_id })),
         get_finished_hunt_counts: (args) =>
           (args.p_user_ids as string[]).flatMap((userId) => {
             const hunts = new Set(db.where("play_sessions", (s) => s.user_id === userId).map((s) => s.hunt_id));
@@ -391,6 +397,53 @@ describe("agreeing to share with a group", () => {
       await expect(agreeToGroupSharing(supabase, GROUP, ADA, version)).rejects.toMatchObject({ statusCode: 400 });
     }
     expect(db.table("group_sharing_agreements")).toEqual([]);
+  });
+});
+
+describe("someone in a running study", () => {
+  it("is turned away from every group route, with its own message", async () => {
+    inStudy = [ME];
+    for (const res of [
+      await listGroups(req()), await readGroup(req(), at(GROUP)), await readSetting(req(), at(GROUP)),
+      await changeSetting(req("PATCH", { board_visibility: "hidden" }), at(GROUP)),
+      await createGroup(req("POST", { name: "Crew", sharing_version: GROUP_SHARING_VERSION })),
+    ]) {
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: GROUPS_STUDY_MESSAGE });
+    }
+    expect(GROUPS_STUDY_MESSAGE).not.toMatch(/condition|setting|privacy|18|adult/i);
+    await expect(board(ME, SCORES)).rejects.toMatchObject({ statusCode: 404 });
+    // An under-18 account hears only the adult rule.
+    h.user = { id: ME, role: "teen" };
+    expect((await (await listGroups(req())).json()).error).not.toBe(GROUPS_STUDY_MESSAGE);
+  });
+
+  it("is seen by nobody, the owner included, exactly as if they had left, until the study ends", async () => {
+    for (const u of [ME, ADA, BO, CY]) agree(u);
+    const seenBy = async (viewer: string) => {
+      const { count, members } = await memberList(viewer);
+      const { groups } = await (await listGroups(req())).json();
+      return [count, [...members.values()], groups.find((g: Row) => g.id === GROUP).member_count, await board(viewer, SCORES)];
+    };
+    const everyone = async () => [await seenBy(ME), await seenBy(ADA)];
+    const before = await everyone();
+    const mine = db.where("group_members", (m) => m.group_id === GROUP && m.user_id === BO)[0];
+    mine.status = "left";
+    const left = await everyone();
+    mine.status = "active";
+    inStudy = [BO];
+    expect(await everyone()).toEqual(left);
+    expect(JSON.stringify(left)).not.toContain(BO);
+    inStudy = [];
+    expect(await everyone()).toEqual(before);
+  });
+
+  it("leaves the group working when it is the owner", async () => {
+    inStudy = [ADA];
+    const { count, members } = await memberList(ME);
+    expect(count).toBe(3);
+    expect(members.has(ADA)).toBe(false);
+    expect((await board(ME, SCORES)).entries[0]).toMatchObject({ user_id: BO, rank: 1 });
   });
 });
 

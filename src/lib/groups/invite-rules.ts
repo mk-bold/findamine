@@ -14,7 +14,8 @@ export type InviteProblem =
   | "full"
   | "already_member"
   | "removed"
-  | "not_eligible";
+  | "not_eligible"
+  | "in_study";
 
 export interface InvitePreview {
   state: InviteState;
@@ -23,6 +24,10 @@ export interface InvitePreview {
   /** The inviter's name, when this visitor may see it. */
   invited_by: string | null;
 }
+
+/** Says why, and nothing about the study beyond what a participant knows. */
+export const GROUPS_STUDY_MESSAGE =
+  "Groups aren't available while you're taking part in a research study. You can use them once the study ends.";
 
 export const INVITE_PROBLEMS: Readonly<
   Record<InviteProblem, { status: number; title: string; message: string }>
@@ -66,6 +71,11 @@ export const INVITE_PROBLEMS: Readonly<
     status: 403,
     title: "Groups are for adults",
     message: "Groups are only available to adult accounts (18 and older).",
+  },
+  in_study: {
+    status: 403,
+    title: "Groups aren't available right now",
+    message: GROUPS_STUDY_MESSAGE,
   },
 };
 

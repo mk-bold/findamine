@@ -1,5 +1,6 @@
 /**
- * Who may use groups (issue #57): adults only.
+ * Who may use groups (issue #57): adults only, and nobody who is in a running
+ * study (see study-pause.ts).
  *
  * The roles are an allowlist, so a role added later is kept out until someone
  * decides it belongs. They are every role that only adults hold: sign-up asks
@@ -15,6 +16,8 @@ import type { UserRole } from "@/lib/types/enums";
 import { ApiError } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { ageInYears } from "@/lib/utils/registration";
+import { GROUPS_STUDY_MESSAGE } from "./invite-rules";
+import { pausedByStudy } from "./study-pause";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -61,4 +64,5 @@ export async function assertCanUseGroups(
   if (!canUseGroups({ ...user, date_of_birth: data.date_of_birth as string | null })) {
     throw new ApiError(403, GROUPS_ADULTS_ONLY_MESSAGE);
   }
+  if ((await pausedByStudy(supabase, [user.id])).size > 0) throw new ApiError(403, GROUPS_STUDY_MESSAGE);
 }

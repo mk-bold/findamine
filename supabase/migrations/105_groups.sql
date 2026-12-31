@@ -6,6 +6,11 @@
 --   * Adults only. An account may use groups when its role is on the allowlist
 --     in private.is_group_adult and nothing on file says it is under 18. A
 --     child, a teen, or a role added later is refused until it is listed.
+--   * Nobody in a running study (private.in_running_study). Their access is
+--     paused, not ended: memberships, roles and ownership stay as they are,
+--     they can do nothing, and no other member can see them. All of it comes
+--     back when the study is completed or they withdraw, with no change here.
+--     Study tables are only read.
 --   * Only active members can read a group or its members. No public read, no
 --     directory, and no staff exception.
 --   * At most 50 active members, also when two people join at once: every new
@@ -28,7 +33,7 @@
 -- in section 4 then deletes the person's memberships in the same transaction
 -- and hands over any group they owned.
 --
--- Needs 066/072/076 (private.user_id, private.is_blocked_between).
+-- Needs 004 (studies) and 066/072/076 (private.user_id, private.is_blocked_between).
 -- Old code ignores these tables. Safe to run more than once.
 -- Rollback at the end of the file.
 
@@ -113,7 +118,37 @@ as $$
   );
 $$;
 
--- An adult whose account is also in good standing.
+-- Enrolled, not withdrawn, in a study that is still going. Until a protocol
+-- covers groups, these people are kept out of them: a group shows its members
+-- things their assigned condition may hide.
+create or replace function private.in_running_study(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.study_enrollments e
+    join public.treatment_studies s on s.id = e.study_id
+    where e.user_id = p_user_id
+      and e.withdrawn_at is null
+      and s.status in ('active', 'paused')
+  );
+$$;
+
+-- The same for many people, for the API. Service role only.
+create or replace function public.users_in_running_study(p_user_ids uuid[])
+returns table (user_id uuid)
+language sql
+stable
+set search_path = ''
+as $$
+  select u.id from (select distinct unnest(p_user_ids) as id) u where private.in_running_study(u.id);
+$$;
+
+-- An adult whose account is in good standing and who is not in a running study.
 create or replace function private.can_use_groups(p_user_id uuid)
 returns boolean
 language sql
@@ -122,7 +157,28 @@ security definer
 set search_path = ''
 as $$
   select private.is_group_adult(p_user_id)
-    and exists (select 1 from public.users u where u.id = p_user_id and u.status = 'active');
+    and exists (select 1 from public.users u where u.id = p_user_id and u.status = 'active')
+    and not private.in_running_study(p_user_id);
+$$;
+
+-- Refuses anyone who may not use groups. Only someone who could otherwise use
+-- them is told that the study is why.
+create or replace function private.assert_can_use_groups(p_user_id uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if private.can_use_groups(p_user_id) then
+    return;
+  end if;
+  if private.is_group_adult(p_user_id) and private.in_running_study(p_user_id) then
+    raise exception 'group_paused_for_study' using errcode = 'P0001';
+  end if;
+  raise exception 'group_not_eligible' using errcode = 'P0001';
+end;
 $$;
 
 -- The signed-in caller is an active, eligible member. SECURITY DEFINER so the
@@ -142,6 +198,26 @@ as $$
   ) and private.can_use_groups(private.user_id());
 $$;
 
+-- Someone the signed-in caller may know is in a group with them. Answers only
+-- about the caller's own groups, so it can't be used to ask who is in a study.
+create or replace function private.is_seen_in_group(p_group_id uuid, p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_group_member(p_group_id) and not private.in_running_study(p_user_id);
+$$;
+
+revoke all on function private.in_running_study(uuid) from public, anon, authenticated;
+revoke all on function public.users_in_running_study(uuid[]) from public, anon, authenticated;
+revoke all on function private.assert_can_use_groups(uuid) from public, anon, authenticated;
+revoke all on function private.is_seen_in_group(uuid, uuid) from public, anon;
+grant execute on function private.in_running_study(uuid) to service_role;
+grant execute on function public.users_in_running_study(uuid[]) to service_role;
+grant execute on function private.assert_can_use_groups(uuid) to service_role;
+grant execute on function private.is_seen_in_group(uuid, uuid) to authenticated, service_role;
 revoke all on function private.is_group_adult(uuid) from public, anon, authenticated;
 revoke all on function private.can_use_groups(uuid) from public, anon, authenticated;
 revoke all on function private.is_group_member(uuid) from public, anon;
@@ -162,13 +238,14 @@ create policy "groups_select_member" on public.groups
   using (private.is_group_member(id));
 
 -- Current members only: who left or was removed is not shown to the group.
--- Someone the viewer blocked, or who blocked them, is left out.
+-- Someone the viewer blocked, or who blocked them, is left out, and so is
+-- anyone in a running study.
 drop policy if exists "group_members_select_member" on public.group_members;
 create policy "group_members_select_member" on public.group_members
   for select to authenticated
   using (
     status = 'active'
-    and private.is_group_member(group_id)
+    and private.is_seen_in_group(group_id, user_id)
     and not private.is_blocked_between(user_id, (select private.user_id()))
   );
 
@@ -201,9 +278,7 @@ begin
   -- The share lock makes a join and an account deletion take turns, so a join
   -- in flight cannot leave a membership behind for a deleted account.
   perform 1 from public.users where id = new.user_id for share;
-  if not private.can_use_groups(new.user_id) then
-    raise exception 'group_not_eligible' using errcode = 'P0001';
-  end if;
+  perform private.assert_can_use_groups(new.user_id);
 
   select status into v_status from public.groups where id = new.group_id for update;
   if not found then
@@ -269,8 +344,9 @@ create constraint trigger group_members_have_owner
 -- ── 4. Accounts that are deleted or stop being adults ──────────
 
 -- Ends every active membership of the account. A group it owned goes to the
--- longest-standing moderator, else the longest-standing member who may use
--- groups; with nobody left it is archived.
+-- longest-standing moderator, else the longest-standing member, among those who
+-- may use groups. Someone paused by a study inherits only when nobody else can:
+-- the group is theirs when they return. With nobody left it is archived.
 create or replace function private.release_group_memberships(p_user_id uuid)
 returns void
 language plpgsql
@@ -300,8 +376,9 @@ begin
 
     select m.id into v_heir
       from public.group_members m
-      where m.group_id = v_group_id and m.status = 'active' and private.can_use_groups(m.user_id)
-      order by (m.role = 'moderator') desc, m.joined_at, m.id
+      where m.group_id = v_group_id and m.status = 'active' and private.is_group_adult(m.user_id)
+        and exists (select 1 from public.users u where u.id = m.user_id and u.status = 'active')
+      order by private.in_running_study(m.user_id), (m.role = 'moderator') desc, m.joined_at, m.id
       limit 1;
     if found then
       update public.group_members m set role = 'owner' where m.id = v_heir;
@@ -369,9 +446,7 @@ declare
   v_role text;
 begin
   perform 1 from public.users where id = p_actor_id for share;
-  if not private.can_use_groups(p_actor_id) then
-    raise exception 'group_not_eligible' using errcode = 'P0001';
-  end if;
+  perform private.assert_can_use_groups(p_actor_id);
   perform 1 from public.groups where id = p_group_id for update;
   select m.role into v_role from public.group_members m
     where m.group_id = p_group_id and m.user_id = p_actor_id and m.status = 'active';
@@ -394,9 +469,7 @@ declare
   v_group public.groups;
 begin
   perform 1 from public.users where id = p_owner_id for share;
-  if not private.can_use_groups(p_owner_id) then
-    raise exception 'group_not_eligible' using errcode = 'P0001';
-  end if;
+  perform private.assert_can_use_groups(p_owner_id);
   insert into public.groups (name, created_by) values (p_name, p_owner_id) returning * into v_group;
   insert into public.group_members (group_id, user_id, role) values (v_group.id, p_owner_id, 'owner');
   return v_group;
@@ -420,9 +493,7 @@ declare
   v_member public.group_members;
 begin
   perform 1 from public.users where id = p_user_id for share;
-  if not private.can_use_groups(p_user_id) then
-    raise exception 'group_not_eligible' using errcode = 'P0001';
-  end if;
+  perform private.assert_can_use_groups(p_user_id);
   perform 1 from public.groups where id = p_group_id for update;
 
   if exists (select 1 from public.group_members m
@@ -639,4 +710,6 @@ $$;
 --   drop function if exists private.lock_group_as(uuid, uuid), private.groups_on_account_change(),
 --     private.release_group_memberships(uuid), private.assert_group_has_owner(),
 --     private.guard_group_member(), private.is_group_member(uuid),
---     private.can_use_groups(uuid), private.is_group_adult(uuid);
+--     private.is_seen_in_group(uuid, uuid), private.assert_can_use_groups(uuid),
+--     private.can_use_groups(uuid), private.is_group_adult(uuid),
+--     public.users_in_running_study(uuid[]), private.in_running_study(uuid);

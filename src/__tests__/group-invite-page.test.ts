@@ -87,7 +87,7 @@ describe("invite page", () => {
   });
 
   it("gives every dead end its own words and no way to join", async () => {
-    const states: InviteState[] = ["not_found", "expired", "cancelled", "archived", "removed", "full", "already_member", "not_eligible"];
+    const states: InviteState[] = ["not_found", "expired", "cancelled", "archived", "removed", "full", "already_member", "not_eligible", "in_study"];
     const pages: string[] = [];
     for (const state of states) pages.push(await page(problem(state)));
     expect(new Set(pages).size).toBe(states.length);

@@ -4,7 +4,8 @@
  *
  * In order:
  *   1. membership   only active members see anything, and only active members
- *                   are seen
+ *                   are seen. Someone in a running study neither sees nor is
+ *                   seen (study-pause.ts), as if they were not a member.
  *   2. blocks       nothing passes between two people where either blocked
  *                   the other
  *   3. exceptions   a rule someone set for this one viewer decides that field
@@ -17,8 +18,8 @@
  *   6. hidden       takes someone off the board, and changes nothing else:
  *                   anything else that changed would give them away
  *
- * The agreement is read only here. It must never be used for another field or
- * another screen: the notice promises neither.
+ * The agreement is read only here. It must never be used for another field, or
+ * outside the group: the notice promises neither.
  */
 
 import type { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -35,6 +36,7 @@ import { hiddenFromBoard } from "./board-visibility";
 import { GROUP_NOT_FOUND_MESSAGE, groupError } from "./errors";
 import type { GroupRole } from "./membership";
 import { GROUP_SHARING_VERSION } from "./sharing-notice";
+import { pausedByStudy } from "./study-pause";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -57,7 +59,7 @@ export interface AudienceMember {
 export interface GroupAudience {
   viewerId: string;
   viewerRole: GroupRole;
-  /** Every active member, in the order they joined, blocked people included. */
+  /** Active members in the order they joined: blocked people included, anyone in a running study not. */
   members: AudienceMember[];
 }
 
@@ -139,12 +141,18 @@ export async function loadGroupAudience(
   if (membersResult.error) throw groupError("groups.read", membersResult.error);
 
   const rows = (membersResult.data || []) as unknown as MemberWithUser[];
-  const relationships = await getViewerRelationships(viewerId, rows.map((r) => r.user_id));
+  const ids = rows.map((r) => r.user_id);
+  const [relationships, paused] = await Promise.all([
+    getViewerRelationships(viewerId, ids),
+    pausedByStudy(supabase, ids),
+  ]);
+  // openGroupRequest turned them away already; this holds for any other caller.
+  if (paused.has(viewerId)) throw new ApiError(404, GROUP_NOT_FOUND_MESSAGE);
   const blocked = hiddenUserIds(blocks);
   return {
     viewerId,
     viewerRole: own.role as GroupRole,
-    members: rows.map((r) =>
+    members: rows.filter((r) => !paused.has(r.user_id)).map((r) =>
       describeMember(
         r,
         viewerId,

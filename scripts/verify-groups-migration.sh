@@ -67,6 +67,11 @@ cat "$DIR/errors" 2>/dev/null || true
 check "migrations before 105 replay without errors" "$(wc -l <"$DIR/errors" | tr -d ' ')" 0
 M="$ROOT/supabase/migrations/105_groups.sql"
 check "105 applies twice" "$(try --single-transaction -f "$M" | grep -c ERROR || true)$(try --single-transaction -f "$M" | grep -c ERROR || true)" 00
+# The rest of the schema on top, so that everything below holds with it too.
+for f in "$ROOT"/supabase/migrations/*.sql; do
+  if [[ "$(basename "$f")" > "$(basename "$M")" ]]; then replay "$(basename "$f")"; fi
+done
+check "later migrations replay without errors" "$(wc -l <"$DIR/errors" | tr -d ' ')" 0
 
 check "no duplicate indexes on the new tables" "$(sql -c "
   select count(*) - count(distinct (indrelid, indkey::text, indclass::text, coalesce(pg_get_expr(indpred, indrelid), ''), coalesce(pg_get_expr(indexprs, indrelid), '')))

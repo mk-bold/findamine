@@ -100,7 +100,7 @@ beforeEach(() => {
       user_blocks: [], team_members: [], roster_entries: [], player_follows: [], minion_links: [],
       group_board_settings: [],
     },
-    { rpc: { ...rpc, get_finished_hunt_counts: () => [] } }
+    { rpc: { ...rpc, get_finished_hunt_counts: () => [], users_in_running_study: () => [] } }
   );
 });
 

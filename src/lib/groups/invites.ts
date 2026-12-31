@@ -11,7 +11,8 @@ import { ApiError } from "@/lib/utils/api-auth";
 import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
 import { filterProfileForViewer, type VisibilityOverrides } from "@/lib/utils/privacy";
 import { getViewerRelationships } from "@/lib/utils/viewer";
-import { GROUP_NOT_ALLOWED_MESSAGE, GROUP_NOT_FOUND_MESSAGE, groupError, inviteError } from "./errors";
+import { loadGroupAudience } from "./audience";
+import { GROUP_NOT_ALLOWED_MESSAGE, groupError, inviteError } from "./errors";
 import { invitePath, type InvitePreview, type InviteState } from "./invite-rules";
 import type { GroupRow } from "./membership";
 import { assertSharingAgreed } from "./sharing";
@@ -38,7 +39,7 @@ export interface InviteView {
 }
 
 export interface ListedInvite extends InviteView {
-  /** `name` is null when that person's own settings hide it from the viewer. */
+  /** `name` is null when the viewer may not see it (audience.ts). */
   created_by: { name: string | null; is_you: boolean };
 }
 
@@ -118,22 +119,18 @@ export async function cancelInvite(
   if (error) throw groupError("groups.cancel_group_invite", error);
 }
 
-/** The group's live links, newest first, for an owner or moderator. */
+/**
+ * The group's live links, newest first, for an owner or moderator. A link
+ * whose maker is in a running study is refused for now, so it is left out.
+ */
 export async function listInvites(
   supabase: ServiceClient,
   groupId: string,
   viewerId: string
 ): Promise<ListedInvite[]> {
-  const { data: own, error: ownError } = await supabase
-    .from("group_members")
-    .select("role")
-    .eq("group_id", groupId)
-    .eq("user_id", viewerId)
-    .eq("status", "active")
-    .maybeSingle();
-  if (ownError) throw groupError("groups.invites", ownError);
-  if (!own) throw new ApiError(404, GROUP_NOT_FOUND_MESSAGE);
-  if (own.role !== "owner" && own.role !== "moderator") throw new ApiError(403, GROUP_NOT_ALLOWED_MESSAGE);
+  const audience = await loadGroupAudience(supabase, groupId, viewerId);
+  if (audience.viewerRole === "member") throw new ApiError(403, GROUP_NOT_ALLOWED_MESSAGE);
+  const makers = new Map(audience.members.map((m) => [m.user_id, m]));
 
   const { data, error } = await supabase
     .from("group_invites")
@@ -144,12 +141,11 @@ export async function listInvites(
     .order("created_at", { ascending: false });
   if (error) throw groupError("groups.invites", error);
 
-  const rows = (data || []) as InviteRow[];
-  const names = await visibleNames(supabase, viewerId, rows.flatMap((r) => r.created_by ?? []));
-  return rows.map((row) => ({
-    ...toView(row),
-    created_by: { name: names.get(row.created_by ?? "") ?? null, is_you: row.created_by === viewerId },
-  }));
+  return ((data || []) as InviteRow[]).flatMap((row) => {
+    const maker = makers.get(row.created_by ?? "");
+    if (!maker) return [];
+    return [{ ...toView(row), created_by: { name: maker.display_name, is_you: maker.user_id === viewerId } }];
+  });
 }
 
 /**

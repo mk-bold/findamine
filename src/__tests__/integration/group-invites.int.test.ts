@@ -41,6 +41,7 @@ import { GET as list, POST as create } from "@/app/api/v1/groups/[id]/invites/ro
 import { DELETE as cancel } from "@/app/api/v1/groups/[id]/invites/[inviteId]/route";
 import { GET as preview } from "@/app/api/v1/groups/invites/[code]/route";
 import { POST as join } from "@/app/api/v1/groups/invites/[code]/join/route";
+import { GROUPS_STUDY_MESSAGE } from "@/lib/groups/invite-rules";
 import { GROUP_SHARING_VERSION } from "@/lib/groups/sharing-notice";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -55,6 +56,8 @@ let calls: { name: string; args: Row }[];
 let failWith: string | null;
 /** What the database says about CODE; anything else is not_found. */
 let answer: Row;
+/** Who is in a running study. */
+let inStudy: string[];
 
 const person = (userId: string, name: string, extra: Row = {}): Row => ({
   id: userId, role: "adult", display_name: name, avatar_url: null, date_of_birth: null, deleted_at: null,
@@ -72,6 +75,7 @@ beforeEach(() => {
   h.refuse = null;
   calls = [];
   failWith = null;
+  inStudy = [];
   answer = { state: "open", group_name: "Trail Crew", member_count: 4, invited_by: ADA };
   const rpc = (name: string, result: (args: Row) => unknown) => ({
     [name]: (args: Row) => {
@@ -105,6 +109,8 @@ beforeEach(() => {
         ...rpc("create_group_invite", (args) => ({
           id: INVITE, code: args.p_code, created_by: ME, created_at: "2026-12-31T00:00:00Z", expires_at: LATER,
         })),
+        users_in_running_study: (args: Row) =>
+          (args.p_user_ids as string[]).filter((u) => inStudy.includes(u)).map((user_id) => ({ user_id })),
         ...rpc("cancel_group_invite", () => ({ id: INVITE })),
         ...rpc("join_group_with_invite_agreed", () => ({ id: GROUP, name: "Trail Crew", status: "active", created_by: ADA })),
         ...rpc("preview_group_invite", (args) => [
@@ -153,6 +159,14 @@ describe("the door", () => {
       h.user = user;
       expect((await call()).status).toBe(403);
     }
+    expect(calls).toEqual([]);
+  });
+
+  it.each([LIST, ...WRITES])("%s: is paused for someone in a running study", async (_name, call) => {
+    inStudy = [ME];
+    const res = await call();
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe(GROUPS_STUDY_MESSAGE);
     expect(calls).toEqual([]);
   });
 
@@ -208,6 +222,12 @@ describe("managing links", () => {
     expect(Object.keys(invites[0]).sort()).toEqual(["created_at", "created_by", "expires_at", "id", "url"]);
   });
 
+  it("leaves out links of people in a running study, which don't work for now", async () => {
+    inStudy = [ADA];
+    const { invites } = await (await list(req("GET"), at())).json();
+    expect(invites.map((i: Row) => i.id)).toEqual([203, 202].map(id));
+  });
+
   it("keeps the list from plain members, and the group from everyone else", async () => {
     h.user = { id: BO, role: "adult" };
     expect((await list(req("GET"), at())).status).toBe(403);
@@ -245,7 +265,7 @@ describe("previewing a link", () => {
     expect((await read()).body.invited_by).toBeNull();
   });
 
-  it.each(["expired", "cancelled", "removed", "archived", "not_eligible"])("%s: says so and nothing about the group", async (state) => {
+  it.each(["expired", "cancelled", "removed", "archived", "not_eligible", "in_study"])("%s: says so and nothing about the group", async (state) => {
     answer = { state, group_name: null, member_count: null, invited_by: null };
     const { body } = await read();
     expect(body).toEqual({ state, group: null, invited_by: null, message: expect.any(String) });
@@ -284,7 +304,7 @@ describe("joining", () => {
     const seen = new Set<string>();
     for (const [state, status] of [
       ["not_found", 404], ["expired", 410], ["cancelled", 410], ["archived", 410],
-      ["full", 409], ["already_member", 409], ["removed", 403], ["not_eligible", 403],
+      ["full", 409], ["already_member", 409], ["removed", 403], ["not_eligible", 403], ["in_study", 403],
     ] as const) {
       failWith = `group_invite_${state}`;
       const res = await join(req("POST", AGREED), by());
@@ -293,7 +313,7 @@ describe("joining", () => {
       expect(error).not.toContain("_");
       seen.add(error);
     }
-    expect(seen.size).toBe(8);
+    expect(seen.size).toBe(9);
   });
 
   it("answers a malformed code like an unknown one", async () => {

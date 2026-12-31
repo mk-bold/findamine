@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { isMissingTable } from "@/lib/moderation/blocks";
 import { GROUPS_ADULTS_ONLY_MESSAGE } from "./eligibility";
-import { INVITE_PROBLEMS, type InviteProblem } from "./invite-rules";
+import { GROUPS_STUDY_MESSAGE, INVITE_PROBLEMS, type InviteProblem } from "./invite-rules";
 
 export const GROUP_NOT_FOUND_MESSAGE = "That group couldn't be found.";
 export const GROUP_NOT_ALLOWED_MESSAGE = "Your role in this group doesn't allow that.";
@@ -15,6 +15,7 @@ const MISSING_FUNCTION = "PGRST202";
 
 const RESPONSES: Readonly<Record<string, readonly [status: number, message: string]>> = {
   group_not_eligible: [403, GROUPS_ADULTS_ONLY_MESSAGE],
+  group_paused_for_study: [403, GROUPS_STUDY_MESSAGE],
   group_not_found: [404, GROUP_NOT_FOUND_MESSAGE],
   group_not_allowed: [403, GROUP_NOT_ALLOWED_MESSAGE],
   group_archived: [409, "This group is archived, so it can't be changed."],

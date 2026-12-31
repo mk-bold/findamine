@@ -10,7 +10,8 @@
 --   * A link is only as good as its maker's standing. When the maker leaves,
 --     is removed or demoted, or deletes the account, their live links are
 --     cancelled in the same transaction, and getting the role back does not
---     revive them. While the maker is suspended the links are refused.
+--     revive them. While the maker is suspended, or in a running study, the
+--     links are refused and don't count towards the 5.
 --     Handing over ownership keeps them: the old owner stays a moderator.
 --   * The preview function gives away the minimum: see preview_group_invite.
 --   * Clients cannot read or write these tables at all. The codes are secrets,
@@ -122,7 +123,7 @@ revoke all on function private.forget_group_invite_maker() from public, anon, au
 -- ── 3. What a link does for one person ─────────────────────────
 
 -- The one place that decides, for the preview and for joining alike. A null
--- user is a signed-out visitor. States: open, not_eligible, not_found,
+-- user is a signed-out visitor. States: open, in_study, not_eligible, not_found,
 -- already_member, archived, cancelled, expired, removed, full.
 create or replace function private.group_invite_state(p_code text, p_user_id uuid)
 returns text
@@ -134,9 +135,11 @@ as $$
 declare
   v_invite public.group_invites;
 begin
-  -- First, so that a child or teen learns nothing, not even that a code is real.
+  -- First, so that a child, a teen or someone in a running study learns nothing
+  -- else, not even that a code is real.
   if p_user_id is not null and not private.can_use_groups(p_user_id) then
-    return 'not_eligible';
+    return case when private.is_group_adult(p_user_id) and private.in_running_study(p_user_id)
+      then 'in_study' else 'not_eligible' end;
   end if;
   select * into v_invite from public.group_invites i where i.code = p_code;
   if not found then
@@ -173,7 +176,8 @@ $$;
 revoke all on function private.group_invite_state(text, uuid) from public, anon, authenticated;
 grant execute on function private.group_invite_state(text, uuid) to service_role;
 
--- What the invite page may show. Never lists members.
+-- What the invite page may show. Never lists members. The count leaves out
+-- anyone in a running study, as the member list does.
 --   signed out:  the state, and the group's name while the link works
 --   signed in:   also the member count and who made the link, while the link
 --                works or the group is merely full
@@ -189,7 +193,8 @@ begin
   if state = 'open' or (p_user_id is not null and state in ('full', 'already_member')) then
     select g.name,
            case when p_user_id is not null then
-             (select count(*)::integer from public.group_members m where m.group_id = g.id and m.status = 'active')
+             (select count(*)::integer from public.group_members m where m.group_id = g.id and m.status = 'active'
+                and not private.in_running_study(m.user_id))
            end,
            case when p_user_id is not null and state <> 'already_member' then i.created_by end
       into group_name, member_count, invited_by
@@ -228,7 +233,8 @@ begin
   end if;
   v_now := clock_timestamp();
   if (select count(*) from public.group_invites i
-      where i.group_id = p_group_id and i.cancelled_at is null and i.expires_at > v_now) >= c_max_live then
+      where i.group_id = p_group_id and i.cancelled_at is null and i.expires_at > v_now
+        and private.can_use_groups(i.created_by)) >= c_max_live then
     raise exception 'group_invite_limit' using errcode = 'P0001';
   end if;
   insert into public.group_invites (group_id, code, created_by, created_at, expires_at)

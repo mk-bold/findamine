@@ -6,6 +6,7 @@ import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
 import { loadGroupAudience, type AudienceMember } from "./audience";
 import { GROUP_NOT_FOUND_MESSAGE, groupError } from "./errors";
 import type { GroupRole, GroupRow } from "./membership";
+import { pausedByStudy } from "./study-pause";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -15,7 +16,7 @@ const LIST_LIMIT = 100;
 
 export interface GroupSummary extends GroupRow {
   your_role: GroupRole;
-  /** The members the viewer can see listed, so it never gives away a block. */
+  /** The members the viewer can see listed, so it never gives away a block or a study. */
   member_count: number;
 }
 
@@ -39,18 +40,14 @@ function isListed(viewerRole: GroupRole, blocked: boolean): boolean {
   return viewerRole !== "member" || !blocked;
 }
 
-async function countMembers(
-  supabase: ServiceClient,
-  group: { id: string; your_role: GroupRole },
-  blocked: ReadonlySet<string>
-): Promise<number> {
+async function activeMemberIds(supabase: ServiceClient, groupId: string): Promise<string[]> {
   const { data, error } = await supabase
     .from("group_members")
     .select("user_id")
-    .eq("group_id", group.id)
+    .eq("group_id", groupId)
     .eq("status", "active");
   if (error) throw groupError("groups.count", error);
-  return (data || []).filter((m: { user_id: string }) => isListed(group.your_role, blocked.has(m.user_id))).length;
+  return (data || []).map((m: { user_id: string }) => m.user_id);
 }
 
 /** Finished hunts for the members who share them with the viewer; nobody else is asked about. */
@@ -87,8 +84,16 @@ export async function listMyGroups(supabase: ServiceClient, userId: string): Pro
     const group = byId.get(m.group_id);
     return group ? [{ ...group, your_role: m.role }] : [];
   }).slice(0, LIST_LIMIT);
-  const blocked = hiddenUserIds(await getBlockSets(supabase, userId));
-  return Promise.all(shown.map(async (g) => ({ ...g, member_count: await countMembers(supabase, g, blocked) })));
+  const [blocks, memberIds] = await Promise.all([
+    getBlockSets(supabase, userId),
+    Promise.all(shown.map((g) => activeMemberIds(supabase, g.id))),
+  ]);
+  const blocked = hiddenUserIds(blocks);
+  const paused = await pausedByStudy(supabase, memberIds.flat());
+  return shown.map((g, i) => ({
+    ...g,
+    member_count: memberIds[i].filter((id) => !paused.has(id) && isListed(g.your_role, blocked.has(id))).length,
+  }));
 }
 
 /**
