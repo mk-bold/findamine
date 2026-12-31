@@ -43,6 +43,9 @@ export function WorkspaceHeader({ huntId, title, save, canUndo, settingsOpen, to
       <Link href="/dashboard/hunts" className="inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-brand-dark no-underline hover:underline">
         My hunts
       </Link>
+      <Link href={`/dashboard/hunts/${huntId}`} className="inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-brand-dark no-underline hover:underline">
+        Hunt page
+      </Link>
       <h1 className="sr-only">Hunt builder</h1>
       <div className="order-first min-w-0 basis-full md:order-none md:flex-1 md:basis-56">
         <label htmlFor={fieldId("title")} className="sr-only">Hunt title</label>

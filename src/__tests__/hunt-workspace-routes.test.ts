@@ -341,6 +341,27 @@ describe("PUT finds/order", () => {
     expect(stopRow(A).sort_order).toBe(0);
   });
 
+  it.each([
+    ["admin", "admin", 200, 200],
+    ["researcher", "researcher", 404, 200],
+    ["adult with a grant", "adult", 404, 200],
+    ["signed out", null, 401, 401],
+  ])("with the flag off and on: %s", async (_who, role, off, on) => {
+    h.user = role ? { id: "owner", role } : null;
+    vi.stubEnv("FINDAMINE_HUNT_WORKSPACE_ENABLED", "");
+    expect((await put([B, A])).status).toBe(off);
+    expect(stopRow(A).sort_order).toBe(off === 200 ? 1 : 0);
+    vi.stubEnv("FINDAMINE_HUNT_WORKSPACE_ENABLED", "1");
+    active = seed();
+    expect((await put([B, A])).status).toBe(on);
+  });
+
+  it("takes the role from the account, not from the request", async () => {
+    vi.stubEnv("FINDAMINE_HUNT_WORKSPACE_ENABLED", "");
+    const res = await request(orderPath, { method: "PUT", body: { order: [B, A], expected: [A, B], role: "admin", user: { role: "admin" } } });
+    expect(res.status).toBe(404);
+  });
+
   it("keeps a played study hunt's stops in place", async () => {
     active = seed({ hunt: { metadata: { study_hunt: true } }, more: { play_sessions: [{ id: "p", hunt_id: HUNT }] } });
     expect((await put([B, A])).status).toBe(409);

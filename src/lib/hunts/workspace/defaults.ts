@@ -18,3 +18,9 @@ export function newHuntBody(center: { lat: number; lng: number } | null): Record
 }
 
 export const workspacePath = (huntId: string): string => `/dashboard/hunts/${huntId}/build`;
+
+export const isWorkspacePath = (pathname: string | null): boolean => /^\/dashboard\/hunts\/[^/]+\/build\/?$/.test(pathname ?? "");
+
+/** The new-hunt page can show either start: `?form=workspace` or `?form=full`. */
+export const START_WORKSPACE_PATH = "/dashboard/hunts/new?form=workspace";
+export const START_FULL_FORM_PATH = "/dashboard/hunts/new?form=full";

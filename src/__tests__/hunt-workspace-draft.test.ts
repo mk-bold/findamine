@@ -5,7 +5,7 @@ import { CHALLENGE_KINDS } from "@/lib/hunts/workspace/challenge-kinds";
 import { partKey, partPayload, partProblem, UNNAMED_PLACE } from "@/lib/hunts/workspace/parts";
 import { parseHunt, parseStop } from "@/lib/hunts/workspace/parse";
 import { localProblems, pendingSteps } from "@/lib/hunts/workspace/plan-save";
-import { huntWorkspaceEnabled } from "@/lib/hunts/workspace/flag";
+import { canUseHuntWorkspace } from "@/lib/hunts/workspace/flag";
 import { VALID_CHALLENGE_TYPES } from "@/lib/utils/ai-validation";
 import type { SavedHunt, Stop } from "@/lib/hunts/workspace/types";
 import { draftOf, idsOf, savedHunt, stop } from "./support/workspace";
@@ -13,12 +13,14 @@ import { draftOf, idsOf, savedHunt, stop } from "./support/workspace";
 const three = () => draftOf(savedHunt([stop("a"), stop("b"), stop("c")]));
 
 describe("release flag", () => {
-  it("is off unless it is exactly 1", () => {
+  it("is off unless it is exactly 1, except for admins", () => {
     const before = process.env.FINDAMINE_HUNT_WORKSPACE_ENABLED;
     for (const [value, on] of [[undefined, false], ["", false], ["true", false], ["1", true]] as const) {
       if (value === undefined) delete process.env.FINDAMINE_HUNT_WORKSPACE_ENABLED;
       else process.env.FINDAMINE_HUNT_WORKSPACE_ENABLED = value;
-      expect(huntWorkspaceEnabled()).toBe(on);
+      expect(canUseHuntWorkspace({ role: "adult" })).toBe(on);
+      expect(canUseHuntWorkspace({ role: "admin" })).toBe(true);
+      expect(canUseHuntWorkspace(null)).toBe(false);
     }
     if (before === undefined) delete process.env.FINDAMINE_HUNT_WORKSPACE_ENABLED;
     else process.env.FINDAMINE_HUNT_WORKSPACE_ENABLED = before;

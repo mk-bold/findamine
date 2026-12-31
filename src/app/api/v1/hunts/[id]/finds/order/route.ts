@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { requireHuntBuilder } from "@/lib/hunts/builder-access";
-import { huntWorkspaceEnabled } from "@/lib/hunts/workspace/flag";
+import { canUseHuntWorkspace } from "@/lib/hunts/workspace/flag";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { assertStopSetEditable } from "../../../delivery-guard";
@@ -30,7 +30,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { id } = await params;
     const user = await requireHuntBuilder(await getAuthUser(request));
-    if (!huntWorkspaceEnabled()) throw new ApiError(404, "Not found");
+    if (!canUseHuntWorkspace(user)) throw new ApiError(404, "Not found");
 
     const body = await request.json().catch(() => null);
     const order = parseOrder(body?.order, "order");

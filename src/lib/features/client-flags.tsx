@@ -10,7 +10,7 @@ import { createContext, useContext, type ReactNode } from "react";
 export interface ClientFlags {
   /** The discovery journal (FINDAMINE_JOURNAL_ENABLED). */
   journal: boolean;
-  /** The new hunt builder (FINDAMINE_HUNT_WORKSPACE_ENABLED). */
+  /** The new hunt builder, for this viewer (canUseHuntWorkspace). */
   huntWorkspace: boolean;
 }
 

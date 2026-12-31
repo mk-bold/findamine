@@ -1,3 +1,4 @@
+import Link from "next/link";
 import NewHuntForm from "@/components/hunts/new-hunt-form";
 import StartHunt from "@/components/hunts/workspace/start-hunt";
 import CreatorAgreementGate from "@/components/hunts/creator-agreement";
@@ -7,7 +8,8 @@ import { canUseAiHuntBuilder } from "@/lib/hunts/ai-builder-access";
 import { BUILDER_INVITE_PARAM } from "@/lib/hunts/builder-rules";
 import { getViewerBuilderAccess } from "@/lib/hunts/viewer-builder-access";
 import { recentDrafts } from "@/lib/hunts/workspace/drafts";
-import { huntWorkspaceEnabled } from "@/lib/hunts/workspace/flag";
+import { START_WORKSPACE_PATH } from "@/lib/hunts/workspace/defaults";
+import { canUseHuntWorkspace, huntWorkspaceReleased } from "@/lib/hunts/workspace/flag";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { latestAcceptance } from "@/lib/legal/records";
 import { needsCreatorAgreement } from "@/lib/legal/requirements";
@@ -57,9 +59,13 @@ export default async function NewHuntPage({
   const viewer = await getViewerRow();
   const agreementRequired = await creatorAgreementRequired(viewer);
 
-  // The new builder's place-first start. The full form (presets, "Build with
-  // AI") stays one link away.
-  if (huntWorkspaceEnabled() && viewer && (await searchParams).form !== "full") {
+  // The new builder's place-first start. Until it is released, admins get it
+  // only by asking; after that it comes first and the full form (presets,
+  // "Build with AI") is the one a link away.
+  const workspaceAllowed = canUseHuntWorkspace(viewer);
+  const { form } = await searchParams;
+  const wantsWorkspace = huntWorkspaceReleased() ? form !== "full" : form === "workspace";
+  if (viewer && workspaceAllowed && wantsWorkspace) {
     return (
       <CreatorAgreementGate required={agreementRequired}>
         <StartHunt drafts={await recentDrafts(await createSupabaseServiceClient(), viewer.id)} />
@@ -71,6 +77,11 @@ export default async function NewHuntPage({
   // /api/v1/ai/recommend-hunt enforces the same rule.
   return (
     <CreatorAgreementGate required={agreementRequired}>
+      {workspaceAllowed && (
+        <p className="mx-auto max-w-2xl px-4 pt-4 text-sm">
+          <Link href={START_WORKSPACE_PATH} className="inline-flex min-h-11 items-center font-semibold text-link underline">Try the new builder</Link>
+        </p>
+      )}
       <NewHuntForm canUseAi={canUseAiHuntBuilder(viewer)} />
     </CreatorAgreementGate>
   );

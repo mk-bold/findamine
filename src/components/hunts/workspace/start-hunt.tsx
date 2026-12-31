@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useGoogleMaps } from "@/components/maps/use-google-maps";
-import { newHuntBody, workspacePath } from "@/lib/hunts/workspace/defaults";
+import { newHuntBody, START_FULL_FORM_PATH, workspacePath } from "@/lib/hunts/workspace/defaults";
 import { findPlace } from "./find-place";
 
 export interface DraftSummary {
@@ -108,7 +108,7 @@ export default function StartHunt({ drafts }: { drafts: readonly DraftSummary[] 
 
       <p className="m-0 text-[15px] text-themed-muted">
         Prefer to choose every setting first?{" "}
-        <Link href="/dashboard/hunts/new?form=full" className="inline-flex min-h-11 items-center font-semibold text-link underline">Use the full form</Link>
+        <Link href={START_FULL_FORM_PATH} className="inline-flex min-h-11 items-center font-semibold text-link underline">Use the full form</Link>
       </p>
     </main>
   );
