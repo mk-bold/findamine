@@ -3,6 +3,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { canViewField } from "@/lib/utils/privacy";
 import { getViewerRelationship } from "@/lib/utils/viewer";
+import { WEEKLY_WINNER_BADGE, weeklyBoardsEnabled } from "@/lib/social/weekly-flag";
 
 // Badge types are static seed data and the same for every viewer.
 const PUBLIC_CACHE = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" };
@@ -23,7 +24,8 @@ export async function GET(request: NextRequest) {
         .order("name")
         .limit(100);
 
-      return Response.json({ badge_types: data || [] }, { headers: PUBLIC_CACHE });
+      const listed = (data || []).filter((b) => b.code !== WEEKLY_WINNER_BADGE || weeklyBoardsEnabled());
+      return Response.json({ badge_types: listed }, { headers: PUBLIC_CACHE });
     }
 
     // User's badges

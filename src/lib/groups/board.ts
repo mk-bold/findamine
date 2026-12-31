@@ -15,7 +15,13 @@
  */
 
 import { competitionRanks, standingAmong, type ServerMe } from "@/lib/social/standing";
-import type { GroupAudience } from "./audience";
+import type { AudienceMember } from "./audience";
+
+/** All the board needs to know about its audience: a GroupAudience, or the people on another weekly board. */
+export interface BoardAudience {
+  viewerId: string;
+  members: readonly Pick<AudienceMember, "user_id" | "display_name" | "avatar_url" | "onBoard">[];
+}
 
 /** At most one row per player. Rows of people who are not in the group are ignored. */
 export interface GroupScore {
@@ -44,7 +50,7 @@ export interface GroupBoard {
   viewer_hidden: boolean;
 }
 
-export function buildGroupBoard(audience: GroupAudience, scores: readonly GroupScore[]): GroupBoard {
+export function buildGroupBoard(audience: BoardAudience, scores: readonly GroupScore[]): GroupBoard {
   const { viewerId } = audience;
   const listed = new Map(audience.members.filter((m) => m.onBoard).map((m) => [m.user_id, m]));
   const scored = scores.filter((s) => s.score > 0);

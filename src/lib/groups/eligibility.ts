@@ -16,7 +16,7 @@ import type { UserRole } from "@/lib/types/enums";
 import { ApiError } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { ageInYears } from "@/lib/utils/registration";
-import { GROUPS_STUDY_MESSAGE } from "./invite-rules";
+import { GROUPS_ADULTS_ONLY_MESSAGE, GROUPS_STUDY_MESSAGE } from "./invite-rules";
 import { pausedByStudy } from "./study-pause";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
@@ -32,8 +32,6 @@ export const GROUP_ROLES_ALLOWED: readonly UserRole[] = [
 
 const MINOR_BANDS: readonly string[] = ["primary", "intermediate", "teen"];
 const ADULT_AGE = 18;
-
-export const GROUPS_ADULTS_ONLY_MESSAGE = "Groups are only available to adult accounts.";
 
 export interface GroupEligibilitySubject {
   role: string | null | undefined;

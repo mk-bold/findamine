@@ -25,6 +25,8 @@ export interface InvitePreview {
   invited_by: string | null;
 }
 
+export const GROUPS_ADULTS_ONLY_MESSAGE = "Groups are only available to adult accounts.";
+
 /** Says why, and nothing about the study beyond what a participant knows. */
 export const GROUPS_STUDY_MESSAGE =
   "Groups aren't available while you're taking part in a research study. You can use them once the study ends.";

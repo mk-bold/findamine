@@ -36,7 +36,7 @@ export interface GroupMemberView {
 }
 
 /** Blocked pairs are not listed to each other, except to those who may have to remove someone. */
-function isListed(viewerRole: GroupRole, blocked: boolean): boolean {
+export function isListed(viewerRole: GroupRole, blocked: boolean): boolean {
   return viewerRole !== "member" || !blocked;
 }
 
