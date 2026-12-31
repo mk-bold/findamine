@@ -25,7 +25,7 @@ if (DB_URL) {
 const WEEK = xpWeekAt(new Date("2026-10-28T18:00:00Z")); // 2026-10-26 to 2026-11-02, clocks go back
 const LAST_WEEK = "2026-10-20T18:00:00Z";
 const uuid = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, "0")}`;
-const [ANN, BEN, CAT] = [uuid(1), uuid(2), uuid(3)];
+const [ANN, BEN, CAT, CREATOR] = [uuid(1), uuid(2), uuid(3), uuid(4)];
 const [HUNT, HIDDEN] = [uuid(101), uuid(102)];
 const [STOP, STOP_2] = [uuid(201), uuid(202)];
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -34,10 +34,11 @@ const FIXTURE = `
   insert into public.users (id, email, role, metadata) values
     ('${ANN}', 'ann@example.com', 'adult', '{}'),
     ('${BEN}', 'ben@example.com', 'adult', '{}'),
-    ('${CAT}', 'cat@example.com', 'adult', null);
+    ('${CAT}', 'cat@example.com', 'adult', null),
+    ('${CREATOR}', 'creator@example.com', 'hunt_creator', '{}');
   insert into public.hunts (id, title, created_by, metadata) values
-    ('${HUNT}', 'Open', '${ANN}', '{}'),
-    ('${HIDDEN}', 'Quiet', '${ANN}', '{"hide_scores": true}');`;
+    ('${HUNT}', 'Open', '${CREATOR}', '{}'),
+    ('${HIDDEN}', 'Quiet', '${CREATOR}', '{"hide_scores": true}');`;
 
 interface Entry {
   user?: string;
@@ -156,6 +157,12 @@ describe.skipIf(!DB_URL)("get_weekly_xp()", () => {
     expect(totals(ledger({ hunt: HIDDEN, stop: STOP_2 }, { amount: 30 }))).toEqual({ [ANN]: 30 });
     const shown = `update public.hunts set metadata = '{"hide_scores": false}' where id = '${HUNT}';`;
     expect(totals(shown + ledger({}))).toEqual({ [ANN]: 100 });
+  });
+
+  it("gives creators nothing for their own hunts, and full XP for anyone else's", () => {
+    const other = `insert into public.hunts (id, title, created_by, metadata) values ('${uuid(103)}', 'Other', '${ANN}', '{}');`;
+    const setup = other + ledger({ user: CREATOR }, { user: CREATOR, stop: STOP_2, hunt: uuid(103), amount: 40 }, {});
+    expect(totals(setup, [ANN, CREATOR])).toEqual({ [ANN]: 100, [CREATOR]: 40 });
   });
 
   it("leaves out test accounts and deleted accounts", () => {

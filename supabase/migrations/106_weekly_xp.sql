@@ -14,7 +14,8 @@
 --     hunt_complete   the app never writes it (only the demo seed, 018, does).
 --                     It stands for a whole hunt, so counting it would pay for
 --                     the hunt's stops twice.
---   Also left out: hunts that hide scores, test accounts, deleted accounts.
+--   Also left out: hunts that hide scores, a creator's plays of their own hunts
+--   (they know the answers), test accounts, deleted accounts.
 --
 -- Replays
 --   Replaying a hunt is a new session and writes full ledger points again.
@@ -143,6 +144,7 @@ as $$
   join public.users u on u.id = n.user_id
   join public.hunts h on h.id = n.hunt_id
   where u.deleted_at is null
+    and h.created_by is distinct from n.user_id
     and not public.is_test_account(u.email, u.metadata)
     -- The app reads this flag by truthiness (!!metadata.hide_scores).
     and coalesce(h.metadata->'hide_scores', 'false'::jsonb)
@@ -155,7 +157,7 @@ as $$
 $$;
 
 comment on function public.get_weekly_xp(timestamptz, timestamptz, uuid[], int, int) is
-  'XP earned from play in [p_week_start, p_week_end) per player, best first, with replays reduced. Null p_user_ids means everyone. Applies no privacy settings: callers must before showing it to other players. Service role only.';
+  'XP earned from play in [p_week_start, p_week_end) per player, best first, with replays reduced and a creator''s own hunts left out. Null p_user_ids means everyone. Applies no privacy settings: callers must before showing it to other players. Service role only.';
 
 -- Returns other people's ids and points, with no privacy settings applied.
 revoke all on function public.get_weekly_xp(timestamptz, timestamptz, uuid[], int, int) from public, anon, authenticated;
