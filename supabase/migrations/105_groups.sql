@@ -12,8 +12,10 @@
 --     back when the study is completed or they withdraw, with no change here.
 --     Study tables are only read. Acting on a paused member gives the same
 --     answer as for someone who left, so it can't be used to find out.
---   * Only active members can read a group or its members. No public read, no
---     directory, and no staff exception.
+--   * No client can read or write these tables, not even a member their own
+--     row. Who a member may see depends on blocks, studies and settings that
+--     only the API can apply without giving any of them away: a row missing
+--     here, or an account id beside a member the API leaves unnamed, would.
 --   * At most 50 active members, also when two people join at once: every new
 --     membership locks its group row before counting.
 --   * One owner. A partial unique index allows no second one, and a deferred
@@ -22,9 +24,11 @@
 --     again adds a new one. 'left' and 'removed' stay distinguishable, so an
 --     old invite cannot bring back someone who was removed.
 --
--- Clients get SELECT only (through RLS). Every write goes through the
--- functions in section 5, which only the service role may call. Each takes the
--- acting user's id: the API must pass the signed-in caller's.
+-- The API reads with the service role (src/lib/groups/audience.ts and read.ts
+-- decide who sees what). Clients are kept out twice: no grants, and row-level
+-- security without a policy. Every write goes through the functions in section
+-- 5, which only the service role may call. Each takes the acting user's id: the
+-- API must pass the signed-in caller's.
 --
 -- Lock order everywhere: the user row, then the group row. Group errors are
 -- raised as SQLSTATE P0001 with a fixed message (group_full, ...), which
@@ -94,7 +98,7 @@ create trigger set_groups_updated_at
   before update on public.groups
   for each row execute function public.set_updated_at();
 
--- ── 2. Who may use groups, and who may read one ────────────────
+-- ── 2. Who may use groups, and no access for clients ────────────────────────────
 
 -- Mirrors src/lib/groups/eligibility.ts.
 create or replace function private.is_group_adult(p_user_id uuid)
@@ -182,73 +186,23 @@ begin
 end;
 $$;
 
--- The signed-in caller is an active, eligible member. SECURITY DEFINER so the
--- group_members policy can ask about group_members without recursing.
-create or replace function private.is_group_member(p_group_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.group_members m
-    where m.group_id = p_group_id
-      and m.user_id = private.user_id()
-      and m.status = 'active'
-  ) and private.can_use_groups(private.user_id());
-$$;
-
--- Someone the signed-in caller may know is in a group with them. Answers only
--- about the caller's own groups, so it can't be used to ask who is in a study.
-create or replace function private.is_seen_in_group(p_group_id uuid, p_user_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select private.is_group_member(p_group_id) and not private.in_running_study(p_user_id);
-$$;
-
 revoke all on function private.in_running_study(uuid) from public, anon, authenticated;
 revoke all on function public.users_in_running_study(uuid[]) from public, anon, authenticated;
 revoke all on function private.assert_can_use_groups(uuid) from public, anon, authenticated;
-revoke all on function private.is_seen_in_group(uuid, uuid) from public, anon;
 grant execute on function private.in_running_study(uuid) to service_role;
 grant execute on function public.users_in_running_study(uuid[]) to service_role;
 grant execute on function private.assert_can_use_groups(uuid) to service_role;
-grant execute on function private.is_seen_in_group(uuid, uuid) to authenticated, service_role;
 revoke all on function private.is_group_adult(uuid) from public, anon, authenticated;
 revoke all on function private.can_use_groups(uuid) from public, anon, authenticated;
-revoke all on function private.is_group_member(uuid) from public, anon;
 grant execute on function private.is_group_adult(uuid) to service_role;
 grant execute on function private.can_use_groups(uuid) to service_role;
-grant execute on function private.is_group_member(uuid) to authenticated, service_role;
 
+-- No policies on purpose: with the grants gone too, one mistake opens nothing.
 alter table public.groups enable row level security;
 alter table public.group_members enable row level security;
 
 revoke all on table public.groups, public.group_members from public, anon, authenticated;
-grant select on table public.groups, public.group_members to authenticated;
 grant select, insert, update, delete on table public.groups, public.group_members to service_role;
-
-drop policy if exists "groups_select_member" on public.groups;
-create policy "groups_select_member" on public.groups
-  for select to authenticated
-  using (private.is_group_member(id));
-
--- Current members only: who left or was removed is not shown to the group.
--- Someone the viewer blocked, or who blocked them, is left out, and so is
--- anyone in a running study.
-drop policy if exists "group_members_select_member" on public.group_members;
-create policy "group_members_select_member" on public.group_members
-  for select to authenticated
-  using (
-    status = 'active'
-    and private.is_seen_in_group(group_id, user_id)
-    and not private.is_blocked_between(user_id, (select private.user_id()))
-  );
 
 -- ── 3. Invariants on the tables ────────────────────────────────
 
@@ -717,7 +671,6 @@ $$;
 --   drop table if exists public.group_members, public.groups;
 --   drop function if exists private.lock_group_as(uuid, uuid), private.groups_on_account_change(),
 --     private.release_group_memberships(uuid), private.assert_group_has_owner(),
---     private.guard_group_member(), private.is_group_member(uuid),
---     private.is_seen_in_group(uuid, uuid), private.assert_can_use_groups(uuid),
+--     private.guard_group_member(), private.assert_can_use_groups(uuid),
 --     private.can_use_groups(uuid), private.is_group_adult(uuid),
 --     public.users_in_running_study(uuid[]), private.in_running_study(uuid);

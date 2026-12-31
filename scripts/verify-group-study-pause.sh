@@ -80,8 +80,16 @@ svc() { try -c "set role service_role; $1"; }
 as_user() { try -c "set request.jwt.claim.sub = '$1'; set role authenticated" -c "$2"; }
 
 role_of() { sql -c "select role || ',' || status from public.group_members where group_id='$1' and user_id='$2' order by joined_at desc limit 1"; }
-sees() { as_user "$1" "select count(*) from public.group_members where group_id='$G'"; }
-sees_him() { as_user "$1" "select count(*) from public.group_members where user_id='$2'"; }
+# The members of $G whom the API lets a viewer see, read as it reads them
+# (src/lib/groups/audience.ts): nothing unless the viewer is an active member
+# and not paused, and never anyone paused. What it then sends is tested in
+# src/__tests__/integration/group-privacy.int.test.ts.
+seen_by() { echo "from public.group_members m where m.group_id='$G' and m.status='active'
+  and m.user_id not in (select user_id from public.users_in_running_study(array(select user_id from public.group_members where group_id='$G')))
+  and exists (select 1 from public.group_members v where v.group_id='$G' and v.user_id='$1' and v.status='active')
+  and not exists (select 1 from public.users_in_running_study(array['$1']::uuid[]))"; }
+sees() { svc "select count(*) $(seen_by "$1")"; }
+sees_him() { svc "select count(*) $(seen_by "$1") and m.user_id='$2'"; }
 invite() { local c; c=$(sql -c "select replace(gen_random_uuid()::text, '-', '')"); svc "select code from public.create_group_invite('$1','$2','$c',7)"; }
 preview() { svc "select * from public.preview_group_invite('$1',$2)"; }
 join() { svc "select name from public.join_group_with_invite_agreed('$1','$2','v1')"; }
@@ -131,7 +139,7 @@ BEFORE=$(kept)
 check "before: everyone is seen" "$(sees "$OWNER"),$(sees "$MEM")" 3,3
 enroll "$MEM"
 check "enrolling changes no group data" "$(kept)" "$BEFORE"
-check "they read nothing" "$(sees "$MEM"),$(as_user "$MEM" "select count(*) from public.groups")" 0,0
+check "they read nothing" "$(sees "$MEM")" 0
 check "nobody reads them, the owner included" "$(sees_him "$OWNER" "$MEM"),$(sees_him "$MOD" "$MEM"),$(sees "$OWNER")" 0,0,2
 check "nor are they counted for a visitor" "$(preview "$C1" "'$OUT'")" "open|Trail Crew|2|$OWNER"
 for f in "leave_group('$G','$MEM')" "set_group_board_visibility('$G','$MEM','hidden')" "agree_to_group_sharing('$G','$MEM','v1')"; do
@@ -147,7 +155,12 @@ done
 check "and changes nothing" "$(kept)" "$BEFORE"
 has "a member cannot ask who is in a study" "$(as_user "$MOD" "select private.in_running_study('$MEM')")" "permission denied"
 has "nor through the API's function" "$(as_user "$MOD" "select * from public.users_in_running_study(array['$MEM']::uuid[])")" "permission denied"
-check "and learns nothing about someone outside their groups" "$(as_user "$OUT" "select private.is_seen_in_group('$G','$MEM') or private.is_seen_in_group('$G','$MOD')")" f
+# Before 105 closed these tables, a missing row said that someone was blocked or in a study.
+for t in groups group_members group_sharing_agreements group_board_settings; do
+  for who in OWNER MOD MEM OUT; do
+    has "nor $who by comparing with $t directly" "$(as_user "${!who}" "select * from public.$t")" "permission denied"
+  done
+done
 
 # ── A moderator, then the owner ────────────────────────────────
 enroll "$MOD"

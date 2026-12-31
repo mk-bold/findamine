@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verify supabase/migrations/105_groups.sql against a throwaway local Postgres:
 # replays every migration, then checks roles, the 50-member limit under
-# concurrent joins, age rules, RLS and account deletion.
+# concurrent joins, age rules, no client access and account deletion.
 # Never touches a shared database: it creates and deletes its own cluster.
 #
 # Needs Postgres 17+ binaries with PostGIS.
@@ -151,15 +151,17 @@ svc "select public.transfer_group_ownership('$G','$OWNER','$MOD')" >/dev/null
 check "transfer swaps the roles" "$(role_of "$G" "$MOD"),$(role_of "$G" "$OWNER")" owner,moderator
 svc "select public.transfer_group_ownership('$G','$MOD','$OWNER')" >/dev/null
 
-# ── RLS, as a signed-in client ─────────────────────────────────
-check "member reads the group" "$(as_user "$MEM" "select name from public.groups where id='$G'")" "Ridge Crew"
-check "member reads current members only" "$(as_user "$MEM" "select count(*) || ',' || count(*) filter (where status<>'active') from public.group_members where group_id='$G'")" 4,0
-for who in OUT ADMIN RES CHILD TEEN; do
-  check "$who reads no group" "$(as_user "${!who}" "select count(*) from public.groups where id='$G'")" 0
-  check "$who reads no members" "$(as_user "${!who}" "select count(*) from public.group_members where group_id='$G'")" 0
+# ── No client access ───────────────────────────────────────────
+for t in groups group_members; do
+  for who in OWNER MOD MEM OUT ADMIN RES CHILD TEEN; do
+    has "$who cannot read $t" "$(as_user "${!who}" "select * from public.$t")" "permission denied"
+  done
+  has "anon cannot read $t" "$(try -c "set role anon; select * from public.$t")" "permission denied"
+  check "the service role reads $t" "$(svc "select count(*) > 0 from public.$t")" t
+  # The second lock, with the first one open.
+  check "$t shows a member nothing even if a grant comes back" \
+    "$(try -c "begin; grant select on public.$t to authenticated, anon" -c "set local request.jwt.claim.sub = '$OWNER'; set local role authenticated" -c "select count(*) from public.$t" -c "rollback")" 0
 done
-has "anon cannot read groups" "$(try -c "set role anon; select * from public.groups")" "permission denied"
-has "anon cannot read members" "$(try -c "set role anon; select * from public.group_members")" "permission denied"
 has "client cannot insert a membership" "$(as_user "$OUT" "insert into public.group_members(group_id,user_id) values ('$G','$OUT')")" "permission denied"
 has "client cannot change a role" "$(as_user "$MEM" "update public.group_members set role='owner'")" "permission denied"
 has "client cannot delete history" "$(as_user "$MEM" "delete from public.group_members")" "permission denied"
@@ -172,14 +174,14 @@ check "no client role can execute any write function" "$(sql -c "
 check "those functions all exist" "$(sql -c "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.proname in ('create_group','join_group','rename_group','archive_group','set_group_member_role','remove_group_member','leave_group','transfer_group_ownership')")" 8
 sql -c "insert into public.user_blocks(blocker_id, blocked_id) values ('$MOD2','$MEM')"
-check "a blocked member is hidden both ways" "$(as_user "$MEM" "select count(*) from public.group_members where user_id='$MOD2'"),$(as_user "$MOD2" "select count(*) from public.group_members where user_id='$MEM'")" 0,0
 svc "select public.leave_group('$G','$MEM')" >/dev/null
-check "former member reads nothing" "$(as_user "$MEM" "select (select count(*) from public.groups where id='$G') + (select count(*) from public.group_members where group_id='$G')")" 0
-# Membership that predates a change of standing: access stops at once.
+# Membership that predates a change of standing: the API lets nobody in whom this refuses.
+allowed() { svc "select private.can_use_groups('$1')"; }
+check "a member in good standing may use groups" "$(allowed "$MOD2")" t
 sql -c "insert into public.user_profiles(user_id, age_band) values ('$MOD2','teen')"
-check "member with an under-18 band reads nothing" "$(as_user "$MOD2" "select count(*) from public.groups where id='$G'")" 0
+check "a member with an under-18 band may not" "$(allowed "$MOD2")" f
 sql -c "delete from public.user_profiles where user_id='$MOD2'; update public.users set status='suspended' where id='$MOD2'"
-check "suspended member reads nothing" "$(as_user "$MOD2" "select count(*) from public.groups where id='$G'")" 0
+check "nor a suspended one" "$(allowed "$MOD2")" f
 sql -c "update public.users set status='active' where id='$MOD2'"
 
 # ── The limit, with people joining at the same time ────────────
@@ -236,7 +238,7 @@ has "only the owner archives" "$(svc "select public.archive_group('$G2','$MEM')"
 check "owner archives" "$(svc "select status from public.archive_group('$G2','$O2')")" archived
 has "nobody joins an archived group" "$(svc "select public.join_group('$G2','$OUT')")" group_archived
 has "archived group cannot be renamed" "$(svc "select public.rename_group('$G2','$O2','x')")" group_archived
-check "members still read an archived group" "$(as_user "$MEM" "select count(*) from public.groups where id='$G2'")" 1
+check "members stay in an archived group, so the API still shows it to them" "$(status_of "$G2" "$MEM")" active
 check "owner may leave once archived" "$(svc "select status from public.leave_group('$G2','$O2')")" left
 
 [ "$fail" = 0 ] && echo "ALL PASSED"

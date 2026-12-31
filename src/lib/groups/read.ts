@@ -22,9 +22,9 @@ export interface GroupSummary extends GroupRow {
 }
 
 export interface GroupMemberView {
-  /** This stay in this group. Names the member to the group's own routes. */
+  /** This stay in this group. Names the member to the group's own routes, and says nothing about who it is. */
   member_id: string;
-  /** Null without a name to show: with the id, their profile and the lists of reports and blocks would tell who it is. */
+  /** Null without a name to show: an id says who somebody is as well as a name does. */
   user_id: string | null;
   is_you: boolean;
   role: GroupRole;

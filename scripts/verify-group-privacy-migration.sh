@@ -122,7 +122,7 @@ check "no client role can call the new functions" "$(sql -c "
   where n.nspname='public' and p.proname in ('set_group_board_visibility','get_finished_hunt_counts','agree_to_group_sharing','create_group_agreed','join_group_with_invite_agreed')
     and has_function_privilege(r.role, p.oid, 'execute')")" 0
 check "both exist" "$(sql -c "select count(*) from pg_proc where proname in ('set_group_board_visibility','get_finished_hunt_counts','agree_to_group_sharing','create_group_agreed','join_group_with_invite_agreed')")" 5
-check "a hidden member is an ordinary row to the others" "$(as_user "$PAL" "select count(*) from public.group_members where group_id='$G'")" 3
+check "a hidden member is an ordinary row to the others" "$(svc "select count(*) || ',' || count(distinct to_jsonb(m) - array['id','user_id','role','joined_at','created_at','updated_at']) from public.group_members m where group_id='$G' and status='active'")" 3,1
 
 # ── Leaving, removal, archiving, deletion ──────────────────────
 svc "select public.leave_group('$G','$MEM')" >/dev/null

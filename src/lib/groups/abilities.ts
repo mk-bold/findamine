@@ -46,9 +46,8 @@ export function memberActions(viewer: Viewer, member: Pick<GroupMemberView, "is_
 
 /**
  * The account a member can be reported and blocked as, or null when that is
- * not offered: for yourself, and for a row without a name. A report can be read
- * back by whoever sent it and a block is listed by name in Settings, so either
- * would tell who the row is. An owner or moderator can still remove them.
+ * not offered: for yourself, and for a row without a name, because the group
+ * does not say who that is. An owner or moderator can still remove them.
  */
 export function safetyTarget(member: Pick<GroupMemberView, "is_you" | "user_id" | "display_name">): string | null {
   return member.is_you || !member.display_name?.trim() ? null : member.user_id;

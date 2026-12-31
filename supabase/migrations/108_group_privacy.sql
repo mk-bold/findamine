@@ -17,9 +17,9 @@
 -- 2. Hiding from the board. One setting per person per group: 'shown' (the default, stored as no row) or
 -- 'hidden'. It takes the person off the board and changes nothing else.
 --
---   * It has its own table because every member may read group_members, and a
---     column there would tell the group who is hidden. Clients get no access
---     to this table at all, not even to their own row: the API reads it.
+--   * It has its own table so that a read of group_members never says who is
+--     hidden. Like every group table it is closed to clients, even for their
+--     own row: the API reads it.
 --   * It is keyed by group and person, not by one stay in the group, so
 --     someone who hid, left (or was removed) and came back is still hidden.
 --     Coming back never shows a person who had chosen not to be shown.
