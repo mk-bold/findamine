@@ -56,7 +56,7 @@ const PROVENANCE_ROWS: readonly ProvenanceRow[] = [
     outcome: "Teaches division of labor, perspective-taking, and reliance on teammates rather than solo carry behavior.",
   },
   {
-    feature: "Clubs & Human-Moderated Galleries",
+    feature: "Groups & Human-Moderated Galleries",
     status: "Coming Soon",
     research: "Community-of-practice theory and human-in-the-loop moderation",
     outcome: "Builds safe, interest-based local communities without unmoderated public feeds or algorithmic amplification.",

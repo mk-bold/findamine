@@ -1,7 +1,7 @@
 # Findamine Social Coaching, Messaging & Team Cohesion Design
 
 > **Status:** Planned (held off `main` until after the active Friday event).  
-> **Builds on:** `src/components/social/team-chat.tsx`, `src/app/api/v1/teams/[id]/chat/route.ts`, `src/lib/social/clubs.ts` (PR #43), `team-roles` (PR #38), `opt-in-leagues` (PR #39), `research-export.ts`.
+> **Builds on:** `src/components/social/team-chat.tsx`, `src/app/api/v1/teams/[id]/chat/route.ts`, `src/lib/social/gallery.ts` (PR #43), `team-roles` (PR #38), `opt-in-leagues` (PR #39), `research-export.ts`.
 
 ---
 
