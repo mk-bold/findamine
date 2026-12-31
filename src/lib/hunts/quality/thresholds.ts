@@ -16,6 +16,9 @@ export const UNTRIED_CHALLENGE_TYPES: readonly ChallengeType[] = [
 /** The play screen reveals clue hints one at a time; three gives a nudge, a pointer and a rescue. */
 export const CLUE_HINT_COUNT = 3;
 
+/** The second hint may say who the place is named for: a real lead, but still a step short of the name. Counted from zero. */
+export const NAMESAKE_HINT_INDEX = 1;
+
 /** Text answers are matched exactly, so nobody will type a longer key word for word. */
 export const MAX_TEXT_KEY_WORDS = 3;
 

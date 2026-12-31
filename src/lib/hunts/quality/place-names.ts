@@ -12,6 +12,8 @@ interface Variant {
   words: string[];
   /** Words that only this place would have. */
   distinctive: ReadonlySet<string>;
+  /** Whether the name says what kind of place it is ("Tower"). */
+  hasKind: boolean;
 }
 
 export interface PlaceMention {
@@ -20,9 +22,14 @@ export interface PlaceMention {
   certain: boolean;
 }
 
+export interface FindOptions {
+  /** Let the text say who the place is named for ("Jane Example"), but still not name the place ("the Example Tower"). */
+  allowNamesake?: boolean;
+}
+
 export interface PlaceMatcher {
   /** The words in `text` that name the place, or null. */
-  find(text: string): PlaceMention | null;
+  find(text: string, options?: FindOptions): PlaceMention | null;
 }
 
 /** Longest run of words to treat as one street name ("Red Hills Parkway"). */
@@ -44,7 +51,7 @@ function toVariant(name: string, context: ReadonlySet<string>): Variant {
   const distinctive = words.filter(
     (w) => w.length > 1 && !/^\d+$/.test(w) && !STOPWORDS.has(w) && !GENERIC_PLACE_WORDS.has(w) && !context.has(w)
   );
-  return { words, distinctive: new Set(distinctive.map(stem)) };
+  return { words, distinctive: new Set(distinctive.map(stem)), hasKind: words.some(isKindOfPlace) };
 }
 
 /** "Santa Clara River at Gates Lane" -> "Santa Clara River": what follows only says where it is. */
@@ -127,6 +134,64 @@ function findDistinctive(text: string, tokens: Token[], distinctive: ReadonlySet
   return opening ? { matched: opening.raw, certain: false } : null;
 }
 
+/** "Jane Example" is a person, "at Example" is a place: these come before places. */
+const LOCATIVES = new Set([
+  "at", "in", "inside", "into", "near", "outside", "behind", "beside", "around", "past", "toward", "towards", "to", "find", "visit", "enter",
+]);
+const FAMILY = new Set(["family", "families", "brothers", "sisters", "siblings"]);
+const HONORIFICS = new Set([
+  "dr", "doctor", "prof", "professor", "president", "mr", "mrs", "ms", "miss", "sir", "governor", "mayor", "elder", "sister", "brother",
+  "captain", "general", "colonel", "judge", "senator", "bishop",
+]);
+const NAMING = /\b(?:named (?:for|after|in hono(?:u)?r of)|namesake|in memory of|honou?r(?:s|ed|ing)?|bears the name)\b/i;
+
+const isKindOfPlace = (word: string) => GENERIC_PLACE_WORDS.has(word) || GENERIC_PLACE_WORDS.has(stem(word));
+
+/** Neighbouring words with nothing but spaces, or the dot of an initial, between them. */
+function touches(text: string, a: Token | undefined, b: Token | undefined): boolean {
+  if (!a || !b) return false;
+  const gap = text.slice(a.end, b.start);
+  return /^\s+$/.test(gap) || (/^\.\s*$/.test(gap) && a.raw.length <= 3);
+}
+
+/** Groups the place's name words into runs: "Jane Q. Example" is one mention. */
+function nameRuns(text: string, tokens: Token[], { words, distinctive }: Variant): Array<[first: number, last: number]> {
+  const initials = new Set(words.filter((w) => w.length === 1));
+  const inName = (t: Token) => distinctive.has(stem(t.norm)) || (initials.has(t.norm) && isCapitalized(t.raw));
+  const runs: Array<[number, number]> = [];
+  tokens.forEach((token, i) => {
+    if (!inName(token)) return;
+    const run = runs[runs.length - 1];
+    if (run && run[1] === i - 1 && touches(text, tokens[i - 1], token)) run[1] = i;
+    else runs.push([i, i]);
+  });
+  return runs.filter(([a, b]) => tokens.slice(a, b + 1).some((t) => distinctive.has(stem(t.norm))));
+}
+
+/**
+ * Tells the person from the place by what stands around the name. A kind of
+ * place after it, or a bare "the" before it, makes it the place. Otherwise it is
+ * a person if the text gives a sign of one, and a reader's call if it doesn't.
+ */
+function findUnlessNamesake(text: string, tokens: Token[], variant: Variant): PlaceMention | null {
+  let doubtful: PlaceMention | null = null;
+  for (const [first, last] of nameRuns(text, tokens, variant)) {
+    const before = touches(text, tokens[first - 1], tokens[first]) ? tokens[first - 1].norm : "";
+    const after = touches(text, tokens[last], tokens[last + 1]) ? tokens[last + 1] : null;
+    const matched = tokens.slice(first, last + 1).map((t) => t.raw).join(" ");
+    if (after && FAMILY.has(after.norm)) continue;
+    const kindFollows = after && isKindOfPlace(after.norm) && (isCapitalized(after.raw) || variant.words.includes(after.norm));
+    if (kindFollows) return { matched: `${matched} ${after.raw}`, certain: true };
+    const isPlural = last === first && !variant.words.includes(tokens[last].norm);
+    if (before === "the" && !isPlural) return { matched: `the ${matched}`, certain: true };
+
+    const hasInitial = tokens.slice(first, last + 1).some((t) => t.norm.length === 1);
+    const looksLikePerson = hasInitial || HONORIFICS.has(before) || NAMING.test(text);
+    if (LOCATIVES.has(before) || !looksLikePerson) doubtful ??= { matched, certain: false };
+  }
+  return doubtful;
+}
+
 /**
  * `huntTitle` and `region` are known to the player from the start, so their
  * words alone give nothing away.
@@ -137,25 +202,32 @@ export function placeMatcher(
   known: { huntTitle: string; region: string }
 ): PlaceMatcher {
   const context = new Set(tokenize(`${known.huntTitle} ${known.region}`).map((t) => t.norm));
-  const variants = placeVariants(place, aliases, context).filter(
+  const longAliases = aliases.filter((a) => tokenize(a).length > 1);
+  const variants = placeVariants(place, longAliases, context).filter(
     (v) => v.words.length < 2 || !containsPhrase(known.huntTitle, v.words.join(" "))
   );
   // A one-word alias was listed on purpose, so it always counts.
   const oneWordAliases = new Set(aliases.map((a) => tokenize(a)).filter((t) => t.length === 1).map((t) => t[0].norm));
 
   return {
-    find(text) {
+    find(text, { allowNamesake = false } = {}) {
       const all = tokenize(text);
       const tokens = withoutStreets(text, all);
-      const alias = tokens.find((t) => oneWordAliases.has(t.norm));
+      // A surname listed as an alias is still the person's name, so the namesake check below decides.
+      const isPersonName = (t: Token) => allowNamesake && variants.some((v) => v.hasKind && v.distinctive.has(stem(t.norm)));
+      const alias = tokens.find((t) => oneWordAliases.has(t.norm) && !isPersonName(t));
       if (alias) return { matched: alias.raw, certain: true };
       let doubtful: PlaceMention | null = null;
-      for (const { words, distinctive } of variants) {
-        const local = words.filter((w) => !context.has(w));
+      for (const variant of variants) {
+        const { words, distinctive } = variant;
+        // Only "<name> <kind of place>" separates a namesake from the place; "Sugarloaf" is all name.
+        const mayBePerson = allowNamesake && variant.hasKind;
+        const stripped = words.filter((w) => !context.has(w));
+        const local = mayBePerson && !stripped.some(isKindOfPlace) ? [] : stripped;
         const whole =
           findRun(all, words, false) ?? findRun(tokens, local, true) ?? tokens.find((t) => isInitialsOf(t.raw, words))?.raw;
         if (whole) return { matched: whole, certain: true };
-        const part = findDistinctive(text, tokens, distinctive);
+        const part = mayBePerson ? findUnlessNamesake(text, tokens, variant) : findDistinctive(text, tokens, distinctive);
         if (part?.certain) return part;
         doubtful ??= part;
       }

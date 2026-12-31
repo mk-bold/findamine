@@ -313,6 +313,53 @@ describe("gates: hints", () => {
     expect(names("Wilkinson Student Center", "Lunch at the Wilk.", undefined, ["Wilk"])).toBe(true);
   });
 
+  describe("the person a place is named for", () => {
+    const place = "Jane Q. Example Tower";
+    const severity = (hintNumber: number, text: string, change: Json = {}) => {
+      const hints = ["Walk uphill.", "Look for pale stone.", "The Example Tower."].map((h, k) => (k === hintNumber - 1 ? text : h));
+      return hits(check(1, { place, hints, ...change }), "hint-names-place").map((f) => f.severity);
+    };
+
+    it.each([
+      "It's named for Jane Q. Example.",
+      "Jane Q. Example taught botany and hated lifts.",
+      "Its namesake, Professor Example, hated lifts.",
+      "It honors the Example family.",
+    ])("may be in hint 2: %s", (text) => {
+      expect(severity(2, text)).toEqual([]);
+    });
+
+    it.each([
+      "It's the Example Tower.",
+      "The Example is named for a botanist.",
+      "Meet at the Jane Q. Example.",
+      "Jane Q. Example Tower honors a botanist.",
+      "Named for Jane Q. Example, the Example Tower has no lift.",
+      "Students call it the JQET.",
+    ])("does not excuse the place's name in hint 2: %s", (text) => {
+      expect(severity(2, text)).toEqual(["gate"]);
+    });
+
+    it("still counts an alias, and a name with no kind of place in it", () => {
+      expect(severity(2, "Named for Jane Q. Example, known as Lofty.", { aliases: ["Lofty"] })).toEqual(["gate"]);
+      expect(severity(2, "The rock is called Muffinhead.", { place: "The painted rock (Muffinhead)" })).toEqual(["gate"]);
+    });
+
+    it.each(["Go inside Example.", "Example hated lifts."])("asks a reader when it can't tell: %s", (text) => {
+      expect(severity(2, text)).toEqual(["info"]);
+    });
+
+    it("stays out of hint 1 and the clue", () => {
+      expect(severity(1, "It's named for Jane Q. Example.")).toEqual(["gate"]);
+      expect(hits(check(1, { place, clue: "Belle likes the hall named for Jane Q. Example." }), "clue-names-place")[0].severity).toBe("gate");
+    });
+
+    it("is judged the same when the hunt's title uses the word tower", () => {
+      const named = stops.map((s, i) => (i === 1 ? { ...s, place, hints: ["Uphill.", "It's named for Jane Q. Example.", "The tower."] } : s));
+      expect(hits(checkHunt(draftOf({ ...base, title: "Belle and the Tower", stops: named })), "hint-names-place")).toEqual([]);
+    });
+  });
+
   it("keeps the answer out of all but the last challenge hint", () => {
     expect(hits(check(1, { content: { hints: ["It is 36.", "Subtract.", "36"] } }), "hint-gives-answer")).toHaveLength(1);
     expect(hits(check(2, { content: { hints: ["It is below ground.", "Lawn.", "Down."] } }), "hint-gives-answer")).toHaveLength(1);
@@ -337,8 +384,8 @@ describe("gates: graded facts", () => {
     expect(hits(check(1, {}), "fact-computed")[0]).toMatchObject({ severity: "info", measured: "1911 - 1875 = 36" });
   });
 
-  it("fails a graded fact with no primer, no source and no numbers to work from", () => {
-    const bare = { type: "numeric_entry", content: { question: "How many lamps are there?", correct_answer: "36" } };
+  it("fails a history question with no primer, no source and no numbers to work from", () => {
+    const bare = { type: "numeric_entry", content: { question: "What year was the hall founded?", correct_answer: "1936" } };
     expect(hits(check(0, bare), "fact-unsupported")).toHaveLength(1);
     const sourced = check(0, { ...bare, fact_sources: ["https://example.org/history"] });
     expect(hits(sourced, "fact-unsupported")).toHaveLength(0);
@@ -366,9 +413,38 @@ describe("gates: graded facts", () => {
     expect(hits(check(2, primer("Shelves could go below ground or on the roof terrace.")), "fact-unverified")).toHaveLength(1);
   });
 
-  it("fails a worded answer when no primer has been shown yet", () => {
-    const content = { question: "Which?", options: ["Oak", "Elm"], correct_answer: "Oak", hints: [] };
-    expect(hits(check(0, { type: "multiple_choice", content }), "fact-unsupported")).toHaveLength(1);
+  describe("with nothing to go on", () => {
+    const asked = (question: string, i = 0) =>
+      check(i, { type: "multiple_choice", content: { question, options: ["Oak", "Elm"], correct_answer: "Oak", hints: [] } });
+
+    it.each(["Who founded the garden?", "Why did the workers leave?", "Which tree did the town originally plant?"])("fails: %s", (question) => {
+      expect(hits(asked(question), "fact-unsupported")).toHaveLength(1);
+    });
+
+    it.each([
+      "How many columns are on the front?",
+      "What year is carved on the cornerstone?",
+      "Read the plaque. Who founded the garden?",
+      "Which?",
+    ])("asks someone to confirm on site: %s", (question) => {
+      const report = asked(question);
+      expect(hits(report, "fact-unsupported")).toHaveLength(0);
+      expect(hits(report, "fact-on-site")[0].severity).toBe("info");
+      expect(report.status).toBe("needs_review");
+      expect(report.needsJudge.find((q) => q.id === "answer-on-site")).toMatchObject({ stopIndex: 0 });
+    });
+
+    it("asks the same when only an unrelated earlier primer exists, but not about a recap", () => {
+      expect(hits(asked("What tree is in front of you?", 3), "fact-on-site")).toHaveLength(1);
+      expect(hits(asked("What was the cat's favorite tree?", 3), "fact-on-site")).toHaveLength(0);
+    });
+
+    it("treats an ordering the same way", () => {
+      const items = ["Red bench", "Tall lamp", "Low wall"];
+      const order = (question: string) => check(0, { type: "sorting_ordering", content: { question, items, correct_order: items } });
+      expect(hits(order("Look around and put these in order, shortest first."), "fact-on-site")).toHaveLength(1);
+      expect(hits(order("Put these in order, earliest first."), "fact-unsupported")).toHaveLength(1);
+    });
   });
 
   it("checks an ordering against the primer's dates", () => {

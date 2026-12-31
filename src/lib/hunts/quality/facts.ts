@@ -7,13 +7,15 @@ import type { PrimerDraft } from "./types";
  * Can a graded answer be found in what the player has read? This compares
  * words and numbers, not meaning, so anything short of a clear match comes back
  * "unverified", never as a pass. "unsupported" fails the hunt, so it is kept for
- * the one case code can be sure of: the player has been given nothing to go on.
+ * the one case code can be sure of: a question about the past, with nothing given to answer it from.
  */
 
 export type FactCheck =
   | { kind: "stated"; how: string }
   | { kind: "computed"; how: string }
   | { kind: "unverified"; why: string }
+  /** The answer may be there to see, so someone has to go and look. */
+  | { kind: "on-site"; answer: string }
   | { kind: "unsupported"; why: string };
 
 export interface GradedFact {
@@ -74,13 +76,30 @@ function checkWords(fact: GradedFact, primers: readonly PrimerDraft[]): FactChec
   return { kind: "stated", how: "the answer's words are in a primer" };
 }
 
-const NOTHING_TO_GO_ON: FactCheck = { kind: "unsupported", why: "no primer has been shown by this stop" };
+/** Wording that points at something in front of the player. Kept broad: one of these is enough to spare the gate. */
+const VISIBLE =
+  /\b(?:look|see|read|count|carved|written|painted|printed|engraved|inscribed|shown|sign|plaque|cornerstone|inscription|marker|label|statue|sculpture|mural|columns?|windows?|doors?|steps|front|facade|wall|roof|here|in front of|from where|above|nearby|visible|standing)\b/i;
+
+/** Questions about the past, which looking around does not answer. Kept narrow: when unsure, a reader decides. */
+const ABOUT_THE_PAST =
+  /\b(?:(?:what|which) (?:year|decade|century)|when (?:was|were|did)|who (?:founded|built|designed|invented|discovered|started)|why did|originally|earliest|chronological|how (?:old|long ago))\b/i;
+
+/** What to say when the player has been given no text or numbers to work from. */
+function nothingToGoOn(question: string, answer: string): FactCheck {
+  return ABOUT_THE_PAST.test(question) && !VISIBLE.test(question)
+    ? { kind: "unsupported", why: "no primer has been shown by this stop" }
+    : { kind: "on-site", answer };
+}
 
 /** `primers` are all the player has seen by now; `own` is this stop's. */
 export function checkFact(fact: GradedFact, primers: readonly PrimerDraft[], own: PrimerDraft | null): FactCheck {
-  if (primers.length === 0 && numbersIn(fact.question).length === 0) return NOTHING_TO_GO_ON;
+  const noNumbers = numbersIn(fact.question).length === 0;
+  if (primers.length === 0 && noNumbers) return nothingToGoOn(fact.question, fact.answer);
   const target = numericAnswer(fact.answer);
-  return target === null ? checkWords(fact, primers) : checkNumber(target, fact, primers, own);
+  const check = target === null ? checkWords(fact, primers) : checkNumber(target, fact, primers, own);
+  // Earlier primers are about other places; a question about this one still needs a look.
+  const looksAround = own === null && noNumbers && VISIBLE.test(fact.question);
+  return check.kind === "unverified" && looksAround ? { kind: "on-site", answer: fact.answer } : check;
 }
 
 /** What the primer line that best matches an ordering item says, read by `read`; null if unclear. */
@@ -118,8 +137,8 @@ function positions(order: readonly string[], lines: readonly string[]): number[]
 
 const clauses = (text: string) => text.split(/[.!?,;:]\s+|\s+(?:and )?then\s+/i).filter(Boolean);
 
-export function checkOrder(order: readonly string[], primers: readonly PrimerDraft[]): FactCheck {
-  if (primers.length === 0) return NOTHING_TO_GO_ON;
+export function checkOrder(question: string, order: readonly string[], primers: readonly PrimerDraft[]): FactCheck {
+  if (primers.length === 0) return nothingToGoOn(question, order.join(", "));
   const lines = primers.flatMap((p) => [...sentences(p.text), ...p.items]);
   const scales: ReadonlyArray<[name: string, read: (line: string) => number | null, show: (mark: number) => string]> = [
     ["dates", onlyYear, String],

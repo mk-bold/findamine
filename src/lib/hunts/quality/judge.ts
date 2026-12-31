@@ -22,10 +22,14 @@ const DOUBTS: Record<string, [id: string, ask: (measured: Finding["measured"]) =
     "fact-true",
     (why) => `Is the graded answer true and supported by what the player has read? Code could not confirm it: ${why}.`,
   ],
+  "fact-on-site": [
+    "answer-on-site",
+    (answer) => `Go to the stop: is "${answer}" the right answer, and can a player see it from there? Nothing in the hunt backs it up.`,
+  ],
   "safety-text": ["safe-to-do", (what) => `Is this safe and allowed for players? ${what}`],
   "hint-gives-answer": ["hint-leaks", (what) => `Does ${what} leave the player something to work out? It shares words or a number with the answer.`],
   "clue-names-place": ["names-place", (what) => `Is "${what}" used as an ordinary word in the clue, not as the name of the place?`],
-  "hint-names-place": ["names-place", (what) => `Is this used as an ordinary word, not as the name of the place? ${what}`],
+  "hint-names-place": ["names-place", (what) => `Is this an ordinary word or the person the place is named for, not the name of the place? ${what}`],
   "typed-key-long": ["typed-answer", (key) => `Would every player who knows the answer type exactly "${key}"?`],
 };
 

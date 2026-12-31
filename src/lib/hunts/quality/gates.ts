@@ -7,7 +7,7 @@ import { checkFact, checkOrder, type FactCheck } from "./facts";
 import { placeMatcher } from "./place-names";
 import { findUnsafeText, schoolPlace } from "./safety-text";
 import { containsPhrase, contentStems, overlap, wordCount } from "./text";
-import { CLUE_HINT_COUNT, HINT_GIVEAWAY_MATCH, HINT_NUMBER_MIN, MAX_TEXT_KEY_WORDS, UNTRIED_CHALLENGE_TYPES } from "./thresholds";
+import { CLUE_HINT_COUNT, HINT_GIVEAWAY_MATCH, HINT_NUMBER_MIN, NAMESAKE_HINT_INDEX, MAX_TEXT_KEY_WORDS, UNTRIED_CHALLENGE_TYPES } from "./thresholds";
 import type { ChallengeDraft, Finding, HuntDraft, PrimerDraft, Severity, StopDraft } from "./types";
 
 /**
@@ -281,10 +281,12 @@ function clueHints(hunt: HuntDraft, stop: StopDraft, i: number): Finding[] {
     found.push(finding("clue-names-place", i, matched, fix, certain ? "gate" : "info"));
   }
   stop.hints.slice(0, -1).forEach((hint, k) => {
-    const named = place.find(hint);
+    const allowNamesake = k === NAMESAKE_HINT_INDEX;
+    const named = place.find(hint, { allowNamesake });
     if (!named) return;
     const { matched, certain } = named;
-    const fix = `Take "${matched}" out of clue hint ${k + 1}; only the last hint may name the place.`;
+    const exception = allowNamesake ? ", though this one may say who it is named for" : "";
+    const fix = `Take "${matched}" out of clue hint ${k + 1}; only the last hint may name the place${exception}.`;
     found.push(finding("hint-names-place", i, `hint ${k + 1}: ${matched}`, fix, certain ? "gate" : "info"));
   });
   return found;
@@ -329,6 +331,10 @@ function factFinding(check: FactCheck, i: number, what: string): Finding[] {
       return [
         finding("fact-unverified", i, check.why, `State the ${what}'s answer in this stop's primer in the same words, or add a fact source.`, "info"),
       ];
+    case "on-site":
+      return [
+        finding("fact-on-site", i, check.answer, `Confirm the ${what}'s answer at the place, then list that visit or a photo as a fact source.`, "info"),
+      ];
     case "unsupported":
       return [
         finding("fact-unsupported", i, check.why, `Add the fact behind the ${what} to this stop's primer, or add a fact source.`),
@@ -343,7 +349,7 @@ function facts(stop: StopDraft, primers: readonly PrimerDraft[], i: number): Fin
     .filter((q) => q.correctAnswer)
     .flatMap((q) => factFinding(checkFact({ question: q.question, options: q.options, answer: q.correctAnswer }, primers, stop.primer), i, "reading check"));
   if (type === "sorting_ordering") {
-    return correctOrder.length > 0 ? [...reading, ...factFinding(checkOrder(correctOrder, primers), i, "challenge")] : reading;
+    return correctOrder.length > 0 ? [...reading, ...factFinding(checkOrder(question, correctOrder, primers), i, "challenge")] : reading;
   }
   if (correctAnswer === null) return reading;
   return [...reading, ...factFinding(checkFact({ question, options, answer: correctAnswer }, primers, stop.primer), i, "challenge")];

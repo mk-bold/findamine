@@ -35,14 +35,15 @@ A hunt fails only when code is sure something is wrong. "I could not work it out
 | `language-filter` | The text passes the app's own language filter. |
 | `one-answer` | Exactly one answer is right, and the app's own grader agrees. |
 | `clue-hint-count` | Three clue hints. |
-| `clue-names-place`, `hint-names-place` | The clue and the first two hints don't name the place, in part or by its initials ("Maeser", "HBLL"). "The library" is fine, and so is a street, including grid addresses like "Ninth East". |
+| `clue-names-place`, `hint-names-place` | The clue and the first two hints don't name the place, in part or by its initials ("Maeser", "HBLL"). "The library" is fine, and so is a street, including grid addresses like "Ninth East". The second hint may say who the place is named for ("It's named for Karl G. Maeser"), but not the place's name ("the Maeser Building"). |
 | `hint-gives-answer` | Only the last challenge hint may give the answer. |
-| `fact-unsupported` | A graded question gives the player something to go on: a primer by that stop, numbers in the question, or a listed source. |
+| `fact-unsupported` | A graded question about the past ("Who founded it?") comes with something to answer it from: a primer by that stop, numbers in the question, or a listed source. |
 | `untried-challenge` | No team debate, data collection, sketch or audio challenges until real players have tried them. |
 
 Notes that make a hunt "needs review":
 
 - `fact-unverified`: the answer is not clearly in a primer and doesn't follow from one sum. Two-step sums and paraphrases land here. An order counts as confirmed when a primer gives dates or clock times that run forward, or lists the items in that sequence.
+- `fact-on-site`: nothing in the hunt backs up the answer, but a player may be able to see it there ("How many columns are on the front?"). Someone has to confirm it at the place.
 - `typed-key-long`: a typed answer longer than three words, which must be matched exactly.
 - `safety-text`, `clue-names-place`, `hint-names-place` and `hint-gives-answer`, when the wording could be innocent ("trains run along the tracks").
 
@@ -68,7 +69,7 @@ Can people play it and enjoy the walk?
 
 ## Personality score
 
-These are signs in the text. They catch generic writing. **They can't show that a hunt is good**, so a high score still needs the reader questions below.
+**Use this score to filter out flat writing, not to rank hunts.** These are signs in the text. They catch generic writing. **They can't show that a hunt is good**, so a high score still needs the reader questions below.
 
 | Rule | Full marks |
 |---|---|
@@ -96,6 +97,7 @@ These need a yes or a no:
 
 - `single-answer`: could a fair player defend a wrong option?
 - `fact-true`: is the graded answer right? Asked when code could not confirm it.
+- `answer-on-site`: is the answer right, and can a player see it from the stop?
 - `source-backs-fact`: does the listed source say so? Code does not open sources.
 - `safe-to-do`: is this instruction safe and allowed? Asked when the wording is unclear.
 - `hint-leaks`: does an early hint still leave something to work out?
