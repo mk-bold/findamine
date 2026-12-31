@@ -1,14 +1,11 @@
 import type { User } from "@supabase/supabase-js";
-import { createSupabaseServiceClient } from "@/lib/supabase/server";
-import {
-  NON_PARTICIPANT_DEFAULTS_KEY,
-  nonParticipantDefaults,
-} from "@/lib/utils/non-participant-defaults";
-import { bandForUser } from "@/lib/utils/age-band";
-import { logger } from "@/lib/utils/logger";
+import type { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { isConsumerOAuthProvider } from "@/lib/auth/oauth-providers";
 import { socialSignUpEnabled } from "@/lib/auth/sign-in-settings";
+import { needsSignupCompletion } from "@/lib/auth/signup-completion";
 import { deleteAuthUser } from "@/lib/services/account-deletion";
+import { logger } from "@/lib/utils/logger";
+import { escapeLikePattern, normalizeEmail } from "@/lib/utils/registration";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -21,11 +18,55 @@ export function isAutoAdminUser(authUser: Pick<User, "email" | "email_confirmed_
   return Boolean(authUser.email_confirmed_at || authUser.confirmed_at);
 }
 
-export type OAuthProfileResult =
+/** Give a listed owner the admin role on their finished account. Does nothing for anyone else. */
+export async function promoteOwner(supabase: ServiceClient, authUser: User, userId: string): Promise<void> {
+  if (!isAutoAdminUser(authUser)) return;
+  const { error } = await supabase.from("users").update({ role: "admin" }).eq("id", userId);
+  if (error) logger.error("oauth.owner_promotion_failed", { userId, error: error.message });
+}
+
+/** An account that has a row but never answered the sign-up questions. */
+export interface UnfinishedProfile {
+  id: string;
+  role: string;
+  status?: string | null;
+  date_of_birth?: string | null;
+  display_name?: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export type SocialSignIn =
+  /** A finished account, or one that never needed this step. */
   | { status: "ready"; id: string }
   | { status: "deleted" }
-  /** Nobody has an account for this sign-in, and new ones need an email sign-up. */
-  | { status: "signup_closed" };
+  /** Has a row, but must finish signing up before it can be used. */
+  | { status: "incomplete"; profile: UnfinishedProfile }
+  /** Nobody yet: gets a row only when the sign-up step succeeds. */
+  | { status: "new"; email: string; provider: string }
+  /** No account, and new ones need an email sign-up. */
+  | { status: "signup_closed" }
+  /** The provider gave no email address it has confirmed. */
+  | { status: "email_unverified" }
+  /** Another Findamine account already uses the address. */
+  | { status: "email_in_use" };
+
+/**
+ * The address this sign-in has proved it owns, or null. Both have to agree:
+ * Supabase marks the address confirmed, and a social identity on the same user
+ * says the provider verified that same address. user_metadata is never read
+ * for this, because the person can edit it themselves.
+ */
+export function verifiedProviderEmail(authUser: User): string | null {
+  const email = normalizeEmail(authUser.email);
+  if (!email || !authUser.email_confirmed_at) return null;
+  const proved = (authUser.identities ?? []).some(
+    ({ provider, identity_data: data }) =>
+      isConsumerOAuthProvider(provider) &&
+      normalizeEmail(data?.email) === email &&
+      (data?.email_verified === true || data?.email_verified === "true")
+  );
+  return proved ? email : null;
+}
 
 /**
  * Removes the sign-in Supabase made for someone who has no Findamine account.
@@ -34,128 +75,75 @@ export type OAuthProfileResult =
  *
  * Only a sign-in made of nothing but consumer providers and with no profile
  * row at all (live or closed) is removed: deleting an auth user also deletes
- * the profile that points at it.
+ * the profile that points at it. Never throws; returns whether it is gone.
  */
 export async function discardUnusedSocialSignIn(supabase: ServiceClient, authUserId: string): Promise<boolean> {
-  const { data: found, error: lookupError } = await supabase.auth.admin.getUserById(authUserId);
-  const identities = found?.user?.identities ?? [];
-  if (lookupError || identities.length === 0) return false;
-  if (!identities.every((identity) => isConsumerOAuthProvider(identity.provider))) return false;
+  try {
+    const { data: found, error: lookupError } = await supabase.auth.admin.getUserById(authUserId);
+    const identities = found?.user?.identities ?? [];
+    if (lookupError || identities.length === 0) return false;
+    if (!identities.every((identity) => isConsumerOAuthProvider(identity.provider))) return false;
 
-  const { data: profile, error } = await supabase
-    .from("users")
-    .select("id")
-    .eq("auth_id", authUserId)
-    .maybeSingle();
-  if (error || profile) return false;
+    const { data: profile, error } = await supabase
+      .from("users")
+      .select("id")
+      .eq("auth_id", authUserId)
+      .maybeSingle();
+    if (error || profile) return false;
 
-  return deleteAuthUser(supabase, authUserId);
+    return await deleteAuthUser(supabase, authUserId);
+  } catch (error) {
+    logger.error("oauth.discard_failed", { authUserId, error: error instanceof Error ? error.message : String(error) });
+    return false;
+  }
 }
 
 /**
- * The Findamine profile for someone who just signed in with a provider. When
- * Supabase Automatic Identity Linking merges a new OAuth provider into an
- * existing verified-email account, the existing `public.users` row is reused.
- * Someone with no profile gets one only while social sign-up is on
- * (socialSignUpEnabled). Throws if the profile can't be read or written.
+ * Where a signed-in person stands. Only reads: a new person gets no `users`
+ * row here, so until the sign-up step succeeds there is nothing for the rest
+ * of the app to mistake for an account.
+ *
+ * Accounts are matched by auth id only. When someone with an email account
+ * uses a provider with the same verified address, Supabase links the two under
+ * one auth id, so that lookup already finds them. A row that merely has the
+ * same address is never attached to a sign-in.
+ *
+ * Throws if the database can't be read, so a failure never looks like "new".
  */
-export async function ensureOAuthUserProfile(
-  supabase: ServiceClient,
-  authUser: User
-): Promise<OAuthProfileResult> {
-  const shouldBeAdmin = isAutoAdminUser(authUser);
-
-  const { data: byAuthId, error: lookupError } = await supabase
+export async function resolveSocialSignIn(supabase: ServiceClient, authUser: User): Promise<SocialSignIn> {
+  const { data: row, error } = await supabase
     .from("users")
-    .select("id, role, deleted_at")
+    .select("id, role, status, date_of_birth, display_name, metadata, deleted_at")
     .eq("auth_id", authUser.id)
     .maybeSingle();
-  // A failed read must not look like "no account yet".
-  if (lookupError) {
-    logger.error("oauth.profile_lookup_failed", { authUserId: authUser.id, error: lookupError.message });
+  if (error) {
+    logger.error("oauth.profile_lookup_failed", { authUserId: authUser.id, error: error.message });
     throw new Error("Could not read the profile for this sign-in");
   }
 
-  if (byAuthId) {
-    if (shouldBeAdmin && !byAuthId.deleted_at && byAuthId.role !== "admin") {
-      await supabase
-        .from("users")
-        .update({ role: "admin" })
-        .eq("id", byAuthId.id);
-    }
-    return byAuthId.deleted_at ? { status: "deleted" } : { status: "ready", id: byAuthId.id as string };
+  if (row) {
+    if (row.deleted_at) return { status: "deleted" };
+    if (!needsSignupCompletion(row.metadata)) return { status: "ready", id: row.id as string };
+    return { status: "incomplete", profile: row as UnfinishedProfile };
   }
 
-  if (!socialSignUpEnabled()) return { status: "signup_closed" };
+  const social = (authUser.identities ?? []).find((identity) => isConsumerOAuthProvider(identity.provider));
+  if (!social || !socialSignUpEnabled()) return { status: "signup_closed" };
 
-  const normalizedEmail = (authUser.email ?? "").trim().toLowerCase();
-  if (normalizedEmail) {
-    const { data: byEmail } = await supabase
-      .from("users")
-      .select("id, auth_id, role, deleted_at")
-      .eq("email", normalizedEmail)
-      .is("deleted_at", null)
-      .maybeSingle();
+  const email = verifiedProviderEmail(authUser);
+  if (!email) return { status: "email_unverified" };
 
-    if (byEmail) {
-      const updates: Record<string, string> = {};
-      if (!byEmail.auth_id) updates.auth_id = authUser.id;
-      if (shouldBeAdmin && byEmail.role !== "admin") updates.role = "admin";
-      if (Object.keys(updates).length > 0) {
-        await supabase
-          .from("users")
-          .update(updates)
-          .eq("id", byEmail.id);
-      }
-      return { status: "ready", id: byEmail.id as string };
-    }
-  }
-
-  const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
-  const rawName =
-    (typeof meta.full_name === "string" && meta.full_name.trim()) ||
-    (typeof meta.name === "string" && meta.name.trim()) ||
-    null;
-  const fallbackDisplay = normalizedEmail ? normalizedEmail.split("@")[0].slice(0, 40) : "Explorer";
-  const displayName = (rawName || fallbackDisplay).slice(0, 60);
-  const provider =
-    typeof authUser.app_metadata?.provider === "string"
-      ? authUser.app_metadata.provider
-      : "oauth";
-
-  const { data: inserted, error } = await supabase
+  const { data: sameEmail, error: emailError } = await supabase
     .from("users")
-    .insert({
-      auth_id: authUser.id,
-      email: normalizedEmail || `${authUser.id}@oauth.findamine.app`,
-      display_name: displayName,
-      role: shouldBeAdmin ? "admin" : "adult",
-      profile_visibility: nonParticipantDefaults(bandForUser(null, "adult")),
-      metadata: {
-        ...(rawName ? { real_name: rawName } : {}),
-        [NON_PARTICIPANT_DEFAULTS_KEY]: new Date().toISOString(),
-        oauth_provider: provider,
-      },
-    })
     .select("id")
-    .single();
-
-  if (error) {
-    // Handle concurrent callback race by re-reading by auth_id.
-    const { data: raced } = await supabase
-      .from("users")
-      .select("id, deleted_at")
-      .eq("auth_id", authUser.id)
-      .maybeSingle();
-    if (raced) {
-      return raced.deleted_at ? { status: "deleted" } : { status: "ready", id: raced.id as string };
-    }
-    logger.error("oauth.profile_provision_failed", {
-      authUserId: authUser.id,
-      error: error.message,
-    });
-    throw error;
+    .ilike("email", escapeLikePattern(email))
+    .limit(1)
+    .maybeSingle();
+  if (emailError) {
+    logger.error("oauth.email_lookup_failed", { authUserId: authUser.id, error: emailError.message });
+    throw new Error("Could not check the address for this sign-in");
   }
+  if (sameEmail) return { status: "email_in_use" };
 
-  return { status: "ready", id: inserted.id as string };
+  return { status: "new", email, provider: social.provider };
 }

@@ -9,6 +9,7 @@ import { postJson } from "@/app/login/auth-client";
 import AuthShell, { AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/app/login/auth-shell";
 import EmailCodeForm from "@/app/login/email-code-form";
 import OAuthButtons from "@/components/auth/oauth-buttons";
+import { finishSignupPath } from "@/lib/auth/signup-completion";
 import { safeNextPath } from "@/lib/utils/safe-next-path";
 import { SignupNameFields, SignupRoleFields, useSignupDetails } from "@/components/auth/signup-fields";
 import { PASSWORD_LENGTH_HINT, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-rules";
@@ -159,7 +160,7 @@ export default function RegisterForm({ socialSignUp = false }: RegisterFormProps
         </p>
       }
     >
-      {socialSignUp && <OAuthButtons next={next || "/dashboard"} mode="signup" />}
+      {socialSignUp && <OAuthButtons next={finishSignupPath(next, referralCode)} mode="signup" />}
       <form onSubmit={handleRegister} className="space-y-4">
         {error && (
           <div role="alert" className="rounded-xl bg-red-50 border border-red-100 p-3 text-sm text-red-700">

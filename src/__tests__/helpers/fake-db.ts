@@ -45,6 +45,10 @@ export function createFakeDb(seed: Record<string, Row[]> = {}, authUsers: FakeAu
           );
           if (clash && op === "insert") return { data: null, error: { message: "duplicate key", code: "23505" } };
         }
+        if (op === "upsert") {
+          const key = UNIQUE[table]?.[0];
+          tables[table] = rows().filter((r) => !key || !payload.some((p) => p[key] === r[key]));
+        }
         const added = payload.map((r) => ({ id: `${table}-${nextId++}`, deleted_at: null, ...r }));
         rows().push(...added);
         return { data: added, error: null };
@@ -77,6 +81,12 @@ export function createFakeDb(seed: Record<string, Row[]> = {}, authUsers: FakeAu
       update: start("update"),
       delete: start("delete"),
       eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
+      in: (k: string, v: unknown[]) => (filters.push((r) => v.includes(r[k])), q),
+      ilike: (k: string, v: string) => {
+        const wanted = v.replace(/\\(.)/g, "$1").toLowerCase();
+        filters.push((r) => String(r[k] ?? "").toLowerCase() === wanted);
+        return q;
+      },
       is: (k: string, v: unknown) => (filters.push((r) => (r[k] ?? null) === v), q),
       single: async () => one(),
       maybeSingle: async () => one(),

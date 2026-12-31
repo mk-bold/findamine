@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/services/auth-emails";
+import { finishSignupPath } from "@/lib/auth/signup-completion";
+import { resolveSocialSignIn } from "@/lib/services/oauth-profile";
 import { emailSignInEnabled, totpEnabled } from "@/lib/auth/sign-in-settings";
 import LoginForm, { type LoginNotice } from "./login-form";
 import SignOutButton from "./sign-out-button";
@@ -18,31 +20,31 @@ function resolveNotice(error: string | undefined, notice: string | undefined): L
   if (error === "confirm_link_invalid" || error === "link_invalid") return "link_invalid";
   if (error === "auth_callback_failed") return "callback_failed";
   if (error === "social_signup_closed") return "social_signup_closed";
+  if (error === "social_email_unverified") return "social_email_unverified";
+  if (error === "social_email_in_use") return "social_email_in_use";
   return null;
 }
 
 /** Same-origin paths only, and never back to the signed-out-only pages. */
 function resolveNext(raw: string | undefined): string {
   const next = safeNextPath(raw, "/dashboard");
-  return /^\/(login|register)(\/|\?|$)/.test(next) ? "/dashboard" : next;
+  return /^\/(login|register|finish-signup)(\/|\?|$)/.test(next) ? "/dashboard" : next;
 }
 
-type AccountState = "signed_out" | "ready" | "no_profile" | "unavailable";
+type AccountState = "signed_out" | "ready" | "finish_signup" | "no_profile" | "unavailable";
 
 async function getAccountState(): Promise<AccountState> {
   const supabase = await createSupabaseServerClient();
   const { data: { user: authUser } } = await supabase.auth.getUser();
   if (!authUser) return "signed_out";
 
-  const serviceClient = await createSupabaseServiceClient();
-  const { data: profile, error } = await serviceClient
-    .from("users")
-    .select("id")
-    .eq("auth_id", authUser.id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (profile) return "ready";
-  return error ? "unavailable" : "no_profile";
+  try {
+    const { status } = await resolveSocialSignIn(await createSupabaseServiceClient(), authUser);
+    if (status === "ready") return "ready";
+    return status === "new" || status === "incomplete" ? "finish_signup" : "no_profile";
+  } catch {
+    return "unavailable";
+  }
 }
 
 export default async function LoginPage({
@@ -56,6 +58,8 @@ export default async function LoginPage({
   const account = await getAccountState();
   // Already signed in: nothing to do here.
   if (account === "ready") redirect(next);
+  // Started with a provider and closed the tab before answering the questions.
+  if (account === "finish_signup") redirect(finishSignupPath(next));
 
   if (account === "no_profile" || account === "unavailable") {
     // Signed in, but the app can't use this session. Pages in the app send

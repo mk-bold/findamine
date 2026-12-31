@@ -24,6 +24,7 @@ import {
   PROFILE_FIELD_KEYS,
   type VisibilityOverrides,
 } from "@/lib/utils/privacy";
+import { SIGNUP_COMPLETED_KEY, SOCIAL_PROVIDER_KEY } from "@/lib/auth/signup-completion";
 import { SCHEME_META_KEYS } from "@/lib/utils/scheme-selection";
 import { ownsNormExposure } from "@/lib/services/class-norms";
 import { parseAvatarUrl } from "@/lib/media/avatar-url";
@@ -163,6 +164,8 @@ export async function PUT(request: NextRequest) {
         "real_name", // set only through body.real_name, validated above
         ...SCHEME_META_KEYS, // S2 flow state, written only by the scheme-choice route
         WITHDRAWN_META_KEY, // written only by the withdraw route
+        SOCIAL_PROVIDER_KEY, // these two decide whether sign-up is finished
+        SIGNUP_COMPLETED_KEY,
       ];
       // `dim_<dimension>` keys are the generic condition convention written by
       // enrollment (read by conditionsFromMetadata) — equally server-owned.

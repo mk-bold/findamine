@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isTrustedOrigin } from "@/lib/utils/trusted-origins";
 import { authenticatedUserId } from "@/lib/auth/claims";
+import { FINISH_SIGNUP_PATH, finishSignupPath, needsSignupCompletion } from "@/lib/auth/signup-completion";
 import { authCookieOptions, isHttpsRequest, launchRedirect } from "@/lib/auth/session";
 
 // Pages that pending_consent users CAN access
@@ -12,6 +13,8 @@ const CONSENT_ALLOWED_PATHS = [
   "/api/",
   "/login",
   "/register",
+  // The step an unfinished account is sent to. It checks the session itself.
+  FINISH_SIGNUP_PATH,
   "/forgot-password",
   "/reset-password",
   "/email-confirmed",
@@ -140,6 +143,13 @@ export default async function proxy(request: NextRequest) {
     return response;
   };
 
+  /** The same, for a path that already has its query. */
+  const redirectToPath = (pathWithQuery: string) => {
+    const response = NextResponse.redirect(new URL(pathWithQuery, request.nextUrl));
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
+  };
+
   // Refresh the session. getClaims() refreshes an expired access token (and
   // writes the new cookies through setAll above) and otherwise verifies the JWT
   // locally against the project's asymmetric (ES256) signing key, so the common
@@ -177,9 +187,9 @@ export default async function proxy(request: NextRequest) {
       // (RLS will scope to the authenticated user's data)
       const { data: profile } = await supabase
         .from("users")
-        .select("status")
+        .select("status, metadata")
         .eq("auth_id", authUser.id)
-        .single();
+        .maybeSingle();
 
       if (profile?.status === "pending_consent") {
         return redirectTo("/consent-pending");
@@ -187,6 +197,11 @@ export default async function proxy(request: NextRequest) {
       // Sanctioned accounts get no app shell (the API already refuses them).
       if (profile && SANCTIONED_STATUSES.includes(profile.status)) {
         return redirectTo("/account-suspended");
+      }
+      // An account that has not finished signing up opens no page but that
+      // step. API routes turn it away in loadUserRowWithBand.
+      if (needsSignupCompletion(profile?.metadata)) {
+        return redirectToPath(finishSignupPath(originalPath));
       }
     }
   }
