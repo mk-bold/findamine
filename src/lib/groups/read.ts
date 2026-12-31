@@ -3,8 +3,7 @@
 import type { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/utils/api-auth";
 import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
-import { filterProfileForViewer, type VisibilityOverrides } from "@/lib/utils/privacy";
-import { getViewerRelationships } from "@/lib/utils/viewer";
+import { loadGroupAudience, type AudienceMember } from "./audience";
 import { GROUP_NOT_FOUND_MESSAGE, groupError } from "./errors";
 import type { GroupRole, GroupRow } from "./membership";
 
@@ -16,6 +15,7 @@ const LIST_LIMIT = 100;
 
 export interface GroupSummary extends GroupRow {
   your_role: GroupRole;
+  /** The members the viewer can see listed, so it never gives away a block. */
   member_count: number;
 }
 
@@ -26,28 +26,41 @@ export interface GroupMemberView {
   /** Null when this member's own privacy settings hide it from the viewer. */
   display_name: string | null;
   avatar_url: string | null;
+  /**
+   * Different hunts finished. Null when there is nothing to show: none yet, or
+   * kept private. The two look alike so that nobody's choice stands out. The
+   * viewer's own row always has the number.
+   */
+  finished_hunts: number | null;
 }
 
-interface MemberWithUser {
-  user_id: string;
-  role: GroupRole;
-  joined_at: string;
-  user: {
-    display_name: string | null;
-    avatar_url: string | null;
-    profile_visibility: Record<string, string> | null;
-    profile_visibility_overrides: VisibilityOverrides | null;
-  } | null;
+/** Blocked pairs are not listed to each other, except to those who may have to remove someone. */
+function isListed(viewerRole: GroupRole, blocked: boolean): boolean {
+  return viewerRole !== "member" || !blocked;
 }
 
-async function countMembers(supabase: ServiceClient, groupId: string): Promise<number> {
-  const { count, error } = await supabase
+async function countMembers(
+  supabase: ServiceClient,
+  group: { id: string; your_role: GroupRole },
+  blocked: ReadonlySet<string>
+): Promise<number> {
+  const { data, error } = await supabase
     .from("group_members")
-    .select("id", { count: "exact", head: true })
-    .eq("group_id", groupId)
+    .select("user_id")
+    .eq("group_id", group.id)
     .eq("status", "active");
   if (error) throw groupError("groups.count", error);
-  return count ?? 0;
+  return (data || []).filter((m: { user_id: string }) => isListed(group.your_role, blocked.has(m.user_id))).length;
+}
+
+/** Finished hunts for the members who share them with the viewer; nobody else is asked about. */
+async function loadFinishedHunts(supabase: ServiceClient, members: AudienceMember[]): Promise<Map<string, number>> {
+  const { data, error } = await supabase.rpc("get_finished_hunt_counts", {
+    p_user_ids: members.filter((m) => m.sharesFinishedHunts).map((m) => m.user_id),
+  });
+  if (error) throw groupError("groups.finished_hunts", error);
+  const rows = (data || []) as { user_id: string; finished_hunts: number }[];
+  return new Map(rows.map((r) => [r.user_id, r.finished_hunts]));
 }
 
 /** The viewer's current groups, newest membership first. Archived ones are left out. */
@@ -74,72 +87,45 @@ export async function listMyGroups(supabase: ServiceClient, userId: string): Pro
     const group = byId.get(m.group_id);
     return group ? [{ ...group, your_role: m.role }] : [];
   }).slice(0, LIST_LIMIT);
-  return Promise.all(shown.map(async (g) => ({ ...g, member_count: await countMembers(supabase, g.id) })));
+  const blocked = hiddenUserIds(await getBlockSets(supabase, userId));
+  return Promise.all(shown.map(async (g) => ({ ...g, member_count: await countMembers(supabase, g, blocked) })));
 }
 
 /**
  * One group with its members, for an active member. Anyone else, and any
  * unknown id, gets the same 404, so the answer never confirms a group exists.
  *
- * Names and avatars follow each person's existing privacy settings; sharing a
- * group does not move the viewer into a closer audience. Two people where
- * either blocked the other do not see each other listed, except that an owner
- * or moderator still gets the row, without name or avatar, so that blocking a
- * moderator is not a way to become impossible to remove.
+ * What the viewer sees of each person is decided in audience.ts. Two people
+ * where either blocked the other do not see each other listed, except that an
+ * owner or moderator still gets the row, without name or avatar, so that
+ * blocking a moderator is not a way to become impossible to remove.
+ *
+ * Someone hidden from the board stays in this list, since the group knows who
+ * is in it, but nothing here says they are hidden.
  */
 export async function loadGroupForMember(
   supabase: ServiceClient,
   groupId: string,
   viewerId: string
 ): Promise<{ group: GroupSummary; members: GroupMemberView[] }> {
-  const { data: own, error: ownError } = await supabase
-    .from("group_members")
-    .select("role")
-    .eq("group_id", groupId)
-    .eq("user_id", viewerId)
-    .eq("status", "active")
-    .maybeSingle();
-  if (ownError) throw groupError("groups.read", ownError);
-  if (!own) throw new ApiError(404, GROUP_NOT_FOUND_MESSAGE);
-  const yourRole = own.role as GroupRole;
-
-  const [groupResult, membersResult, blocks] = await Promise.all([
+  const { viewerRole, members } = await loadGroupAudience(supabase, groupId, viewerId);
+  const listed = members.filter((m) => isListed(viewerRole, m.blocked));
+  const [groupResult, finished] = await Promise.all([
     supabase.from("groups").select(GROUP_COLUMNS).eq("id", groupId).maybeSingle(),
-    supabase
-      .from("group_members")
-      .select(
-        "user_id, role, joined_at, user:users!user_id(display_name, avatar_url, profile_visibility, profile_visibility_overrides)"
-      )
-      .eq("group_id", groupId)
-      .eq("status", "active")
-      .order("joined_at"),
-    getBlockSets(supabase, viewerId),
+    loadFinishedHunts(supabase, listed),
   ]);
   if (groupResult.error) throw groupError("groups.read", groupResult.error);
-  if (membersResult.error) throw groupError("groups.read", membersResult.error);
   if (!groupResult.data) throw new ApiError(404, GROUP_NOT_FOUND_MESSAGE);
 
-  const rows = (membersResult.data || []) as unknown as MemberWithUser[];
-  const relationships = await getViewerRelationships(viewerId, rows.map((r) => r.user_id));
-  const hidden = hiddenUserIds(blocks);
-
-  const members = rows
-    .filter((r) => yourRole !== "member" || !hidden.has(r.user_id))
-    .map((r) => ({
-      user_id: r.user_id,
-      role: r.role,
-      joined_at: r.joined_at,
-      ...(hidden.has(r.user_id)
-        ? { display_name: null, avatar_url: null }
-        : filterProfileForViewer(
-            { ...r.user, profile_visibility: r.user?.profile_visibility ?? undefined },
-            relationships.get(r.user_id) ?? "public",
-            { viewerId, overrides: r.user?.profile_visibility_overrides }
-          )),
-    }));
-
   return {
-    group: { ...(groupResult.data as GroupRow), your_role: yourRole, member_count: rows.length },
-    members,
+    group: { ...(groupResult.data as GroupRow), your_role: viewerRole, member_count: listed.length },
+    members: listed.map((m) => ({
+      user_id: m.user_id,
+      role: m.role,
+      joined_at: m.joined_at,
+      display_name: m.display_name,
+      avatar_url: m.avatar_url,
+      finished_hunts: finished.get(m.user_id) ?? (m.user_id === viewerId ? 0 : null),
+    })),
   };
 }

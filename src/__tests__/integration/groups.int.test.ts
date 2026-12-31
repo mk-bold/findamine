@@ -96,8 +96,9 @@ beforeEach(() => {
         member(OTHER_GROUP, OUTSIDER, "owner"),
       ],
       user_blocks: [], team_members: [], roster_entries: [], player_follows: [], minion_links: [],
+      group_board_settings: [],
     },
-    { rpc }
+    { rpc: { ...rpc, get_finished_hunt_counts: () => [] } }
   );
 });
 
@@ -242,7 +243,7 @@ describe("reading", () => {
     expect(byId.get(BO)).toMatchObject({ display_name: null, avatar_url: null });
     expect(byId.get(CY)).toMatchObject({ display_name: null, avatar_url: "Cy.png" });
     for (const m of body.members) {
-      expect(Object.keys(m).sort()).toEqual(["avatar_url", "display_name", "joined_at", "role", "user_id"]);
+      expect(Object.keys(m).sort()).toEqual(["avatar_url", "display_name", "finished_hunts", "joined_at", "role", "user_id"]);
     }
   });
 
