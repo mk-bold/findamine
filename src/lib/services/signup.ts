@@ -12,6 +12,7 @@ import { NON_PARTICIPANT_DEFAULTS_KEY, nonParticipantDefaults } from "@/lib/util
 import {
   resolveSelfRegisterRole,
   resolveSignupAgreement,
+  resolveSignupDisplayName,
   resolveSignupFullName,
   type SelfRegisterRole,
 } from "@/lib/utils/registration";
@@ -40,8 +41,13 @@ export const RECORD_FAILED_TAG = "legal.acceptance_record_failed";
 
 /** Check a sign-up form and return what it said. Throws ApiError; writes nothing. */
 export function readSignupDetails(body: Record<string, unknown>, userAgent: string | null): SignupDetails {
-  const dateOfBirth = (body.date_of_birth || null) as string | null;
-  // Validate DOB if provided for any role
+  const { date_of_birth: rawDateOfBirth } = body;
+  // Validate DOB if provided for any role. Only text: a number would pass as a
+  // date here and then fail, or mean something else, when it is stored.
+  if (rawDateOfBirth && typeof rawDateOfBirth !== "string") {
+    throw new ApiError(400, "Invalid date of birth");
+  }
+  const dateOfBirth = typeof rawDateOfBirth === "string" && rawDateOfBirth ? rawDateOfBirth : null;
   if (dateOfBirth) {
     const dob = new Date(dateOfBirth);
     if (isNaN(dob.getTime())) {
@@ -68,9 +74,11 @@ export function readSignupDetails(body: Record<string, unknown>, userAgent: stri
   if (!agreement.ok) {
     throw new ApiError(400, agreement.message);
   }
-  if (typeof body.display_name === "string") {
-    assertCleanText(body.display_name, { role, label: "That display name" });
+  const displayName = resolveSignupDisplayName(body.display_name);
+  if (!displayName.ok) {
+    throw new ApiError(400, displayName.message);
   }
+  assertCleanText(displayName.value, { role, label: "That display name" });
   // Full name (stored as metadata.real_name): required for adult roles, never
   // taken from a teen. Private data, so it is not run through moderation,
   // matching the profile route.
@@ -81,7 +89,7 @@ export function readSignupDetails(body: Record<string, unknown>, userAgent: stri
 
   return {
     role,
-    displayName: (body.display_name || null) as string | null,
+    displayName: displayName.value,
     fullName: fullName.value,
     dateOfBirth,
     ageConfirmedAdult: agreement.ageConfirmedAdult,

@@ -161,6 +161,28 @@ export function wasCreatedDuringRequest(
   const created = new Date(createdAt).getTime();
   return Number.isFinite(created) && created >= requestStartedAt - CREATED_SKEW_MS;
 }
+
+/** Longest player name accepted at sign-up. */
+export const DISPLAY_NAME_MAX = 60;
+
+export type DisplayNameResolution =
+  | { ok: true; value: string | null }
+  | { ok: false; message: string };
+
+/**
+ * Player name at sign-up: trimmed, or null when it is missing or blank. Any
+ * other type is refused, so the caller always checks the text it will store.
+ */
+export function resolveSignupDisplayName(value: unknown): DisplayNameResolution {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (typeof value !== "string") return { ok: false, message: "Please enter a player name" };
+  const trimmed = value.trim();
+  if (trimmed.length > DISPLAY_NAME_MAX) {
+    return { ok: false, message: `Player name must be ${DISPLAY_NAME_MAX} characters or fewer` };
+  }
+  return { ok: true, value: trimmed || null };
+}
+
 /**
  * Full name at sign-up, stored as users.metadata.real_name (the field the
  * privacy page's "Full Name" row controls and the admin real-names view reads).

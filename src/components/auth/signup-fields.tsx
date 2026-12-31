@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { AUTH_INPUT_CLASS } from "@/app/login/auth-shell";
-import { asksFullName, FULL_NAME_MAX } from "@/lib/utils/registration";
+import { asksFullName, DISPLAY_NAME_MAX, FULL_NAME_MAX } from "@/lib/utils/registration";
 import { PRIVACY_PATH, TERMS_PATH } from "@/lib/constants/legal";
 
 /**
@@ -74,6 +74,7 @@ export function SignupNameFields({ details }: FieldsProps) {
           value={details.displayName}
           onChange={(e) => details.setDisplayName(e.target.value)}
           autoComplete="nickname"
+          maxLength={DISPLAY_NAME_MAX}
           aria-describedby="displayNameHelp"
           className={AUTH_INPUT_CLASS}
         />
