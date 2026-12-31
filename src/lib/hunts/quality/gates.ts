@@ -329,30 +329,39 @@ function factFinding(check: FactCheck, i: number, what: string): Finding[] {
       return [finding("fact-computed", i, check.how, `Confirm that ${check.how} is the sum the ${what} means.`, "info")];
     case "unverified":
       return [
-        finding("fact-unverified", i, check.why, `State the ${what}'s answer in this stop's primer in the same words, or add a fact source.`, "info"),
+        finding("fact-unverified", i, check.why, `State the ${what}'s answer in this stop's primer in the same words, or have someone confirm it.`, "info"),
       ];
     case "on-site":
       return [
-        finding("fact-on-site", i, check.answer, `Confirm the ${what}'s answer at the place, then list that visit or a photo as a fact source.`, "info"),
+        finding("fact-on-site", i, check.answer, `Confirm the ${what}'s answer at the place. Listing the visit as a fact source records it, but a reader still has to agree.`, "info"),
       ];
     case "unsupported":
       return [
         finding("fact-unsupported", i, check.why, `Add the fact behind the ${what} to this stop's primer, or add a fact source.`),
       ];
+    case "contradicted":
+      return [finding("fact-contradicted", i, check.why, `Correct the order of the ${what}, or the primer; they disagree.`)];
   }
 }
 
+/** A listed source is something to answer from, but code does not open it, so a reader has to. */
+function withSource(check: FactCheck, stop: StopDraft): FactCheck {
+  return check.kind === "unsupported" && stop.factSources.length > 0
+    ? { kind: "unverified", why: "only the listed source backs it, and code does not open sources" }
+    : check;
+}
+
 function facts(stop: StopDraft, primers: readonly PrimerDraft[], i: number): Finding[] {
-  if (stop.factSources.length > 0) return [];
+  const report = (check: FactCheck, what: string) => factFinding(withSource(check, stop), i, what);
   const { type, question, options, correctAnswer, correctOrder } = stop.challenge;
   const reading = stop.readingQuestions
     .filter((q) => q.correctAnswer)
-    .flatMap((q) => factFinding(checkFact({ question: q.question, options: q.options, answer: q.correctAnswer }, primers, stop.primer), i, "reading check"));
+    .flatMap((q) => report(checkFact({ question: q.question, options: q.options, answer: q.correctAnswer }, primers, stop.primer), "reading check"));
   if (type === "sorting_ordering") {
-    return correctOrder.length > 0 ? [...reading, ...factFinding(checkOrder(question, correctOrder, primers), i, "challenge")] : reading;
+    return correctOrder.length > 0 ? [...reading, ...report(checkOrder(question, correctOrder, primers), "challenge")] : reading;
   }
   if (correctAnswer === null) return reading;
-  return [...reading, ...factFinding(checkFact({ question, options, answer: correctAnswer }, primers, stop.primer), i, "challenge")];
+  return [...reading, ...report(checkFact({ question, options, answer: correctAnswer }, primers, stop.primer), "challenge")];
 }
 
 function triedType(stop: StopDraft, i: number): Finding[] {

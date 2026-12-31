@@ -390,6 +390,50 @@ describe("gates: graded facts", () => {
     const sourced = check(0, { ...bare, fact_sources: ["https://example.org/history"] });
     expect(hits(sourced, "fact-unsupported")).toHaveLength(0);
     expect(sourced.needsJudge.some((q) => q.id === "source-backs-fact")).toBe(true);
+    expect(hits(sourced, "fact-unverified")[0].severity).toBe("info");
+    expect(sourced.status).toBe("needs_review");
+  });
+
+  describe("with a listed source nobody has opened", () => {
+    const fact_sources = ["https://example.org/history"];
+
+    it("still passes an answer the primer confirms", () => {
+      const report = check(1, { fact_sources });
+      expect(hits(report, "fact-computed")).toHaveLength(1);
+      expect(report.status).toBe("pass");
+    });
+
+    it("asks a reader when the primer does not confirm the answer", () => {
+      const report = check(1, { fact_sources, content: { correct_answer: "41" } });
+      expect(hits(report, "fact-unverified")).toHaveLength(1);
+      expect(report.status).toBe("needs_review");
+    });
+
+    it("asks a reader about an answer that is only there to see, and about a reading check", () => {
+      const seen = check(0, { fact_sources, type: "numeric_entry", content: { question: "How many columns are on the front?", correct_answer: "4" } });
+      expect(hits(seen, "fact-on-site")).toHaveLength(1);
+      expect(seen.status).toBe("needs_review");
+      const reading_check = { enabled: true, questions: [{ question: "Who paid?", options: ["The mayor", "A baker"], correct_answer: "A baker" }] };
+      expect(check(1, { fact_sources, reading_check }).status).toBe("needs_review");
+    });
+
+    it("still fails an order the primer's own dates contradict", () => {
+      const items = ["Hall finished", "School began", "Cat arrives"];
+      const order = (question: string, correct_order: string[]) =>
+        check(1, {
+          fact_sources,
+          ...primer("", ["Hall finished: 1911", "School began: 1875", "Cat arrives: 2020"]),
+          type: "sorting_ordering",
+          content: { question, correct_answer: null, items, correct_order },
+        });
+      const wrong = order("Put these in order, earliest first.", items);
+      expect(hits(wrong, "fact-contradicted")[0].severity).toBe("gate");
+      expect(wrong.status).toBe("fail");
+      // Without the words "earliest first", another order could be meant.
+      expect(order("Put these in order.", items).status).toBe("needs_review");
+      expect(order("Put these in order, latest first, not earliest first.", items).status).toBe("needs_review");
+      expect(order("Put these in order, earliest first.", ["School began", "Hall finished", "Cat arrives"]).status).toBe("pass");
+    });
   });
 
   it("does not build an answer from two numbers in earlier primers", () => {
@@ -468,6 +512,16 @@ describe("gates: graded facts", () => {
 });
 
 describe("playability scores", () => {
+  it("only suggests that half the stops need the player there", () => {
+    const remote = stops.map((s) => ({
+      ...s, type: "short_text", primer: undefined, content: { question: "What would Belle say about this?", correct_answer: null, hints: ["a", "b", "c"] },
+    }));
+    const report = checkHunt(draftOf({ ...base, stops: remote }));
+    expect(scoreOf(report, "on-site-share")).toBe(0);
+    expect(hits(report, "on-site-share").map((f) => f.severity)).toEqual(["score"]);
+    expect(report.status).toBe("pass");
+  });
+
   const lowers = (rule: string, report: QualityReport) => {
     expect(scoreOf(report, rule)).toBeLessThan(1);
     expect(hits(report, rule).length).toBeGreaterThan(0);

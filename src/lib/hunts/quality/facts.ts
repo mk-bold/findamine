@@ -6,8 +6,9 @@ import type { PrimerDraft } from "./types";
 /**
  * Can a graded answer be found in what the player has read? This compares
  * words and numbers, not meaning, so anything short of a clear match comes back
- * "unverified", never as a pass. "unsupported" fails the hunt, so it is kept for
- * the one case code can be sure of: a question about the past, with nothing given to answer it from.
+ * "unverified", never as a pass. Two results fail the hunt, and are kept for what
+ * code can be sure of: "unsupported", a question about the past with nothing given
+ * to answer it from, and "contradicted", an order the primer's own dates rule out.
  */
 
 export type FactCheck =
@@ -16,7 +17,8 @@ export type FactCheck =
   | { kind: "unverified"; why: string }
   /** The answer may be there to see, so someone has to go and look. */
   | { kind: "on-site"; answer: string }
-  | { kind: "unsupported"; why: string };
+  | { kind: "unsupported"; why: string }
+  | { kind: "contradicted"; why: string };
 
 export interface GradedFact {
   question: string;
@@ -137,6 +139,14 @@ function positions(order: readonly string[], lines: readonly string[]): number[]
 
 const clauses = (text: string) => text.split(/[.!?,;:]\s+|\s+(?:and )?then\s+/i).filter(Boolean);
 
+const EARLIEST_FIRST = /\b(?:earliest|oldest) (?:one )?first\b|\b(?:earliest|oldest) to (?:latest|newest|most recent)\b|\bchronological\b/i;
+const LATEST_FIRST = /\b(?:latest|newest|youngest|last|most recent) (?:one )?first\b|\breverse\b|\bbackwards?\b/i;
+
+/** Only when the question plainly asks for earliest first: any other order may be the one it means. */
+function wantsEarliestFirst(question: string): boolean {
+  return EARLIEST_FIRST.test(question) && !LATEST_FIRST.test(question);
+}
+
 export function checkOrder(question: string, order: readonly string[], primers: readonly PrimerDraft[]): FactCheck {
   if (primers.length === 0) return nothingToGoOn(question, order.join(", "));
   const lines = primers.flatMap((p) => [...sentences(p.text), ...p.items]);
@@ -148,9 +158,10 @@ export function checkOrder(question: string, order: readonly string[], primers: 
     const marks = order.map((item) => markFor(item, lines, read));
     if (!allKnown(marks)) continue;
     const shown = marks.map(show).join(", ");
-    return ascends(marks)
-      ? { kind: "stated", how: `primer ${name} run ${shown}` }
-      : { kind: "unverified", why: `primer ${name} for this order run ${shown}, which is not earliest first` };
+    if (ascends(marks)) return { kind: "stated", how: `primer ${name} run ${shown}` };
+    const goesBack = marks.some((m, i) => i > 0 && marks[i - 1] > m);
+    const why = `primer ${name} for this order run ${shown}, which is not earliest first`;
+    return { kind: goesBack && wantsEarliestFirst(question) ? "contradicted" : "unverified", why };
   }
   const listed = primers.map((p) => positions(order, p.items)).filter((p) => p !== null);
   const told = primers.flatMap((p) => [positions(order, sentences(p.text)), positions(order, clauses(p.text))]).filter((p) => p !== null);

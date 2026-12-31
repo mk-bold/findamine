@@ -127,7 +127,7 @@ Quote the fact, and say where it comes from: a web page, or the day someone saw 
 ]
 ```
 
-Nothing opens the page. **Listing a source turns off the checker's own fact check for that stop**, so a person has to compare them. Sources are stored where only the hunt's editors can see them.
+Nothing opens the page, so **listing a source never makes a stop pass**. If the primer or the numbers in the question don't confirm the answer, the hunt needs review and a person has to compare the two. Sources are stored where only the hunt's editors can see them.
 
 ## What the file leaves out
 
