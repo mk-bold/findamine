@@ -9,6 +9,15 @@ import { logger } from "@/lib/utils/logger";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
+/** Server-side allowlist of verified owner emails auto-recognized as `admin`. */
+const AUTO_ADMIN_EMAILS = new Set(["mark.keith@gmail.com"]);
+
+export function isAutoAdminUser(authUser: Pick<User, "email" | "email_confirmed_at" | "confirmed_at">): boolean {
+  const email = (authUser.email ?? "").trim().toLowerCase();
+  if (!email || !AUTO_ADMIN_EMAILS.has(email)) return false;
+  return Boolean(authUser.email_confirmed_at || authUser.confirmed_at);
+}
+
 /**
  * Ensures every OAuth-authenticated `auth.users` record has a corresponding
  * `public.users` profile row. When Supabase Automatic Identity Linking merges
@@ -19,13 +28,21 @@ export async function ensureOAuthUserProfile(
   supabase: ServiceClient,
   authUser: User
 ): Promise<{ id: string; deleted: boolean }> {
+  const shouldBeAdmin = isAutoAdminUser(authUser);
+
   const { data: byAuthId } = await supabase
     .from("users")
-    .select("id, deleted_at")
+    .select("id, role, deleted_at")
     .eq("auth_id", authUser.id)
     .maybeSingle();
 
   if (byAuthId) {
+    if (shouldBeAdmin && !byAuthId.deleted_at && byAuthId.role !== "admin") {
+      await supabase
+        .from("users")
+        .update({ role: "admin" })
+        .eq("id", byAuthId.id);
+    }
     return { id: byAuthId.id as string, deleted: Boolean(byAuthId.deleted_at) };
   }
 
@@ -33,16 +50,19 @@ export async function ensureOAuthUserProfile(
   if (normalizedEmail) {
     const { data: byEmail } = await supabase
       .from("users")
-      .select("id, auth_id, deleted_at")
+      .select("id, auth_id, role, deleted_at")
       .eq("email", normalizedEmail)
       .is("deleted_at", null)
       .maybeSingle();
 
     if (byEmail) {
-      if (!byEmail.auth_id) {
+      const updates: Record<string, string> = {};
+      if (!byEmail.auth_id) updates.auth_id = authUser.id;
+      if (shouldBeAdmin && byEmail.role !== "admin") updates.role = "admin";
+      if (Object.keys(updates).length > 0) {
         await supabase
           .from("users")
-          .update({ auth_id: authUser.id })
+          .update(updates)
           .eq("id", byEmail.id);
       }
       return { id: byEmail.id as string, deleted: false };
@@ -67,7 +87,7 @@ export async function ensureOAuthUserProfile(
       auth_id: authUser.id,
       email: normalizedEmail || `${authUser.id}@oauth.findamine.app`,
       display_name: displayName,
-      role: "adult",
+      role: shouldBeAdmin ? "admin" : "adult",
       profile_visibility: nonParticipantDefaults(bandForUser(null, "adult")),
       metadata: {
         ...(rawName ? { real_name: rawName } : {}),

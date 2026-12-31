@@ -27,6 +27,7 @@ const LINKS = [
 
 /** The company that makes Findamine. Opens in the same tab. */
 const COMPANY_URL = "https://agenticlearning.one";
+const LINKEDIN_COMPANY_URL = "https://www.linkedin.com/company/agentic-learning-llc/";
 
 /**
  * Legal and safety footer for the signed-out screens (launch, sign in, sign
@@ -59,6 +60,17 @@ export default function LegalLinks({ className }: { className?: string }) {
           Agentic Learning
         </a>{" "}
         LLC product
+        <span aria-hidden="true" className="mx-2">&middot;</span>
+        <a
+          href={LINKEDIN_COMPANY_URL}
+          className="inline-flex min-h-8 items-center underline underline-offset-2 hover:text-gray-700"
+        >
+          LinkedIn
+        </a>
+        <span aria-hidden="true" className="mx-2">&middot;</span>
+        <Link href="/register" className="inline-flex min-h-8 items-center underline underline-offset-2 hover:text-gray-700">
+          Create account
+        </Link>
       </p>
     </div>
   );
