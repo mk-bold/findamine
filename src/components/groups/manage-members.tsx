@@ -5,12 +5,13 @@ import { ChevronDown } from "lucide-react";
 import { requestJson } from "@/app/login/auth-client";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
-import { memberActions, memberName, shortDate, sortMembers, type MemberActions } from "@/lib/groups/abilities";
+import { memberActions, memberName, safetyTarget, shortDate, sortMembers, type MemberActions } from "@/lib/groups/abilities";
 import type { GroupDetail, GroupMemberView } from "@/lib/groups/read";
 import { cn } from "@/lib/utils/cn";
 import { ConfirmAction } from "./confirm-action";
 import { CARD } from "./group-screen";
 import { MemberIdentity } from "./member-identity";
+import { MemberSafety } from "./member-options";
 
 const ROLE_ACTION = { moderator: "Make moderator", member: "Make a regular member" } as const;
 const ROLE_NOTE = {
@@ -25,12 +26,12 @@ export function ManageMembers({ detail, onDone }: { detail: GroupDetail; onDone:
     <ul className={`${CARD} m-0 list-none overflow-hidden p-0`}>
       {sortMembers(detail.members).map((member) => (
         <ManagedMember
-          key={member.user_id}
-          groupId={detail.group.id}
+          key={member.member_id}
+          group={detail.group}
           member={member}
           actions={memberActions(detail.group, member)}
-          open={openRow === member.user_id}
-          onToggle={() => setOpenRow(openRow === member.user_id ? null : member.user_id)}
+          open={openRow === member.member_id}
+          onToggle={() => setOpenRow(openRow === member.member_id ? null : member.member_id)}
           onDone={(message) => {
             setOpenRow(null);
             onDone(message);
@@ -42,14 +43,14 @@ export function ManageMembers({ detail, onDone }: { detail: GroupDetail; onDone:
 }
 
 function ManagedMember({
-  groupId,
+  group,
   member,
   actions,
   open,
   onToggle,
   onDone,
 }: {
-  groupId: string;
+  group: GroupDetail["group"];
   member: GroupMemberView;
   actions: MemberActions;
   open: boolean;
@@ -61,8 +62,9 @@ function ManagedMember({
   const name = memberName(member);
   // Two people can go by one name, or by none, so the date is on every row.
   const joined = `Joined ${shortDate(member.joined_at)}`;
-  const url = `/api/v1/groups/${groupId}/members/${member.user_id}`;
+  const url = `/api/v1/groups/${group.id}/members/${member.member_id}`;
   const { newRole, remove } = actions;
+  const canReport = safetyTarget(member) !== null;
 
   async function changeRole(role: "moderator" | "member") {
     setBusy(true);
@@ -84,7 +86,7 @@ function ManagedMember({
     <li className="border-t border-divider px-4 py-3.5 first:border-t-0">
       <div className="flex items-center gap-3">
         <MemberIdentity member={member} detail={joined} />
-        {(newRole || remove) && (
+        {(newRole || remove || canReport) && (
           <button
             type="button"
             onClick={onToggle}
@@ -98,7 +100,7 @@ function ManagedMember({
       </div>
       <Collapse open={open}>
         {/* Collapse clips its edges, so leave room for focus rings. */}
-        <div className="-mx-1 flex flex-col gap-3 px-1 pb-1 pt-3.5">
+        <div className="-mx-1.5 flex flex-col gap-3 px-1.5 pb-1.5 pt-3.5">
           {newRole && (
             <div className="flex flex-col gap-1.5">
               <Button variant="secondary" disabled={busy} onClick={() => changeRole(newRole)} className="w-full sm:w-auto sm:self-start">
@@ -123,6 +125,11 @@ function ManagedMember({
             >
               They&apos;ll leave the group right away, and links made before now won&apos;t let them back in.
             </ConfirmAction>
+          )}
+          {canReport && (
+            <div className={cn((newRole || remove) && "border-t border-divider pt-3")}>
+              <MemberSafety member={member} viewerRole={group.your_role} onDone={({ message }) => onDone(message)} />
+            </div>
           )}
         </div>
       </Collapse>

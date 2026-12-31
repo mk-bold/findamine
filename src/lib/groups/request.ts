@@ -76,7 +76,8 @@ export function parseInviteDays(value: unknown): number {
   return value;
 }
 
-export function parseUserId(value: unknown): string {
+/** A member_id as the member list sends it. */
+export function parseMemberId(value: unknown): string {
   if (typeof value !== "string" || !UUID_RE.test(value)) throw new ApiError(400, "Choose a member of the group.");
   return value.toLowerCase();
 }

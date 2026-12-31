@@ -42,6 +42,8 @@ type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 
 /** One active member, as far as the viewer is concerned. */
 export interface AudienceMember {
+  /** The membership: this person's current stay in this group. */
+  member_id: string;
   user_id: string;
   role: GroupRole;
   joined_at: string;
@@ -69,6 +71,7 @@ export interface GroupAudience {
 type SharedField = "display_name" | "avatar" | "total_score" | "hunt_history";
 
 interface MemberWithUser {
+  id: string;
   user_id: string;
   role: GroupRole;
   joined_at: string;
@@ -102,6 +105,7 @@ function describeMember(
     return canViewField(visibility, relationship, field, { viewerId, overrides });
   };
   return {
+    member_id: row.id,
     user_id: row.user_id,
     role: row.role,
     joined_at: row.joined_at,
@@ -136,7 +140,7 @@ export async function loadGroupAudience(
     supabase
       .from("group_members")
       .select(
-        "user_id, role, joined_at, user:users!user_id(display_name, avatar_url, profile_visibility, profile_visibility_overrides), group_sharing_agreements(version)"
+        "id, user_id, role, joined_at, user:users!user_id(display_name, avatar_url, profile_visibility, profile_visibility_overrides), group_sharing_agreements(version)"
       )
       .eq("group_id", groupId)
       .eq("status", "active")

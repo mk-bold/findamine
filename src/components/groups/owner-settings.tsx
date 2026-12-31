@@ -64,7 +64,7 @@ export function HandOver({ detail, onDone }: { detail: GroupDetail; onDone: (mes
   const [chosen, setChosen] = useState("");
   const id = useId();
   const others = detail.members.filter((m) => !m.is_you);
-  const next = others.find((m) => m.user_id === chosen);
+  const next = others.find((m) => m.member_id === chosen);
 
   if (others.length === 0) {
     return <p className="m-0 text-base text-themed-muted">There&apos;s nobody here to hand it to right now.</p>;
@@ -74,7 +74,7 @@ export function HandOver({ detail, onDone }: { detail: GroupDetail; onDone: (mes
     if (!next) return "Choose who should own the group.";
     const result = await postJson(
       `/api/v1/groups/${detail.group.id}/transfer`,
-      { user_id: next.user_id },
+      { member_id: next.member_id },
       "We couldn't hand the group over. Please try again."
     );
     if (!result.ok) return result.error;
@@ -91,7 +91,7 @@ export function HandOver({ detail, onDone }: { detail: GroupDetail; onDone: (mes
         <select id={id} value={next ? chosen : ""} onChange={(e) => setChosen(e.target.value)} className={FIELD}>
           <option value="">Choose a member</option>
           {others.map((m) => (
-            <option key={m.user_id} value={m.user_id}>
+            <option key={m.member_id} value={m.member_id}>
               {memberName(m)} (joined {shortDate(m.joined_at)})
             </option>
           ))}

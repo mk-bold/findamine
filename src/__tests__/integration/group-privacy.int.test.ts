@@ -149,8 +149,10 @@ const drawn = (b: GroupBoard) => b.entries.map((e) => [e.rank, e.display_name, e
 async function memberList(viewer: string): Promise<{ count: number; members: Map<string, GroupMemberView> }> {
   h.user = { id: viewer, role: "adult" };
   const body = await (await readGroup(req(), at(GROUP))).json();
-  return { count: body.group.member_count, members: new Map(body.members.map((m: GroupMemberView) => [m.user_id, m])) };
+  return { count: body.group.member_count, members: new Map(body.members.map((m: GroupMemberView) => [accountOf(m), m])) };
 }
+/** Who a row is about, which the API says only when it names them. */
+const accountOf = (m: GroupMemberView) => db.where("group_members", (r) => r.id === m.member_id)[0].user_id as string;
 
 const SCORES = { [ADA]: 30, [BO]: 20, [CY]: 10, [ME]: 5 };
 
@@ -314,7 +316,7 @@ describe("agreeing to share with a group", () => {
   const adaSeenBy = async (viewer: string, group = GROUP) => {
     h.user = { id: viewer, role: "adult" };
     const body = await (await readGroup(req(), at(group))).json();
-    const { display_name, avatar_url, finished_hunts } = body.members.find((m: GroupMemberView) => m.user_id === ADA);
+    const { display_name, avatar_url, finished_hunts } = body.members.find((m: GroupMemberView) => accountOf(m) === ADA);
     const row = (await board(viewer, SCORES, group)).entries.find((e) => e.user_id === ADA);
     return [display_name, avatar_url, finished_hunts, row ? [row.display_name, row.score] : null];
   };
@@ -376,7 +378,7 @@ describe("agreeing to share with a group", () => {
     restrict(ADA, NOBODY);
     agree(ADA);
     setUser(ADA, { profile_visibility_overrides: { [ME]: { display_name: "nobody", hunt_history: "nobody" } } });
-    expect(await adaSeenBy(ME)).toEqual([null, "Ada.png", null, [null, 30]]);
+    expect(await adaSeenBy(ME)).toEqual([null, null, null, [null, 30]]);
     setUser(ADA, { profile_visibility_overrides: { [ME]: { total_score: "nobody" } } });
     expect(await adaSeenBy(ME)).toEqual(["Ada", "Ada.png", 2, null]);
     expect(await adaSeenBy(CY)).toEqual(SEEN);

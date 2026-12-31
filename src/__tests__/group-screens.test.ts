@@ -30,7 +30,8 @@ import GroupInvitePage from "@/app/(app)/groups/[id]/invite/page";
 import GroupSettingsPage from "@/app/(app)/groups/[id]/settings/page";
 import { SettingsList } from "@/app/(app)/dashboard/profile/settings-list";
 import { ClientFlagsProvider } from "@/lib/features/client-flags";
-import { groupAbilities, memberActions, sortMembers } from "@/lib/groups/abilities";
+import { blockConsequences, groupAbilities, memberActions, sortMembers } from "@/lib/groups/abilities";
+import { isListed } from "@/lib/groups/read";
 import { GROUPS_STUDY_MESSAGE, inviteCodeFrom, invitePath } from "@/lib/groups/invite-rules";
 import { GROUP_SHARING_NOTICE } from "@/lib/groups/sharing-notice";
 import { toGroupLoad } from "@/lib/groups/use-group-load";
@@ -39,9 +40,11 @@ import { displayAvatarUrls } from "@/lib/media/avatar-display";
 const API = "/api/v1/groups";
 const ID = "g1";
 const person = (user_id: string, extra: Partial<GroupMemberView> = {}): GroupMemberView => ({
-  user_id, is_you: user_id === "me", role: "member", joined_at: "2026-12-03T12:00:00Z",
+  member_id: `m-${user_id}`, user_id, is_you: user_id === "me", role: "member", joined_at: "2026-12-03T12:00:00Z",
   display_name: user_id, avatar_url: null, finished_hunts: null, ...extra,
 });
+/** As the API sends someone the viewer may not see the name of. */
+const unnamed = (key: string, extra: Partial<GroupMemberView> = {}) => person(key, { user_id: null, display_name: null, ...extra });
 function detail(role: GroupRole, others: GroupMemberView[] = [person("Ada")], extra: Partial<GroupDetail> = {}, status: GroupStatus = "active"): GroupDetail {
   return {
     group: { id: ID, name: "Trail Crew", status, created_at: "", archived_at: null, your_role: role, member_count: others.length + 1 },
@@ -53,6 +56,9 @@ function detail(role: GroupRole, others: GroupMemberView[] = [person("Ada")], ex
 const ready = <T,>(data: T): GroupLoad<T> => ({ status: "ready", data });
 const html = (el: ReactElement): string =>
   renderToStaticMarkup(el).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+/** Who has an options button, in order. */
+const options = (page: string) => [...page.matchAll(/aria-label="Options for ([^,"]+)/g)].map((m) => m[1]);
 
 const params = Promise.resolve({ id: ID });
 const none = Promise.resolve({});
@@ -189,7 +195,7 @@ describe("group home", () => {
   });
 
   it("copes with no owner in sight, no names and no counts, without remark", async () => {
-    const page = await home(detail("member", [person("x", { display_name: null }), person("y", { display_name: null })]));
+    const page = await home(detail("member", [unnamed("x"), unnamed("y")]));
     expect(page.match(/>Explorer</g)).toHaveLength(2);
     expect(page).toContain("0 hunts finished");
     expect(page.match(/finished/g)).toHaveLength(1);
@@ -210,6 +216,22 @@ describe("group home", () => {
   it("welcomes someone who just joined", async () => {
     expect(await home(detail("member"), { joined: "1" })).toContain("You're in. Welcome to Trail Crew.");
     expect(await home(detail("member"))).not.toContain("You're in.");
+  });
+
+  it("offers report and block on everyone with a name but yourself, whatever your role", async () => {
+    for (const role of ["owner", "moderator", "member"] as const) {
+      expect(options(await home(detail(role, [person("Ada"), unnamed("x"), person("Bo")])))).toEqual(["Ada", "Bo"]);
+    }
+  });
+
+  it("lets everyone but the owner report the group", async () => {
+    for (const role of ["moderator", "member"] as const) expect(await home(detail(role))).toContain("Report this group");
+    expect(await home(detail("owner"))).not.toContain("Report this group");
+  });
+
+  it("does not link anyone to their profile", async () => {
+    expect(await home(detail("member"))).not.toContain("/profile/");
+    expect(await settings(detail("owner"))).not.toContain("/profile/");
   });
 
   it("is read-only once archived", async () => {
@@ -248,9 +270,31 @@ describe("who may do what", () => {
   });
 });
 
+describe("what blocking does in a group", () => {
+  const text = (viewer: GroupRole, target: GroupRole, weeklyBoards = true) => blockConsequences("Ada", viewer, target, weeklyBoards);
+
+  it("covers the list and the board, and that both stay", () => {
+    expect(text("member", "member")).toContain("the member list or the weekly board of any group you share");
+    expect(text("member", "member")).toContain("You both stay in the group, and we don't tell them.");
+    expect(text("member", "member", false)).not.toMatch(/board/);
+  });
+
+  it("mentions the row without a name to whoever will have one, or be one", () => {
+    expect(text("member", "member")).not.toMatch(/no name/);
+    for (const viewer of ["owner", "moderator"] as const) expect(text(viewer, "member")).toContain("you'll still see a row for them, with no name");
+    for (const target of ["owner", "moderator"] as const) expect(text("member", target)).toContain("Ada helps run this group and will still see a row for you, with no name");
+  });
+
+  it("applies the same two exceptions as the member list", () => {
+    for (const role of ["owner", "moderator", "member"] as const) {
+      expect(/you'll still see/.test(text(role, "member"))).toBe(isListed(role, true));
+      expect(/will still see a row for you/.test(text("member", role))).toBe(isListed(role, true));
+    }
+  });
+});
+
 describe("settings", () => {
-  const others = [person("Ada", { role: "moderator" }), person("Bo"), person("x", { display_name: null })];
-  const options = (page: string) => [...page.matchAll(/aria-label="Options for ([^,"]+)/g)].map((m) => m[1]);
+  const others = [person("Ada", { role: "moderator" }), person("Bo"), unnamed("x")];
 
   it("gives the owner everything but leaving, and says what to do first", async () => {
     const page = await settings(detail("owner", others));
@@ -262,7 +306,8 @@ describe("settings", () => {
 
   it("gives a moderator members, invites and leaving", async () => {
     const page = await settings(detail("moderator", others));
-    expect(options(page)).toEqual(["Bo", "Explorer"]);
+    // Ada is a moderator too: nothing to manage, but she can be reported and blocked.
+    expect(options(page)).toEqual(["Ada", "Bo", "Explorer"]);
     expect(page).toContain(">Leave group</button>");
     expect(page).not.toMatch(/Save name|Hand over|Archive/);
   });

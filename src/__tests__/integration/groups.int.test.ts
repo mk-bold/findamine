@@ -42,7 +42,7 @@ import { GET as readGroup, PATCH as rename } from "@/app/api/v1/groups/[id]/rout
 import { POST as archive } from "@/app/api/v1/groups/[id]/archive/route";
 import { POST as leave } from "@/app/api/v1/groups/[id]/leave/route";
 import { POST as transfer } from "@/app/api/v1/groups/[id]/transfer/route";
-import { DELETE as remove, PATCH as setRole } from "@/app/api/v1/groups/[id]/members/[userId]/route";
+import { DELETE as remove, PATCH as setRole } from "@/app/api/v1/groups/[id]/members/[memberId]/route";
 import { joinGroup } from "@/lib/groups/membership";
 import { GROUP_SHARING_VERSION } from "@/lib/groups/sharing-notice";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -65,6 +65,7 @@ const person = (userId: string, name: string, extra: Row = {}): Row => ({
   email: `${name}@example.test`, profile_visibility: {}, profile_visibility_overrides: {}, ...extra,
 });
 const member = (group: string, userId: string, role: string, extra: Row = {}): Row => ({
+  id: id(Number(group.slice(-3)) * 10 + Number(userId.slice(-1))),
   group_id: group, user_id: userId, role, status: "active", joined_at: `2026-12-0${role === "owner" ? 1 : 2}T00:00:00Z`,
   left_at: null, removed_by: null, ...extra,
 });
@@ -118,7 +119,10 @@ function req(method: string, body?: unknown, headers: Record<string, string> = {
   });
 }
 const at = (groupId: string) => ({ params: Promise.resolve({ id: groupId }) });
-const seat = (groupId: string, userId: string) => ({ params: Promise.resolve({ id: groupId, userId }) });
+const seat = (groupId: string, memberId: string) => ({ params: Promise.resolve({ id: groupId, memberId }) });
+/** The id of someone's current membership, which is how the API names a member. */
+const seatOf = (userId: string, groupId = GROUP) =>
+  db.where("group_members", (m) => m.group_id === groupId && m.user_id === userId && m.status === "active")[0].id as string;
 
 const ROUTES: [string, (headers?: Record<string, string>) => Promise<Response>][] = [
   ["list", (hd) => listGroups(req("GET", undefined, hd))],
@@ -127,9 +131,9 @@ const ROUTES: [string, (headers?: Record<string, string>) => Promise<Response>][
   ["rename", (hd) => rename(req("PATCH", { name: "Crew" }, hd), at(GROUP))],
   ["archive", (hd) => archive(req("POST", undefined, hd), at(GROUP))],
   ["leave", (hd) => leave(req("POST", undefined, hd), at(GROUP))],
-  ["transfer", (hd) => transfer(req("POST", { user_id: ADA }, hd), at(GROUP))],
-  ["set role", (hd) => setRole(req("PATCH", { role: "moderator" }, hd), seat(GROUP, ADA))],
-  ["remove", (hd) => remove(req("DELETE", undefined, hd), seat(GROUP, ADA))],
+  ["transfer", (hd) => transfer(req("POST", { member_id: seatOf(ADA) }, hd), at(GROUP))],
+  ["set role", (hd) => setRole(req("PATCH", { role: "moderator" }, hd), seat(GROUP, seatOf(ADA)))],
+  ["remove", (hd) => remove(req("DELETE", undefined, hd), seat(GROUP, seatOf(ADA)))],
 ];
 const WRITES = ROUTES.slice(2);
 
@@ -199,9 +203,9 @@ describe("writes", () => {
     await rename(req("PATCH", { name: "New" }), at(GROUP));
     await archive(req("POST"), at(GROUP));
     await leave(req("POST"), at(GROUP));
-    await transfer(req("POST", { user_id: ADA }), at(GROUP));
-    await setRole(req("PATCH", { role: "moderator" }), seat(GROUP, ADA));
-    await remove(req("DELETE"), seat(GROUP, ADA));
+    await transfer(req("POST", { member_id: seatOf(ADA) }), at(GROUP));
+    await setRole(req("PATCH", { role: "moderator" }), seat(GROUP, seatOf(ADA)));
+    await remove(req("DELETE"), seat(GROUP, seatOf(ADA)));
     expect(calls).toEqual([
       { name: "rename_group", args: { p_group_id: GROUP, p_actor_id: ME, p_name: "New" } },
       { name: "archive_group", args: { p_group_id: GROUP, p_actor_id: ME } },
@@ -212,9 +216,36 @@ describe("writes", () => {
     ]);
   });
 
+  it("finds a member only by a current membership of that group, leaves refusing to the database, and names nobody", async () => {
+    const removed = db.where("group_members", (m) => m.group_id === GROUP && m.user_id === OUTSIDER)[0].id as string;
+    for (const memberId of [ADA, removed, seatOf(OUTSIDER, OTHER_GROUP), id(999)]) {
+      // A role the database refuses must read the same whether or not the membership is still there.
+      for (const [error, status] of [["group_not_allowed", 403], ["group_member_not_found", 404]] as const) {
+        failWith = error;
+        const answers = [
+          await setRole(req("PATCH", { role: "moderator" }), seat(GROUP, memberId)),
+          await remove(req("DELETE"), seat(GROUP, memberId)),
+          await transfer(req("POST", { member_id: memberId }), at(GROUP)),
+        ];
+        expect(answers.map((a) => a.status)).toEqual([status, status, status]);
+      }
+    }
+    expect(calls).toHaveLength(24);
+    expect(new Set(calls.map((c) => c.args.p_user_id))).toEqual(new Set(["00000000-0000-0000-0000-000000000000"]));
+    failWith = null;
+    for (const res of [
+      await setRole(req("PATCH", { role: "moderator" }), seat(GROUP, seatOf(ADA))),
+      await remove(req("DELETE"), seat(GROUP, seatOf(ADA))),
+      await transfer(req("POST", { member_id: seatOf(ADA) }), at(GROUP)),
+    ]) {
+      expect(res.status).toBe(200);
+      expect(await res.text()).not.toContain(ADA);
+    }
+  });
+
   it("refuses bad input before asking the database", async () => {
-    expect((await setRole(req("PATCH", { role: "owner" }), seat(GROUP, ADA))).status).toBe(400);
-    expect((await transfer(req("POST", { user_id: "ada" }), at(GROUP))).status).toBe(400);
+    expect((await setRole(req("PATCH", { role: "owner" }), seat(GROUP, seatOf(ADA)))).status).toBe(400);
+    expect((await transfer(req("POST", { member_id: "ada" }), at(GROUP))).status).toBe(400);
     expect((await archive(req("POST"), at("nope"))).status).toBe(404);
     expect(calls).toEqual([]);
   });
@@ -263,15 +294,24 @@ describe("reading", () => {
   it("shows current members, each through their own privacy settings, and nothing else about them", async () => {
     const body = await (await readGroup(req("GET"), at(GROUP))).json();
     expect(body.group).toMatchObject({ name: "Trail Crew", your_role: "member", member_count: 4 });
-    const byId = new Map(body.members.map((m: Row) => [m.user_id, m]));
-    expect([...byId.keys()].sort()).toEqual([ME, ADA, BO, CY].sort());
-    expect(byId.get(ADA)).toMatchObject({ role: "owner", display_name: "Ada", avatar_url: "Ada.png" });
+    const byId = new Map(body.members.map((m: Row) => [m.member_id, m]));
+    const seen = (userId: string) => byId.get(seatOf(userId));
+    expect([...byId.keys()].sort()).toEqual([ME, ADA, BO, CY].map((u) => seatOf(u)).sort());
+    expect(seen(ADA)).toMatchObject({ user_id: ADA, role: "owner", display_name: "Ada", avatar_url: "Ada.png" });
     // Without a sharing agreement, being in a group together is not a "team" audience, and a per-person override holds.
-    expect(byId.get(BO)).toMatchObject({ display_name: null, avatar_url: null });
-    expect(byId.get(CY)).toMatchObject({ display_name: null, avatar_url: "Cy.png" });
+    expect(seen(BO)).toMatchObject({ display_name: null, avatar_url: null });
+    // A photo, its link and an account id each give a name away, so none comes without one.
+    expect(seen(CY)).toMatchObject({ user_id: null, display_name: null, avatar_url: null });
+    expect(JSON.stringify(body)).not.toMatch(new RegExp(`${BO}|${CY}|Cy.png`));
     for (const m of body.members) {
-      expect(Object.keys(m).sort()).toEqual(["avatar_url", "display_name", "finished_hunts", "is_you", "joined_at", "role", "user_id"]);
+      expect(Object.keys(m).sort()).toEqual(["avatar_url", "display_name", "finished_hunts", "is_you", "joined_at", "member_id", "role", "user_id"]);
     }
+  });
+
+  it("keeps the reader's own photo and id when they have no name", async () => {
+    db.where("users", (u) => u.id === ME)[0].display_name = null;
+    const { members } = await (await readGroup(req("GET"), at(GROUP))).json();
+    expect(members.find((m: Row) => m.is_you)).toMatchObject({ user_id: ME, display_name: null, avatar_url: "Me.png" });
   });
 
   it("marks the reader's own row and no other", async () => {
@@ -286,6 +326,7 @@ describe("reading", () => {
 
     h.user = { id: ADA, role: "adult" };
     const owners = await (await readGroup(req("GET"), at(GROUP))).json();
-    expect(owners.members.find((m: Row) => m.user_id === ME)).toMatchObject({ display_name: null, avatar_url: null });
+    expect(owners.members.find((m: Row) => m.member_id === seatOf(ME))).toMatchObject({ user_id: null, display_name: null, avatar_url: null });
+    expect(JSON.stringify(owners)).not.toContain(ME);
   });
 });

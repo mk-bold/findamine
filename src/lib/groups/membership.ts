@@ -81,6 +81,30 @@ export function joinGroup(
   });
 }
 
+/**
+ * The account behind a member_id from the member list. Only for the calls
+ * below, which check what the actor may do: never send it back, because the
+ * list leaves it out when the viewer may not know who the member is.
+ *
+ * Without a current membership it is NOBODY, and the call goes ahead, so that
+ * the database checks the actor's role first. Answering here would tell someone
+ * who may not act at all whether a person missing from their list has left, or
+ * is still there and blocked them or joined a study.
+ */
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+
+export async function accountOfMember(supabase: ServiceClient, groupId: string, memberId: string): Promise<string> {
+  const { data, error } = await supabase
+    .from("group_members")
+    .select("user_id")
+    .eq("id", memberId)
+    .eq("group_id", groupId)
+    .eq("status", "active")
+    .maybeSingle();
+  if (error) throw groupError("groups.member", error);
+  return (data?.user_id as string | undefined) ?? NOBODY;
+}
+
 export function renameGroup(supabase: ServiceClient, groupId: string, actorId: string, name: string): Promise<GroupRow> {
   return callGroupFunction(supabase, "rename_group", { p_group_id: groupId, p_actor_id: actorId, p_name: name });
 }

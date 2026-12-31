@@ -22,13 +22,16 @@ export interface GroupSummary extends GroupRow {
 }
 
 export interface GroupMemberView {
-  user_id: string;
+  /** This stay in this group. Names the member to the group's own routes. */
+  member_id: string;
+  /** Null without a name to show: with the id, their profile and the lists of reports and blocks would tell who it is. */
+  user_id: string | null;
   is_you: boolean;
   role: GroupRole;
   joined_at: string;
   /** Null when the viewer may not see it (audience.ts). */
   display_name: string | null;
-  /** A short-lived link to the photo. Null when there is none, or the viewer may not see it. */
+  /** A short-lived link to the photo. Null when there is none, or the viewer may not see it or the name. */
   avatar_url: string | null;
   /**
    * Different hunts finished. Null when there is nothing to show: none yet, or
@@ -48,6 +51,11 @@ export interface GroupDetail {
 /** Blocked pairs are not listed to each other, except to those who may have to remove someone. */
 export function isListed(viewerRole: GroupRole, blocked: boolean): boolean {
   return viewerRole !== "member" || !blocked;
+}
+
+/** A photo gives away who it is, and so does its link: the path has their id. So no photo without a name. */
+function withoutTraces(member: AudienceMember): AudienceMember {
+  return member.display_name?.trim() ? member : { ...member, display_name: null, avatar_url: null };
 }
 
 async function activeMemberIds(supabase: ServiceClient, groupId: string): Promise<string[]> {
@@ -112,8 +120,10 @@ export async function listMyGroups(supabase: ServiceClient, userId: string): Pro
  *
  * What the viewer sees of each person is decided in audience.ts. Two people
  * where either blocked the other do not see each other listed, except that an
- * owner or moderator still gets the row, without name or avatar, so that
- * blocking a moderator is not a way to become impossible to remove.
+ * owner or moderator still gets the row, without name, avatar or account id,
+ * so that blocking a moderator is not a way to become impossible to remove.
+ * They act on it by member_id. The row is the same whatever the reason there
+ * is no name, so it does not say that there is a block.
  *
  * Someone hidden from the board stays in this list, since the group knows who
  * is in it, and their row is the same as if they were shown.
@@ -124,7 +134,7 @@ export async function loadGroupForMember(
   viewerId: string
 ): Promise<GroupDetail> {
   const { viewerRole, viewerAgreed, members } = await loadGroupAudience(supabase, groupId, viewerId);
-  const listed = members.filter((m) => isListed(viewerRole, m.blocked));
+  const listed = members.filter((m) => isListed(viewerRole, m.blocked)).map((m) => (m.user_id === viewerId ? m : withoutTraces(m)));
   const [groupResult, finished, avatars] = await Promise.all([
     supabase.from("groups").select(GROUP_COLUMNS).eq("id", groupId).maybeSingle(),
     loadFinishedHunts(supabase, listed),
@@ -137,7 +147,8 @@ export async function loadGroupForMember(
     group: { ...(groupResult.data as GroupRow), your_role: viewerRole, member_count: listed.length },
     sharing_agreed: viewerAgreed,
     members: listed.map((m) => ({
-      user_id: m.user_id,
+      member_id: m.member_id,
+      user_id: m.display_name === null && m.user_id !== viewerId ? null : m.user_id,
       is_you: m.user_id === viewerId,
       role: m.role,
       joined_at: m.joined_at,
