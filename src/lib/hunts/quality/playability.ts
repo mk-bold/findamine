@@ -1,24 +1,20 @@
-import { distanceMeters } from "@/lib/play/geo-filter";
 import type { TargetAudience } from "@/lib/types/enums";
 import { hasValidPin, stopPlaceMatcher } from "./gates";
 import { fade, properNouns, readingGrade, tokenize, wordCount } from "./text";
+import { huntMinutes, legMeters } from "./time-model";
 import {
   BACKTRACK_MAX_STOPS,
   BACKTRACK_RATIO,
   CHALLENGE_HINT_MIN,
-  CHALLENGE_MINUTES,
   CLUE_WORDS,
-  DETOUR_FACTOR,
   DURATION_ERROR,
   LEG_METERS,
-  MINUTES_PER_STOP,
   ON_SITE_SHARE,
   PLAYABILITY_WEIGHTS,
   READING_GRADE_MAX,
   STOP_COUNT,
-  VARIETY,
   WALK_METERS,
-  WALK_METERS_PER_MINUTE,
+  varietyNeeded,
 } from "./thresholds";
 import type { Finding, HuntDraft, ScoredRule, StopDraft } from "./types";
 import { GENERIC_PLACE_WORDS } from "./word-lists";
@@ -63,7 +59,7 @@ function pinsOf(hunt: HuntDraft): Pin[] | null {
 }
 
 function legsOf(pins: readonly Pin[]): number[] {
-  return pins.slice(1).map((pin, i) => distanceMeters(pins[i], pin) * DETOUR_FACTOR);
+  return pins.slice(1).map((pin, i) => legMeters(pins[i], pin));
 }
 
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
@@ -73,9 +69,9 @@ function shortestRoute(pins: readonly Pin[]): number {
   const last = pins[pins.length - 1];
   const visit = (from: Pin, left: readonly Pin[]): number =>
     left.length === 0
-      ? distanceMeters(from, last)
-      : Math.min(...left.map((next, i) => distanceMeters(from, next) + visit(next, [...left.slice(0, i), ...left.slice(i + 1)])));
-  return visit(pins[0], pins.slice(1, -1)) * DETOUR_FACTOR;
+      ? legMeters(from, last)
+      : Math.min(...left.map((next, i) => legMeters(from, next) + visit(next, [...left.slice(0, i), ...left.slice(i + 1)])));
+  return visit(pins[0], pins.slice(1, -1));
 }
 
 function walkDistance(hunt: HuntDraft, legs: number[] | null): ScoredRule {
@@ -104,13 +100,10 @@ function backtracking(hunt: HuntDraft, pins: Pin[] | null, legs: number[] | null
   return rule("backtracking", score, ratio, score < 1 ? [[null, `Reorder the middle stops; this route is ${ratio} times as long as the shortest one with the same start and finish.`]] : []);
 }
 
-/** Walking, plus finding each stop, plus doing each challenge. */
 export function estimateMinutes(hunt: HuntDraft): number | null {
   const pins = pinsOf(hunt);
-  if (!pins || hunt.stops.some((s) => s.challenge.type === null)) return null;
-  const walking = sum(legsOf(pins)) / WALK_METERS_PER_MINUTE;
-  const doing = sum(hunt.stops.map((s) => MINUTES_PER_STOP + (s.challenge.type ? CHALLENGE_MINUTES[s.challenge.type] : 0)));
-  return Math.round(walking + doing);
+  const types = hunt.stops.map((s) => s.challenge.type).filter((type) => type !== null);
+  return pins && types.length === hunt.stops.length ? huntMinutes(sum(legsOf(pins)), types) : null;
 }
 
 function honestDuration(hunt: HuntDraft): ScoredRule {
@@ -139,7 +132,7 @@ function challengeVariety(hunt: HuntDraft): ScoredRule {
   const types = hunt.stops.flatMap((s) => (s.challenge.type ? [s.challenge.type] : []));
   if (types.length < 2) return rule("challenge-variety", null, null);
   const distinct = new Set(types).size;
-  const needed = Math.min(VARIETY.maxNeeded, Math.ceil(types.length * VARIETY.shareOfStops));
+  const needed = varietyNeeded(types.length);
   const score = Math.min(1, distinct / needed);
   return rule("challenge-variety", score, `${distinct} types`, score < 1 ? [[null, `Use at least ${needed} different challenge types; this hunt has ${distinct}.`]] : []);
 }

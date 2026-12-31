@@ -1,6 +1,6 @@
 import { CREATOR_AGREEMENT_VERSION } from "@/lib/constants/legal";
 import { CREATOR_AGREEMENT_EXEMPT_ROLES } from "@/lib/legal/requirements";
-import { GRANTABLE_ROLES, STAFF_ROLES } from "./builder-roles";
+import { BUILDER_GRANTABLE_ROLES, BUILDER_STAFF_ROLES } from "@/lib/hunts/builder-rules";
 import type { HuntPlan } from "./plan";
 
 /**
@@ -50,8 +50,8 @@ BEGIN
   END IF;
   -- Invite-only hunt building (migration 104): staff always, some roles with a grant, nobody else.
   -- FOR SHARE waits for a revocation under way and holds off a new one until this import is done.
-  IF v_role NOT IN (${list(STAFF_ROLES)}) THEN
-    IF v_role NOT IN (${list(GRANTABLE_ROLES)}) THEN
+  IF v_role NOT IN (${list(BUILDER_STAFF_ROLES)}) THEN
+    IF v_role NOT IN (${list(BUILDER_GRANTABLE_ROLES)}) THEN
       RAISE EXCEPTION '${REFUSED} the owner is a %, and those accounts can''t build hunts.', v_role;
     END IF;
     IF to_regclass('public.hunt_builder_grants') IS NULL THEN

@@ -4,6 +4,8 @@ One JSON file describes one complete hunt. You, or an AI agent, write it, check 
 
 Start from [examples/lantern-row.hunt.json](examples/lantern-row.hunt.json). It passes the quality checker. Its places are invented and its pins are in the open ocean.
 
+If there is a [place pack](PLACE_PACKS.md) for the area, [the hunt planner](HUNT_PLANNER.md) can choose the places, route, times and answers first.
+
 **This repo is public.** Don't commit the file for a real hunt: it holds every answer. Keep it outside the repo.
 
 ## Check, then import
@@ -127,7 +129,7 @@ Quote the fact, and say where it comes from: a web page, or the day someone saw 
 ]
 ```
 
-Nothing opens the page. **Listing a source turns off the checker's own fact check for that stop**, so a person has to compare them. Sources are stored where only the hunt's editors can see them.
+Nothing opens the page, so **listing a source never makes a stop pass**. If the primer or the numbers in the question don't confirm the answer, the hunt needs review and a person has to compare the two. Sources are stored where only the hunt's editors can see them.
 
 ## What the file leaves out
 

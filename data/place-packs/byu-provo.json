@@ -1201,6 +1201,7 @@
       },
       "kind": "garden",
       "cluster": "south-hill",
+      "hold": { "reason": "BYU planned to drain and clean the pond in 2026, and nobody has seen how it looks now.", "since": "2026-12-31" },
       "pin": {
         "lat": 40.244707,
         "lng": -111.651263,
@@ -2052,6 +2053,7 @@
       },
       "kind": "building",
       "cluster": "library-quad",
+      "hold": { "reason": "The new administration building is going up next door, and nobody has checked which walks are open.", "since": "2026-12-31" },
       "pin": {
         "lat": 40.249955,
         "lng": -111.650162,
@@ -2374,6 +2376,7 @@
       "namedFor": null,
       "kind": "building",
       "cluster": "library-quad",
+      "hold": { "reason": "It opened in October 2026 and no map shows its doors yet, so the pin is a guess that nobody has stood on.", "since": "2026-12-31" },
       "pin": {
         "lat": 40.249894,
         "lng": -111.6489,
@@ -2927,6 +2930,7 @@
       },
       "kind": "museum",
       "cluster": "north-campus",
+      "hold": { "reason": "The pin is not at the public entrance on the east side. Somebody has to walk it and move the pin.", "since": "2026-12-31" },
       "pin": {
         "lat": 40.253694,
         "lng": -111.647491,
@@ -3606,6 +3610,7 @@
       "namedFor": null,
       "kind": "museum",
       "cluster": "stadium",
+      "hold": { "reason": "The pin is about 44 m from the building, near a busy road. Somebody has to walk it and move the pin to the front door.", "since": "2026-12-31" },
       "pin": {
         "lat": 40.255933,
         "lng": -111.657015,
