@@ -282,3 +282,42 @@ describe("POST /api/v1/auth/register starting privacy map", () => {
     expect(isUntouchedNonParticipantDefault(row.profile_visibility as Record<string, unknown>, metadata)).toBe(true);
   });
 });
+
+describe("POST /api/v1/auth/register field types", () => {
+  const form = { ...BASE, role: "adult", accept_terms: true };
+
+  it.each([
+    [["fuck"], 400],
+    [{ toString: "x" }, 400],
+    [7, 400],
+    [true, 400],
+    [false, 400],
+    ["x".repeat(61), 400],
+    ["  fuck  ", 422],
+  ])("refuses the player name %j before creating anything", async (display_name, status) => {
+    install();
+    expect((await register({ ...form, display_name })).status).toBe(status);
+    expect(h.service.auth.admin.generateLink).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["  Ana  ", "Ana"],
+    ["x".repeat(60), "x".repeat(60)],
+    ["   ", null],
+    [null, null],
+    [undefined, null],
+  ])("stores the checked text for %j", async (display_name, stored) => {
+    const queries = install({ users: [NO_PROFILE, CREATED("adult")] });
+    h.service.auth.admin.generateLink.mockResolvedValue(freshLink());
+    expect((await register({ ...form, display_name })).status).toBe(201);
+    const insert = queries.users.map((q) => q.insert as ReturnType<typeof vi.fn>).find((i) => i.mock.calls.length > 0);
+    expect(insert?.mock.calls[0][0]).toMatchObject({ display_name: stored });
+  });
+
+  it.each([946684800000, ["2000-01-01"], { year: 2000 }, true])("refuses the date of birth %j", async (date_of_birth) => {
+    install();
+    const res = await register({ ...form, date_of_birth });
+    expect(res.status).toBe(400);
+    expect(h.service.auth.admin.generateLink).not.toHaveBeenCalled();
+  });
+});

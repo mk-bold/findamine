@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { authenticatedUserId } from "@/lib/auth/claims";
+import { needsSignupCompletion } from "@/lib/auth/signup-completion";
 import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 
 /**
@@ -38,6 +39,10 @@ function bandFromEmbed(embed: unknown): string | null {
  * The live (not soft-deleted) `users` row for an auth id plus the stored age
  * band, in ONE round trip (users joined to user_profiles). If the join is ever
  * rejected, falls back to the two plain queries so access never breaks.
+ *
+ * Null as well for an account that has not finished signing up. Every API
+ * route (getAuthUser) and every page viewer (getViewerRow) loads the account
+ * here, so to all of them such a person is signed out.
  */
 export async function loadUserRowWithBand(
   db: ServiceClient,
@@ -51,7 +56,7 @@ export async function loadUserRowWithBand(
     .maybeSingle();
 
   if (!joined.error) {
-    if (!joined.data) return null;
+    if (!joined.data || needsSignupCompletion((joined.data as { metadata?: unknown }).metadata)) return null;
     const { user_profiles, ...row } = joined.data as Record<string, unknown>;
     return { ...(row as unknown as Omit<ViewerRow, "effective_band">), effective_band: bandFromEmbed(user_profiles) };
   }
@@ -62,7 +67,7 @@ export async function loadUserRowWithBand(
     .eq("auth_id", authId)
     .is("deleted_at", null)
     .maybeSingle();
-  if (!row) return null;
+  if (!row || needsSignupCompletion((row as { metadata?: unknown }).metadata)) return null;
   const { data: profile } = await db
     .from("user_profiles")
     .select("effective_band")
