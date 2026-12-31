@@ -2,6 +2,7 @@
 
 import type { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/utils/api-auth";
+import { displayAvatarUrls } from "@/lib/media/avatar-display";
 import { getBlockSets, hiddenUserIds } from "@/lib/moderation/blocks";
 import { loadGroupAudience, type AudienceMember } from "./audience";
 import { GROUP_NOT_FOUND_MESSAGE, groupError } from "./errors";
@@ -22,10 +23,12 @@ export interface GroupSummary extends GroupRow {
 
 export interface GroupMemberView {
   user_id: string;
+  is_you: boolean;
   role: GroupRole;
   joined_at: string;
   /** Null when the viewer may not see it (audience.ts). */
   display_name: string | null;
+  /** A short-lived link to the photo. Null when there is none, or the viewer may not see it. */
   avatar_url: string | null;
   /**
    * Different hunts finished. Null when there is nothing to show: none yet, or
@@ -33,6 +36,13 @@ export interface GroupMemberView {
    * viewer's own row always has the number.
    */
   finished_hunts: number | null;
+}
+
+export interface GroupDetail {
+  group: GroupSummary;
+  /** The viewer agreed to the current sharing notice. Until then their own profile settings apply. */
+  sharing_agreed: boolean;
+  members: GroupMemberView[];
 }
 
 /** Blocked pairs are not listed to each other, except to those who may have to remove someone. */
@@ -112,24 +122,27 @@ export async function loadGroupForMember(
   supabase: ServiceClient,
   groupId: string,
   viewerId: string
-): Promise<{ group: GroupSummary; members: GroupMemberView[] }> {
-  const { viewerRole, members } = await loadGroupAudience(supabase, groupId, viewerId);
+): Promise<GroupDetail> {
+  const { viewerRole, viewerAgreed, members } = await loadGroupAudience(supabase, groupId, viewerId);
   const listed = members.filter((m) => isListed(viewerRole, m.blocked));
-  const [groupResult, finished] = await Promise.all([
+  const [groupResult, finished, avatars] = await Promise.all([
     supabase.from("groups").select(GROUP_COLUMNS).eq("id", groupId).maybeSingle(),
     loadFinishedHunts(supabase, listed),
+    displayAvatarUrls(supabase, listed.map((m) => m.avatar_url)),
   ]);
   if (groupResult.error) throw groupError("groups.read", groupResult.error);
   if (!groupResult.data) throw new ApiError(404, GROUP_NOT_FOUND_MESSAGE);
 
   return {
     group: { ...(groupResult.data as GroupRow), your_role: viewerRole, member_count: listed.length },
+    sharing_agreed: viewerAgreed,
     members: listed.map((m) => ({
       user_id: m.user_id,
+      is_you: m.user_id === viewerId,
       role: m.role,
       joined_at: m.joined_at,
       display_name: m.display_name,
-      avatar_url: m.avatar_url,
+      avatar_url: (m.avatar_url && avatars.get(m.avatar_url)) || null,
       finished_hunts: finished.get(m.user_id) ?? (m.user_id === viewerId ? 0 : null),
     })),
   };

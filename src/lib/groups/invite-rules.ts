@@ -25,6 +25,9 @@ export interface InvitePreview {
   invited_by: string | null;
 }
 
+/** Here, not in eligibility.ts, which errors.ts must not import: it would be a cycle. */
+export const GROUPS_ADULTS_ONLY_MESSAGE = "Groups are only available to adult accounts.";
+
 /** Says why, and nothing about the study beyond what a participant knows. */
 export const GROUPS_STUDY_MESSAGE =
   "Groups aren't available while you're taking part in a research study. You can use them once the study ends.";
@@ -78,6 +81,12 @@ export const INVITE_PROBLEMS: Readonly<
     message: GROUPS_STUDY_MESSAGE,
   },
 };
+
+/** The code in a pasted invite link, or in a bare code. Null when there is none. */
+export function inviteCodeFrom(text: string): string | null {
+  const match = /^(?:\S*\/join\/)?([0-9a-f]{32})(?:[/?#]\S*)?$/i.exec(text.trim());
+  return match ? match[1].toLowerCase() : null;
+}
 
 export function invitePath(code: string): string {
   return `/join/${code}`;

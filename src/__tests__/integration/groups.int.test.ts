@@ -26,6 +26,12 @@ vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/utils/api-auth")>()),
   getAuthUser: async () => h.user,
 }));
+// Signing is tested in group-screens.test.ts; here a photo is whatever was stored.
+vi.mock("@/lib/media/avatar-display", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/media/avatar-display")>()),
+  displayAvatarUrls: async (_client: unknown, values: (string | null)[]) =>
+    new Map(values.flatMap((v) => (v ? [[v, v]] : []))),
+}));
 vi.mock("@/lib/utils/rate-limit", () => {
   const limiter = (name: string) => ({ check: async () => void h.limited.push(name) });
   return { socialLimiter: limiter("write"), generalLimiter: limiter("read"), groupInviteLimiter: limiter("invite") };
@@ -264,8 +270,13 @@ describe("reading", () => {
     expect(byId.get(BO)).toMatchObject({ display_name: null, avatar_url: null });
     expect(byId.get(CY)).toMatchObject({ display_name: null, avatar_url: "Cy.png" });
     for (const m of body.members) {
-      expect(Object.keys(m).sort()).toEqual(["avatar_url", "display_name", "finished_hunts", "joined_at", "role", "user_id"]);
+      expect(Object.keys(m).sort()).toEqual(["avatar_url", "display_name", "finished_hunts", "is_you", "joined_at", "role", "user_id"]);
     }
+  });
+
+  it("marks the reader's own row and no other", async () => {
+    const { members } = await (await readGroup(req("GET"), at(GROUP))).json();
+    expect(members.filter((m: Row) => m.is_you).map((m: Row) => m.user_id)).toEqual([ME]);
   });
 
   it("hides blocked people from members, and leaves managers an unnamed row they can remove", async () => {

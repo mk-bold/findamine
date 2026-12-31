@@ -10,7 +10,7 @@ import { createContext, useContext, type ReactNode } from "react";
 export interface ClientFlags {
   /** The discovery journal (FINDAMINE_JOURNAL_ENABLED). */
   journal: boolean;
-  /** Groups (FINDAMINE_GROUPS_ENABLED). */
+  /** Groups: released (FINDAMINE_GROUPS_ENABLED) and this account is an adult's. */
   groups: boolean;
 }
 

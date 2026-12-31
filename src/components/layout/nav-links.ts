@@ -118,6 +118,7 @@ const PROFILE_SECTION_PREFIXES = [
   "/dashboard/badges",
   "/dashboard/social",
   "/dashboard/teams",
+  "/groups",
   "/dashboard/rosters",
   "/dashboard/assessment",
   "/dashboard/join-class",
@@ -176,7 +177,7 @@ export function shellChromeFor(pathname: string): ShellChrome {
   return { topBar: true, tabBar: true, miniBar: pathname !== "/dashboard" };
 }
 
-export type ProfileLinkIcon = "settings" | "privacy" | "social" | "teams" | "rosters" | "admin" | "feedback" | "policy" | "terms";
+export type ProfileLinkIcon = "settings" | "privacy" | "social" | "groups" | "teams" | "rosters" | "admin" | "feedback" | "policy" | "terms";
 
 export interface ProfileLink {
   href: string;
@@ -206,11 +207,13 @@ export function showPrivacyProfileRow(user: Pick<NavUser, "privacy_friction" | "
  * The Profile tab's settings list: everything that used to sit in the
  * hamburger menu or the old Home shortcut rows, plus the Privacy settings row
  * for everyone except high-friction participants (`showPrivacyProfileRow`).
- * Pure.
+ * Groups sits between Social (people) and Teams (one hunt), and only while
+ * `features.groups` says this account may use it. Pure.
  */
 export function profileLinksFor(
   role: string,
-  user?: Pick<NavUser, "privacy_friction" | "metadata"> | null
+  user?: Pick<NavUser, "privacy_friction" | "metadata"> | null,
+  features: { groups?: boolean } = {}
 ): ProfileLink[] {
   return [
     { href: "/settings", label: "Settings", description: "Name, email, password", icon: "settings" },
@@ -218,6 +221,9 @@ export function profileLinksFor(
       ? [{ href: "/settings/privacy", label: "Privacy settings", description: "Who can see parts of your profile", icon: "privacy" as const }]
       : []),
     { href: "/dashboard/social", label: "Social & friends", description: "Friends, crew and kudos", icon: "social" },
+    ...(features.groups
+      ? [{ href: "/groups", label: "Groups", description: "People you play with, hunt after hunt", icon: "groups" as const }]
+      : []),
     { href: "/dashboard/teams", label: "Teams", description: "Your hunt teams", icon: "teams" },
     ...(ROSTER_ROLES.includes(role)
       ? [{ href: "/dashboard/rosters", label: "Rosters", description: "Classes and students", icon: "rosters" as const }]

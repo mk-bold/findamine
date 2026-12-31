@@ -3,8 +3,7 @@
 import { ApiError } from "@/lib/utils/api-auth";
 import { internalError } from "@/lib/utils/internal-error";
 import { isMissingTable } from "@/lib/moderation/blocks";
-import { GROUPS_ADULTS_ONLY_MESSAGE } from "./eligibility";
-import { GROUPS_STUDY_MESSAGE, INVITE_PROBLEMS, type InviteProblem } from "./invite-rules";
+import { GROUPS_ADULTS_ONLY_MESSAGE, GROUPS_STUDY_MESSAGE, INVITE_PROBLEMS, type InviteProblem } from "./invite-rules";
 
 export const GROUP_NOT_FOUND_MESSAGE = "That group couldn't be found.";
 export const GROUP_NOT_ALLOWED_MESSAGE = "Your role in this group doesn't allow that.";
