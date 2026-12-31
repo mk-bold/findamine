@@ -4,6 +4,8 @@ One JSON file describes one complete hunt. You, or an AI agent, write it, check 
 
 Start from [examples/lantern-row.hunt.json](examples/lantern-row.hunt.json). It passes the quality checker. Its places are invented and its pins are in the open ocean.
 
+If there is a [place pack](PLACE_PACKS.md) for the area, [the hunt planner](HUNT_PLANNER.md) can choose the places, route, times and answers first.
+
 **This repo is public.** Don't commit the file for a real hunt: it holds every answer. Keep it outside the repo.
 
 ## Check, then import

@@ -20,7 +20,7 @@ export const PIN_HAZARD_FLAGS = [
 ] as const;
 
 /** Two pins closer than this can both unlock from the same spot. */
-const MIN_PIN_SPACING_M = 25;
+export const MIN_PIN_SPACING_M = 25;
 
 const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "use lowercase words joined by hyphens");
 const text = z.string().trim().min(1);
@@ -96,6 +96,8 @@ const placeSchema = z.strictObject({
   kind: z.enum(["building", "museum", "sculpture", "monument", "garden", "food"]),
   /** Places in one cluster are an easy walk apart. */
   cluster: slug,
+  /** Set while something about the place is in doubt. Planned hunts leave it out until a person has checked and removed this. */
+  hold: z.strictObject({ reason: text, since: day }).optional(),
   pin: pinSchema,
   access: accessSchema,
   facts: z.array(factSchema).min(1),
@@ -170,6 +172,7 @@ function futureDates(pack: PlacePack, today: string): string[] {
     ...pack.places.flatMap((p) => [
       p.pin.walkedOn ?? "",
       p.access.hours?.checked ?? "",
+      p.hold?.since ?? "",
       ...p.facts.map((f) => f.checked),
       ...p.visibleThings.map((v) => v.checked),
     ]),
