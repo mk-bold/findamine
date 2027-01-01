@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { parseHuntFile } from "@/lib/hunts/file/schema";
 import { planHunt, qualityInput } from "@/lib/hunts/file/plan";
 import { describePlan, fillPlan, planHunts, type PlannedHunt, type PlanRequest } from "@/lib/hunts/planner";
-import { soleNumber, soleYear } from "@/lib/hunts/planner/candidates";
+import { sightFits, soleNumber, soleYear } from "@/lib/hunts/planner/candidates";
 import { parsePlanArgs } from "@/lib/hunts/planner/options";
 import { pickWeighted } from "@/lib/hunts/planner/route";
 import { checkPlacePack, distanceM, type Place, type PlacePack } from "@/lib/hunts/places/place-pack";
@@ -103,6 +103,26 @@ describe("every plan, over many seeds and sizes", () => {
     expect(new Set(everyStop.map((s) => s.answer.kind))).toEqual(new Set(["open", "number", "words", "order"]));
   });
 
+  it("takes every graded answer from a fact behind the stop's odd detail", () => {
+    for (const { answer, placeId, oddDetail } of everyStop) {
+      if (answer.kind === "open") continue;
+      const ids = answer.kind === "order" ? answer.events.map((e) => e.factId) : [answer.factId];
+      const detail = placeOf(placeId).oddDetails.find((d) => d.text === oddDetail)!;
+      expect(detail.basedOn.some((id) => ids.includes(id))).toBe(true);
+    }
+  });
+
+  it("mostly sends players to something that belongs to the odd detail, when there is such a thing", () => {
+    const fits = everyStop.filter((s) => s.onSite).flatMap(({ placeId, oddDetail, sight }) => {
+      const { oddDetails, visibleThings, facts } = placeOf(placeId);
+      const detail = oddDetails.find((d) => d.text === oddDetail)!;
+      const possible = visibleThings.some((v) => v.action !== "hear" && sightFits(v, detail, facts));
+      return possible ? [sightFits(sight!, detail, facts)] : [];
+    });
+    expect(fits.length).toBeGreaterThan(20);
+    expect(fits.filter(Boolean).length / fits.length).toBeGreaterThan(0.7);
+  });
+
   it("flags every sight that nobody has confirmed, and every pin nobody has stood on", () => {
     for (const { sight, walkChecks, placeId } of everyStop) {
       if (sight?.needsWalk) expect(walkChecks.join()).toContain(sight.text);
@@ -115,6 +135,10 @@ describe("every plan, over many seeds and sizes", () => {
       expect(plan.onSiteStops.length).toBeGreaterThanOrEqual(plan.stops.length / 2);
       plan.stops.filter((s) => s.onSite).forEach((s) => expect(s.sight).not.toBeNull());
     }
+  });
+
+  it("ends with something the player writes", () => {
+    for (const { stops } of many) expect(["short_text", "creative_writing"]).toContain(stops[stops.length - 1].file.type);
   });
 
   it("carries the pack's warnings", () => {

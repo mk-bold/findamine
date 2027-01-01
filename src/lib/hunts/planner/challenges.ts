@@ -1,7 +1,7 @@
 import { ON_SITE_SHARE, varietyNeeded } from "@/lib/hunts/quality/thresholds";
 import { huntMinutes } from "@/lib/hunts/quality/time-model";
 import type { GradedOption, PlaceKit } from "./candidates";
-import { CHALLENGE_TRIES, MAX_CREATIVE_STOPS, ODD_FACT_WEIGHT } from "./limits";
+import { CHALLENGE_TRIES, MAX_CREATIVE_STOPS } from "./limits";
 import { pickWeighted, type Random, type Route } from "./route";
 
 /** Gives each stop a kind of challenge, so the hunt is varied and at least half of it needs you there. */
@@ -20,12 +20,11 @@ function choicesFor({ place, sights, graded }: PlaceKit, isLast: boolean): StopC
   return isLast ? writing : [...writing, ...(sights.length > 0 ? [open("photo_observation")] : []), ...graded];
 }
 
-/** Any kind equally often. Within a kind, facts behind an odd detail come up more, so the clue and the challenge are about one thing. */
-function pickOne(random: Random, { details }: PlaceKit, choices: readonly StopChallenge[]): StopChallenge | null {
+/** Any kind equally often. */
+function pickOne(random: Random, choices: readonly StopChallenge[]): StopChallenge | null {
   const kinds = [...new Set(choices.map((c) => c.type))];
   const kind = pickWeighted(random, kinds, () => 1);
-  const odd = new Set(details.flatMap((d) => d.detail.basedOn));
-  return pickWeighted(random, choices.filter((c) => c.type === kind), (c) => (c.factIds.some((id) => odd.has(id)) ? ODD_FACT_WEIGHT : 1));
+  return pickWeighted(random, choices.filter((c) => c.type === kind), () => 1);
 }
 
 function isGoodMix(mix: readonly StopChallenge[]): boolean {
@@ -47,7 +46,7 @@ export interface Mix {
 /** The good mix that comes closest to the time asked for, or null when no try was good. */
 export function pickChallenges(random: Random, route: Route, wantedMinutes: number): Mix | null {
   const choices = route.kits.map((kit, i) => choicesFor(kit, i === route.kits.length - 1));
-  const mixes = Array.from({ length: CHALLENGE_TRIES }, () => choices.map((c, i) => pickOne(random, route.kits[i], c)))
+  const mixes = Array.from({ length: CHALLENGE_TRIES }, () => choices.map((c) => pickOne(random, c)))
     .filter((mix): mix is StopChallenge[] => mix.every((c) => c !== null))
     .filter(isGoodMix)
     .map((challenges) => ({ challenges, minutes: huntMinutes(route.walkM, challenges.map((c) => c.type)) }));

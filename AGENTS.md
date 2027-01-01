@@ -55,6 +55,7 @@ Environment variables live in Vercel and in a git-ignored `.env.local`. Never co
 - `src/lib/`: business rules, kept pure where possible so the browser and server share them. Tests are in `src/__tests__/`.
 - `src/proxy.ts`: session refresh (this Next.js version's replacement for middleware).
 - Hunts: `src/lib/hunts/`, `src/lib/play/`, `src/components/hunts/`, `src/app/(app)/dashboard/hunts/`.
+- Making a hunt: follow `docs/HUNT_WRITER.md` (`scripts/write-hunt.mjs`).
 - Data model: a `hunts` row has ordered `finds` (stops). Each find points to a `locations` row, a `tasks` row (the challenge) and an optional `primers` row. Cloned hunts share those rows, so replace them instead of editing them in place.
 - AI: `src/lib/services/findbot.ts`, through OpenRouter with zero data retention. Read `docs/AI_MODEL_CHOICE.md` before changing models.
 - Stop safety: `src/lib/safety/`. Never bypass the OpenStreetMap pin check, the publish checklist or hunt review.

@@ -51,3 +51,6 @@ AuthKey_*.p8
 
 # load-test throwaway credentials/session cookies
 scripts/load-test/.state.json
+
+# Hunt writer runs: they hold the answers of real hunts
+/hunt-runs/

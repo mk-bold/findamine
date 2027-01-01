@@ -2,16 +2,16 @@ import type { PlacePack } from "@/lib/hunts/places/place-pack";
 import { hashSeed, seededRandom, seededShuffle } from "@/lib/play/stop-order";
 import { normalizeHazardFlags } from "@/lib/safety/hazards";
 import { HUNT_SLOTS, huntRules, safetyNote, stopSlots } from "./brief";
-import { hoursUnknown, usablePlaces, type PlaceKit } from "./candidates";
+import { hoursUnknown, sightFits, usablePlaces, type PlaceKit } from "./candidates";
 import { needsYouThere, pickChallenges, type Mix, type StopChallenge } from "./challenges";
 import {
   CALLBACK_STOPS,
   CONFIRMED_SIGHT_WEIGHT,
+  FITTING_SIGHT_WEIGHT,
   MAX_ATTEMPTS,
   MAX_PLANS,
   MIN_DIFFERENT_PLACES,
   MINUTES_TOLERANCE,
-  ODD_FACT_WEIGHT,
   PLAN_MINUTES,
   PLAN_STOPS,
   ROUTES_TO_COMPARE,
@@ -19,7 +19,7 @@ import {
   WRONG_ANSWERS,
 } from "./limits";
 import { directionBetween, drawRoute, pickWeighted, type Random, type Route } from "./route";
-import type { AnswerSource, PlannedHunt, PlannedStop, PlanRequest, PlanResult, Sight } from "./types";
+import type { AnswerSource, OddDetail, PlannedHunt, PlannedStop, PlanRequest, PlanResult, Sight } from "./types";
 
 /**
  * Plans hunts from a place pack: places, route, times, challenges and facts.
@@ -100,9 +100,13 @@ function planStop(random: Random, { route, challenges }: Draft, i: number, callB
   const { place } = kit;
   const challenge = challenges[i];
   const graded: readonly string[] = challenge.factIds;
-  // A detail the graded fact belongs to keeps the clue and the challenge about one thing.
-  const { detail } = pickWeighted(random, kit.details, (d) => d.strength * (d.detail.basedOn.some((id) => graded.includes(id)) ? ODD_FACT_WEIGHT : 1))!;
-  const sight = pickWeighted(random, kit.sights, sightWeight);
+  // The clue and the challenge are about one thing: a graded fact comes with its own odd detail, and a sight is one that belongs to it.
+  const behindAnswer = kit.details.filter((d) => d.detail.basedOn.some((id) => graded.includes(id)));
+  const hasSight = (d: OddDetail) => kit.sights.some((s) => sightFits(s, d, kit.facts));
+  const { detail } = pickWeighted(random, behindAnswer.length > 0 ? behindAnswer : kit.details, (d) =>
+    d.strength * (needsYouThere(challenge) && hasSight(d.detail) ? FITTING_SIGHT_WEIGHT : 1)
+  )!;
+  const sight = pickWeighted(random, kit.sights, (s) => sightWeight(s) * (sightFits(s, detail, kit.facts) ? FITTING_SIGHT_WEIGHT : 1));
   const answer = answerFor(random, challenge);
   const facts = kit.facts.filter((f) => graded.includes(f.id) || detail.basedOn.includes(f.id));
   const flags = normalizeHazardFlags(place.access.hazardFlags);

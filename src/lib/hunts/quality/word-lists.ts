@@ -84,7 +84,7 @@ export const STOCK_PHRASES: readonly string[] = [
   "little did they know",
   "more than just a",
   "not just a",
-  "whether you're",
+  "whether you're a",
   "immerse yourself",
   "journey through",
   "a journey of",
