@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Keyboard, Undo2 } from "lucide-react";
+import { walkPath } from "@/lib/hunts/workspace/defaults";
 import type { SaveState } from "@/lib/hunts/workspace/store";
 import { cn } from "@/lib/utils/cn";
 import { fieldId, OUTLINE_BUTTON_CLASS } from "./fields";
@@ -32,17 +33,20 @@ interface WorkspaceHeaderProps {
   canPreview: boolean;
   /** Null while the checker is loading. */
   toFix: number | null;
+  /** How many stops still need someone to stand at them. Null while unknown, or when this hunt doesn't need it. */
+  toWalk: number | null;
   onTitle: (title: string) => void;
   onUndo: () => void;
   onToggleSettings: () => void;
   onTogglePreview: () => void;
   onShowShortcuts: () => void;
+  onWriteWithAi: () => void;
   onShowFixes: () => void;
 }
 
 export function WorkspaceHeader(props: WorkspaceHeaderProps) {
-  const { huntId, title, save, canUndo, settingsOpen, previewing, canPreview, toFix } = props;
-  const { onTitle, onUndo, onToggleSettings, onTogglePreview, onShowShortcuts, onShowFixes } = props;
+  const { huntId, title, save, canUndo, settingsOpen, previewing, canPreview, toFix, toWalk } = props;
+  const { onTitle, onUndo, onToggleSettings, onTogglePreview, onShowShortcuts, onShowFixes, onWriteWithAi } = props;
   const trouble = save.kind === "blocked" || save.kind === "failed" || save.kind === "locked";
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-themed-border bg-surface px-4 py-3 lg:px-5">
@@ -76,6 +80,7 @@ export function WorkspaceHeader(props: WorkspaceHeaderProps) {
         <button type="button" aria-expanded={settingsOpen} aria-controls="workspace-settings" onClick={onToggleSettings} className={OUTLINE_BUTTON_CLASS}>
           Settings
         </button>
+        <button type="button" onClick={onWriteWithAi} className={OUTLINE_BUTTON_CLASS}>Write with AI</button>
         <button
           type="button"
           aria-keyshortcuts="P"
@@ -85,12 +90,20 @@ export function WorkspaceHeader(props: WorkspaceHeaderProps) {
         >
           {previewing ? "Back to editing" : "Preview"}
         </button>
+        {/* The button to its right says it once it is the next thing to do. */}
+        {(toFix !== 0 || !toWalk) && (
+          <Link href={walkPath(huntId)} className={cn(OUTLINE_BUTTON_CLASS, "no-underline")}>Walk it</Link>
+        )}
         {toFix ? (
           <button type="button" onClick={onShowFixes} className={cn(OUTLINE_BUTTON_CLASS, "flex-1 bg-themed-border md:flex-none")}>
             {toFix === 1 ? "1 thing to fix" : `${toFix} things to fix`}
           </button>
+        ) : toWalk ? (
+          <Link href={walkPath(huntId)} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-ink px-4 text-sm font-semibold text-white no-underline hover:bg-ink-raised md:flex-none">
+            {toWalk === 1 ? "Walk it: 1 stop left" : `Walk it: ${toWalk} stops left`}
+          </Link>
         ) : (
-          // Submitting stays on the hunt page, with its safety checklist. The phone walk (B5) will come before it.
+          // Submitting stays on the hunt page, with its safety checklist.
           <Link href={`/dashboard/hunts/${huntId}`} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-ink px-4 text-sm font-semibold text-white no-underline hover:bg-ink-raised md:flex-none">
             Review and submit
           </Link>

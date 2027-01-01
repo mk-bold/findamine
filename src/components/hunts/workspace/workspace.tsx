@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addStop, duplicateStop, movePin, moveStop, removeStop, setHunt, setPart } from "@/lib/hunts/workspace/edits";
+import { applyWriting } from "@/lib/hunts/workspace/ai-writing";
+import { UNTITLED } from "@/lib/hunts/workspace/defaults";
 import type { Check, CheckField } from "@/lib/hunts/workspace/checks";
+import { isWalked } from "@/lib/hunts/walk";
 import type { ShortcutAction } from "@/lib/hunts/workspace/shortcuts";
 import type { SaveState, WorkspaceStore } from "@/lib/hunts/workspace/store";
+import { AiWritingDialog } from "./ai-writing-dialog";
 import { ConflictList, FixList } from "./fix-list";
 import { fieldId, OUTLINE_BUTTON_CLASS, QUIET_BUTTON_CLASS } from "./fields";
 import { PlayerPreview } from "./player-preview";
@@ -14,6 +18,7 @@ import { ShortcutsHelp } from "./shortcuts-help";
 import { StopEditor, type SetPart } from "./stop-editor";
 import { StopList, stopName } from "./stop-list";
 import { useChecks } from "./use-checks";
+import { useWalks } from "./use-walks";
 import { useShortcuts } from "./use-shortcuts";
 import { useWorkspaceState } from "./use-workspace-store";
 import { WorkspaceHeader } from "./workspace-header";
@@ -25,14 +30,16 @@ const TITLE_ID = "stop-editor-title";
 const isWide = () => window.matchMedia("(min-width: 1024px)").matches;
 
 /** The stop list, the map and the stop editor on one screen. All state and saving is in the store. */
-export function Workspace({ store }: { store: WorkspaceStore }) {
+export function Workspace({ store, creatorPro }: { store: WorkspaceStore; creatorPro: boolean }) {
   const { draft, saved, selectedId, canUndo, save, problems, conflicts, notice } = useWorkspaceState(store);
   const report = useChecks(draft, saved);
+  const { walks, record } = useWalks(saved.id);
   const checks = report?.checks ?? null;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [said, setSaid] = useState("");
   const [focus, setFocus] = useState<{ id: string; atTop?: boolean } | null>(null);
 
@@ -55,6 +62,12 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
     return counts;
   }, [checks]);
   const readyIds = useMemo(() => new Set(toFix ? stops.filter((s) => !toFix.get(s.id)).map((s) => s.id) : []), [stops, toFix]);
+
+  const toWalk = useMemo(() => {
+    if (!walks?.needsWalk) return null;
+    const byId = new Map(walks.stops.map((w) => [w.findId, w]));
+    return stops.filter((s) => !isWalked(byId.get(s.id), s.place)).length;
+  }, [walks, stops]);
 
   const goTo = (stopId: string | null, field: CheckField | null) => {
     if (stopId) store.select(stopId);
@@ -148,11 +161,13 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
         canUndo={canUndo}
         settingsOpen={settingsOpen}
         toFix={checks && checks.filter((c) => !c.note).length + problems.length}
+        toWalk={toWalk}
         onTitle={(title) => store.edit((d) => setHunt(d, { title }), { group: "hunt:title" })}
         previewing={previewing && !!stop}
         canPreview={!!stop}
         onUndo={undo}
         onTogglePreview={() => preview(!previewing, false)}
+        onWriteWithAi={() => setAiOpen(true)}
         onShowShortcuts={() => setHelpOpen(true)}
         onToggleSettings={() => setSettingsOpen((open) => !open)}
         onShowFixes={() => setFocus({ id: "fix-list-title" })}
@@ -234,6 +249,26 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
         {/* Under the editor on narrow screens: above it, a changing list would move the box being typed in. */}
         <div className="border-t border-themed-border px-5 py-6 md:col-span-2 lg:hidden">{quality}</div>
       </div>
+      {aiOpen && (
+        <AiWritingDialog
+          huntId={saved.id}
+          draft={draft}
+          allowed={creatorPro}
+          walks={walks?.stops ?? null}
+          onSaveNotes={(stopId, notes) => record(stopId, { notes })}
+          onSaveDraft={async () => {
+            await store.flush();
+            return store.getState().save.kind === "saved";
+          }}
+          onWritten={(writing, keep) => {
+            store.edit((d) => applyWriting(d, writing, keep, UNTITLED));
+            setPreviewing(false);
+            setSaid("The hunt is written. Undo brings back what was there.");
+            setFocus({ id: fieldId("title") });
+          }}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
       {helpOpen && <ShortcutsHelp lettersOn={lettersOn} onLettersOn={setLettersOn} onClose={() => setHelpOpen(false)} />}
     </main>
   );

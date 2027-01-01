@@ -116,8 +116,8 @@ export function fillPlan(plan: PlannedHunt, input: unknown): ParseHuntFileResult
     region: plan.region,
     theme,
     narrative,
-    // The route is only short in this order.
-    meta: { clue_delivery: "fixed_order" },
+    // The route is only short in this order, and a map with the stop on it would leave no clue to solve.
+    meta: { clue_delivery: "fixed_order", navigation_help: "medium" },
     stops: plan.stops.map((stop, i) => fillStop(stop, stops[i])),
   });
 }

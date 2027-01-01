@@ -5,9 +5,9 @@ import { useWorkspaceStore } from "./use-workspace-store";
 import { Workspace } from "./workspace";
 
 /** Loads a hunt into the workspace, or says why it can't be edited here. */
-export default function WorkspacePage({ huntId, viewerId }: { huntId: string; viewerId: string }) {
+export default function WorkspacePage({ huntId, viewerId, creatorPro }: { huntId: string; viewerId: string; creatorPro: boolean }) {
   const { load, reload } = useWorkspaceStore(huntId, viewerId);
-  if (load.kind === "ready") return <Workspace store={load.store} />;
+  if (load.kind === "ready") return <Workspace store={load.store} creatorPro={creatorPro} />;
   if (load.kind === "loading") {
     return (
       <main className="mx-auto max-w-xl px-5 py-16">

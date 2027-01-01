@@ -9,7 +9,7 @@
   "theme": "A lamp left dark",
   "narrative": "Tobiah has one match left and one lamp to light. Find out which lamp he skipped, and why, before he strikes it.",
   "domains": ["history_community", "critical_thinking"],
-  "meta": { "clue_delivery": "fixed_order", "navigation_help": "easy" },
+  "meta": { "clue_delivery": "fixed_order", "navigation_help": "medium" },
   "stops": [
     {
       "place": "Quillory Ferry Office",

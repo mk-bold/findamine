@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { draftChecks } from "@/lib/hunts/workspace/checks";
+import { newHuntBody } from "@/lib/hunts/workspace/defaults";
 import { CHALLENGE_KINDS } from "@/lib/hunts/workspace/challenge-kinds";
 import { newStop } from "@/lib/hunts/workspace/parts";
 import { routeStats } from "@/lib/hunts/workspace/route-stats";
@@ -41,6 +42,16 @@ describe("the to-fix list", () => {
     expect(checks([good("a", { clue: { clue: "Walk down to the Harbor Lantern and look at the rust near its base." } })])).toMatchObject([
       { field: "clue", text: expect.stringMatching(/^Take "Harbor Lantern" out of the clue/) },
     ]);
+  });
+
+  it("notes a primer that names the place, unless the map already does", () => {
+    const named = [good("a", { primer: { title: "The old light", text: "Keepers climbed the Harbor Lantern every night." } })];
+    expect(checks(named, { navigationHelp: "medium" })).toMatchObject([{ field: "primer", note: true, text: expect.stringContaining('"Harbor Lantern" gives the place away') }]);
+    expect(checks(named, { navigationHelp: "easy" })).toEqual([]);
+  });
+
+  it("starts a new hunt with clues to solve", () => {
+    expect(newHuntBody(null).metadata).toMatchObject({ navigation_help: "medium" });
   });
 
   it("asks for a usable answer", () => {

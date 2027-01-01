@@ -1,5 +1,5 @@
 import { distanceM, MIN_PIN_SPACING_M, type Place, type PlacePack } from "@/lib/hunts/places/place-pack";
-import { containsPhrase } from "@/lib/hunts/quality/text";
+import { containsPhrase, contentStems, stem } from "@/lib/hunts/quality/text";
 import { CONFIDENCE_STRENGTH, NOTE_PENALTY, ORDER_ITEMS, SECOND_DETAIL_SHARE, UNKNOWN_HOURS_FACTOR } from "./limits";
 import type { Fact, OddDetail, PlanRequest, Sight } from "./types";
 
@@ -58,7 +58,12 @@ export function soleYear(text: string): number | null {
 /** Pack rule: grade only on facts a strong source says plainly, with no warning attached. */
 const gradeable = (fact: Fact) => fact.confidence === "high" && fact.note === undefined;
 
-function gradedOptions(facts: readonly Fact[]): GradedOption[] {
+/**
+ * Only a fact behind an odd detail can carry a graded answer on its own. "How
+ * many sculptures are there?" is firm and dull, and it leaves the odd thing out.
+ */
+function gradedOptions(facts: readonly Fact[], details: readonly OddDetail[]): GradedOption[] {
+  const odd = new Set(details.flatMap((d) => d.basedOn));
   const sure = facts.filter(gradeable);
   const dated = sure
     .flatMap(({ id, text }) => {
@@ -68,16 +73,29 @@ function gradedOptions(facts: readonly Fact[]): GradedOption[] {
     .sort((a, b) => a.year - b.year)
     .filter(({ year }, i, all) => i === 0 || all[i - 1].year !== year)
     .slice(0, ORDER_ITEMS.max);
+  const oddAndSure = sure.filter(({ id }) => odd.has(id));
   return [
-    ...sure.map(({ id }): GradedOption => ({ type: "multiple_choice", factIds: [id] })),
-    ...sure.flatMap(({ id, text }): GradedOption[] => {
+    ...oddAndSure.map(({ id }): GradedOption => ({ type: "multiple_choice", factIds: [id] })),
+    ...oddAndSure.flatMap(({ id, text }): GradedOption[] => {
       const value = soleNumber(text);
       return value === null ? [] : [{ type: "numeric_entry", factIds: [id], value }];
     }),
-    ...(dated.length >= ORDER_ITEMS.min
+    ...(dated.length >= ORDER_ITEMS.min && dated.some(({ id }) => odd.has(id))
       ? [{ type: "sorting_ordering" as const, factIds: dated.map((d) => d.id), years: dated.map((d) => d.year) }]
       : []),
   ];
+}
+
+// ── Things to see ────────────────────────────────────────────
+
+/** Words that turn up at most places, so sharing one means nothing. */
+const COMMON_SIGHT_WORDS = new Set(["building", "campus", "outside", "inside", "north", "south", "east", "west", "side", "wall"].map(stem));
+
+/** Whether something to see belongs to an odd detail: the stone ball, not the mural round the corner. */
+export function sightFits(sight: Pick<Sight, "text">, detail: OddDetail, facts: readonly Fact[]): boolean {
+  const told = [detail.text, ...facts.filter((f) => detail.basedOn.includes(f.id)).map((f) => f.text)].join(" ");
+  const known = new Set(contentStems(told));
+  return contentStems(sight.text).some((s) => known.has(s) && !COMMON_SIGHT_WORDS.has(s));
 }
 
 // ── Kits ─────────────────────────────────────────────────────
@@ -112,7 +130,7 @@ function kitFor(place: Place, isGone: (text: string) => boolean): PlaceKit | nul
     details,
     // Sounds are left out: a player could wait an hour for the bells.
     sights: place.visibleThings.filter((v) => v.action !== "hear" && !isGone(v.text)),
-    graded: gradedOptions(facts),
+    graded: gradedOptions(facts, details.map((d) => d.detail)),
     strength: interest * (hoursUnknown(place) ? UNKNOWN_HOURS_FACTOR : 1),
   };
 }

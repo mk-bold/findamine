@@ -121,10 +121,14 @@ function wordStopFinding(finding: Finding, stop: Stop): Worded {
 }
 
 function wordFinding(finding: Finding, draft: Draft, index: number): Check[] {
-  if (finding.severity !== "gate") return [];
   const { rule, stopIndex, measured, fix } = finding;
   const stop = stopIndex === null ? null : draft.stops[stopIndex];
   const key = `${stop?.id ?? "hunt"}:${rule}:${index}`;
+  // On easy the map already names the stop, so the primer gives nothing away.
+  if (stop && rule === "primer-names-place" && draft.hunt.navigationHelp !== "easy") {
+    return [{ key, stopId: stop.id, field: "primer", note: true, text: `Players read the primer before the clue, and "${measured}" gives the place away.` }];
+  }
+  if (finding.severity !== "gate") return [];
   if (stop && rule === "untried-challenge") {
     return [{ key, stopId: stop.id, field: "kind", note: true, text: "Players haven't tried this kind of challenge on a real hunt yet. Test it yourself first." }];
   }

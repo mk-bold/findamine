@@ -276,6 +276,12 @@ describe("gates: hints", () => {
     expect(hits(check(1, { hints: ["Uphill.", "The Maeser.", "The Maeser Building."] }), "hint-names-place")).toHaveLength(1);
   });
 
+  it("notes a primer that names the place, which players read before the clue", () => {
+    const primer = { title: "Uphill", text: "The Maeser Building opened in 1911.", items: [] };
+    expect(hits(check(1, { primer }), "primer-names-place").map((f) => f.severity)).toEqual(["info"]);
+    expect(hits(check(1, {}), "primer-names-place")).toEqual([]);
+  });
+
   const names = (place: string, text: string, huntTitle = "Belle Is Missing", aliases: string[] = []) =>
     placeMatcher(place, aliases, { huntTitle, region: "St. George" }).find(text) !== null;
 

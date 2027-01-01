@@ -24,7 +24,7 @@ import { DifficultySettings } from "@/components/hunts/difficulty-settings";
 import { CREATOR_GUIDELINES_PATH } from "@/lib/constants/legal";
 import { HAZARD_LABELS, normalizeHazardFlags } from "@/lib/safety/hazards";
 import { useClientFlags } from "@/lib/features/client-flags";
-import { workspacePath } from "@/lib/hunts/workspace/defaults";
+import { walkPath, workspacePath } from "@/lib/hunts/workspace/defaults";
 
 interface HuntDetail {
   id: string;
@@ -419,6 +419,11 @@ export default function HuntDetailPage() {
           {flags.huntWorkspace && canEdit && (
             <Link href={workspacePath(hunt.id)} className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
               Try the new builder
+            </Link>
+          )}
+          {flags.huntWorkspace && canEdit && (
+            <Link href={walkPath(hunt.id)} className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+              Walk it
             </Link>
           )}
           {(canBuild || !isDraft) && <button

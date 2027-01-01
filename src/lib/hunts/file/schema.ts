@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MAX_ATTEMPTS, type ScoringMode } from "@/lib/hunts/attempt-limits";
 import { SOLVE_WINDOW_MINUTES } from "@/lib/hunts/scoring-version";
 import { MAX_STOP_RADIUS_M, MIN_STOP_RADIUS_M } from "@/lib/play/arrival-check";
-import { NAVIGATION_HELP_LEVELS } from "@/lib/play/navigation-help";
+import { NAVIGATION_HELP_LEVELS, NEW_HUNT_NAVIGATION_HELP } from "@/lib/play/navigation-help";
 import { MAX_SAFETY_NOTES_LENGTH } from "@/lib/play/safety";
 import { HAZARD_FLAGS } from "@/lib/safety/hazards";
 import type { ChallengeType } from "@/lib/types/enums";
@@ -121,7 +121,7 @@ const stop = z.discriminatedUnion("type", [
 const meta = z
   .object({
     clue_delivery: z.enum(["fixed_order", "random_order", "all_at_once"]).default("fixed_order"),
-    navigation_help: z.enum(NAVIGATION_HELP_LEVELS).default("easy"),
+    navigation_help: z.enum(NAVIGATION_HELP_LEVELS).default(NEW_HUNT_NAVIGATION_HELP),
     scoring_mode: z.enum(Object.keys(MAX_ATTEMPTS) as [ScoringMode, ...ScoringMode[]]).optional(),
     scoring_solve_window_min: z.number().int().min(SOLVE_WINDOW_MINUTES.min).max(SOLVE_WINDOW_MINUTES.max).optional(),
     daylight_only: z.boolean().optional(),

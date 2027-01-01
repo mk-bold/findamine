@@ -50,7 +50,7 @@ export const ORDER_ITEMS = { min: 3, max: 5 };
 export const WRONG_ANSWERS = 2;
 export const CALLBACK_STOPS = 2;
 
-/** How much more often to pick a graded fact and an odd detail that belong together. */
-export const ODD_FACT_WEIGHT = 5;
+/** How much more often to pick an odd detail and a sight that belong together. */
+export const FITTING_SIGHT_WEIGHT = 10;
 /** How much more often to pick a sight that is already confirmed. */
 export const CONFIRMED_SIGHT_WEIGHT = 3;

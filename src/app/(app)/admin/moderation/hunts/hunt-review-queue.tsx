@@ -7,7 +7,15 @@ import { HAZARD_LABELS, isHazardFlag } from "@/lib/safety/hazards";
 
 type QueueStatus = "pending" | "approved" | "rejected";
 
+/** How a builder showed they stood at a stop. Absent on hunts made before walking was asked for. */
+const WALKED_LINES = {
+  gps: "Walked: the builder's phone was at this pin.",
+  self: "Walked, by the builder's word only. GPS couldn't confirm it, so check this pin with care.",
+  no: "Not walked where the pin is now. Nobody has confirmed this spot.",
+} as const;
+
 interface QueuedStop {
+  walked?: keyof typeof WALKED_LINES | null;
   sort_order: number;
   clue_text: string | null;
   hints: string[];
@@ -84,6 +92,7 @@ function StopForReview({ stop, index }: { stop: QueuedStop; index: number }) {
       )}
       {stop.place && <ReviewText label="Safety notes" lines={[stop.place.safety_notes]} />}
       {stop.place && <StopHazards place={stop.place} />}
+      {stop.walked && <ReviewText label="On foot" lines={[WALKED_LINES[stop.walked]]} />}
     </li>
   );
 }

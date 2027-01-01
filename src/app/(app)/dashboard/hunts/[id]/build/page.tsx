@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import WorkspacePage from "@/components/hunts/workspace/workspace-page";
 import { getViewerRow } from "@/lib/auth/viewer";
+import { hasCreatorPro } from "@/lib/billing/creator-pro";
 import { getViewerBuilderAccess } from "@/lib/hunts/viewer-builder-access";
 import { canUseHuntWorkspace } from "@/lib/hunts/workspace/flag";
 
@@ -15,5 +16,7 @@ export default async function BuildHuntPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const { canBuild } = await getViewerBuilderAccess();
   if (!canBuild) redirect(`/dashboard/hunts/${id}`);
-  return <WorkspacePage huntId={id} viewerId={viewer.id} />;
+  // Only decides what the page offers. If the plan can't be read, offer nothing; the route checks again.
+  const creatorPro = await hasCreatorPro(viewer).catch(() => false);
+  return <WorkspacePage huntId={id} viewerId={viewer.id} creatorPro={creatorPro} />;
 }

@@ -109,7 +109,16 @@ describe("planHunt", () => {
   it("works out the map area and uses the app's defaults for new hunts", () => {
     expect(plan.hunt.center_latitude).toBeCloseTo(-48.8761, 4);
     expect(plan.hunt.search_radius_km).toBeGreaterThan(0);
-    expect(plan.hunt.metadata).toMatchObject({ scoring_version: 2, clue_delivery: "fixed_order", shuffle_stops: false, navigation_help: "easy" });
+    expect(plan.hunt.metadata).toMatchObject({ scoring_version: 2, clue_delivery: "fixed_order", shuffle_stops: false, navigation_help: "medium" });
+  });
+
+  it("makes players solve the clues unless the file asks for a map", () => {
+    const helpFor = (meta: Record<string, unknown>) => {
+      const parsed = parseHuntFile({ ...exampleJson(), meta });
+      return parsed.ok ? parsed.file.meta.navigation_help : parsed.errors;
+    };
+    expect(helpFor({})).toBe("medium");
+    expect(helpFor({ navigation_help: "easy" })).toBe("easy");
   });
 
   it("keeps sources, answers and the fingerprint out of the hunt's own metadata, which players can read", () => {

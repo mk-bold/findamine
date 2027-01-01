@@ -337,7 +337,8 @@ describe("GET /hunts/review-queue", () => {
     const res = await reviewQueue(req("GET", "/api/v1/hunts/review-queue"));
     expect(res.status).toBe(200);
     expect((await res.json()).hunts[0].title).toBe("Walk");
-    expect(made.hunts).toHaveLength(2);
+    // The queue, the queue again, and which of its hunts have to be walked.
+    expect(made.hunts.map((q) => q.select.mock.calls[0][0] === "id")).toEqual([false, false, true]);
     expect(made.hunts[0].select.mock.calls[0][0]).toContain("cover_image_url");
     expect(made.hunts[1].select.mock.calls[0][0]).not.toContain("cover_image_url");
     expect(made.hunts[1].eq).toHaveBeenCalledWith("review_status", "pending");
@@ -384,6 +385,7 @@ describe("GET /hunts/review-queue", () => {
         name: "Quad", description: "Grass", address: "1 Main St", safety_notes: "Watch for bikes",
         latitude: null, longitude: null, hazard_flags: [],
       },
+      walked: null,
     });
   });
 });

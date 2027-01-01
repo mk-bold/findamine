@@ -289,6 +289,12 @@ function clueHints(hunt: HuntDraft, stop: StopDraft, i: number): Finding[] {
     const fix = `Take "${matched}" out of clue hint ${k + 1}; only the last hint may name the place${exception}.`;
     found.push(finding("hint-names-place", i, `hint ${k + 1}: ${matched}`, fix, certain ? "gate" : "info"));
   });
+  const inPrimer = stop.primer && place.find([stop.primer.title, stop.primer.text, ...stop.primer.items].join("\n"));
+  if (inPrimer) {
+    const { matched } = inPrimer;
+    const fix = `Players read the primer before the clue. Take "${matched}" out of it, unless this hunt shows the stop on a map (easy).`;
+    found.push(finding("primer-names-place", i, matched, fix, "info"));
+  }
   return found;
 }
 
