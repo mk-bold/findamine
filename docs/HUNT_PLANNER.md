@@ -32,6 +32,7 @@ Exit codes: 0 done, 1 no plan fits (it says why), 2 the command or the pack is w
 - No two stops are close enough for both to unlock from one spot.
 - Challenges are varied, and at least half need the player there. The last stop is a writing challenge, so the story ends in the player's own words.
 - A graded answer always comes from a high-confidence fact with no warning note. Something to see is never a graded answer, because the pack doesn't hold those answers.
+- A graded answer comes from a fact behind one of the place's odd details, never from a stray count, and the stop then uses that detail. A sight that belongs to the detail is preferred.
 - Places with firm, odd details come up more often.
 - Places on `hold`, places of worship, and anything in `doNotUse` are left out. There is at most one `respectful` stop, and it never gets a creative writing task.
 - Safety notes are written by code from the pack's hazard flags.
