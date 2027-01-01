@@ -77,7 +77,7 @@ The map's center and radius are worked out from the pins.
 `meta` settings, all optional:
 
 - `clue_delivery`: `fixed_order` (default), `random_order` or `all_at_once`. With the last two, a primer only backs up facts at its own stop.
-- `navigation_help`: `easy` (default), `medium` or `hard`
+- `navigation_help`: `medium` (default: the clue and a hot/cold meter), `easy` (adds a map with the stop marked and named, so nobody has to solve the clue; good for young kids) or `hard` (the clue only)
 - `scoring_mode`: `standard`, `binary`, `lenient` or `mastery`
 - `scoring_solve_window_min`: 5 to 1440
 - `daylight_only`, `hide_scores`, `hide_leaderboard`, `hide_timer`, `growth_only_feedback`: true or false

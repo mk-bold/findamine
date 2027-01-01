@@ -48,7 +48,7 @@ Notes that make a hunt "needs review":
 - `typed-key-long`: a typed answer longer than three words, which must be matched exactly.
 - `safety-text`, `clue-names-place`, `hint-names-place` and `hint-gives-answer`, when the wording could be innocent ("trains run along the tracks").
 
-Notes that change nothing: `fact-computed` (shows the sum it found), `hazard-flag-suggested`, `open-number` (any number is accepted), `ordering-commas` and `concrete-detail` (the clue has no number, name, color, material or sound). Plain words can still make the best clue in the hunt, so `concrete-detail` never costs points; the `odd-detail` question below decides.
+Notes that change nothing: `primer-names-place` (players read the primer before the clue, so a name there gives the stop away unless the hunt is on `easy`), `fact-computed` (shows the sum it found), `hazard-flag-suggested`, `open-number` (any number is accepted), `ordering-commas` and `concrete-detail` (the clue has no number, name, color, material or sound). Plain words can still make the best clue in the hunt, so `concrete-detail` never costs points; the `odd-detail` question below decides.
 
 ## Playability score
 

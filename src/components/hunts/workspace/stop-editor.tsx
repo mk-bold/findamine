@@ -95,7 +95,7 @@ export function StopEditor(props: StopEditorProps) {
         ))}
       </fieldset>
 
-      <PrimerFields stop={stop} error={saveError("primer")} onPart={onPart} needed={checks.some((c) => c.field === "primer")} />
+      <PrimerFields stop={stop} error={saveError("primer")} onPart={onPart} needed={checks.some((c) => c.field === "primer" && !c.note)} />
       <ChallengeEditor challenge={stop.challenge} error={saveError("challenge")} onChange={(change, field) => onPart("challenge", change, field)} />
 
       {total > 1 && (

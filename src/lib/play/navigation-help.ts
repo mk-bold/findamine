@@ -25,6 +25,12 @@ export type NavigationHelp = (typeof NAVIGATION_HELP_LEVELS)[number];
 
 export const NAVIGATION_HELP_KEY = "navigation_help";
 export const DEFAULT_NAVIGATION_HELP: NavigationHelp = "easy";
+/**
+ * What the builder and hunt files start a new hunt on, and always save. Easy
+ * marks the stop on a map and names it, so nobody has to solve the clue. Not
+ * for reading a stored hunt: one with no value still plays as easy.
+ */
+export const NEW_HUNT_NAVIGATION_HELP: NavigationHelp = "medium";
 
 type Meta = Readonly<Record<string, unknown>> | null | undefined;
 
