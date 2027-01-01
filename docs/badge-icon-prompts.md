@@ -121,3 +121,9 @@
 41. **MENTOR_MASTERY** — A hand reaching down to help another hand up, both connected by a glowing bridge of light. Gold and warm teal.
 
 42. **MENTOR_TRAINER** — An owl wearing a small graduation cap, holding a compass, perched on an open book. Wise purple, gold cap, teal book.
+
+---
+
+## Weekly Boards (1 badge)
+
+43. **WEEKLY_WINNER** — A gold crown with seven jewelled points, one for each day of the week, on a berry dome with fine gold rays behind it, inside the gold leaf-and-knot rim. Gold, berry, and turquoise.

@@ -56,7 +56,7 @@ Environment variables live in Vercel and in a git-ignored `.env.local`. Never co
 - `src/proxy.ts`: session refresh (this Next.js version's replacement for middleware).
 - Hunts: `src/lib/hunts/`, `src/lib/play/`, `src/components/hunts/`, `src/app/(app)/dashboard/hunts/`.
 - Making a hunt: follow `docs/HUNT_WRITER.md` (`scripts/write-hunt.mjs`).
-- The new builder is `src/lib/hunts/workspace/` and `src/components/hunts/workspace/`, for admins only until `FINDAMINE_HUNT_WORKSPACE_ENABLED=1`. Hunts made in it must be walked before they can be published (`src/lib/hunts/walk.ts`, migration 105). The builder's notes in `hunt_stop_walks` can hold answers: never send them to players.
+- The new builder is `src/lib/hunts/workspace/` and `src/components/hunts/workspace/`, for admins only until `FINDAMINE_HUNT_WORKSPACE_ENABLED=1`. Hunts made in it must be walked before they can be published (`src/lib/hunts/walk.ts`, migration 111). The builder's notes in `hunt_stop_walks` can hold answers: never send them to players.
 - Data model: a `hunts` row has ordered `finds` (stops). Each find points to a `locations` row, a `tasks` row (the challenge) and an optional `primers` row. Cloned hunts share those rows, so replace them instead of editing them in place.
 - AI: `src/lib/services/findbot.ts`, through OpenRouter with zero data retention. Read `docs/AI_MODEL_CHOICE.md` before changing models. Writing a whole hunt in the builder (`src/lib/services/hunt-writer.ts`) uses a stronger model and needs Creator Pro (`src/lib/billing/creator-pro.ts`).
 - Stop safety: `src/lib/safety/`. Never bypass the OpenStreetMap pin check, the publish checklist or hunt review.

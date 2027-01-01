@@ -8,6 +8,8 @@
  * `legacy` is the pre-072 value, used if the insert hits the old CHECK.
  */
 
+import { groupsEnabled } from "@/lib/groups/flag";
+import { pausedByStudy } from "@/lib/groups/study-pause";
 import type { createSupabaseServiceClient } from "@/lib/supabase/server";
 
 type ServiceClient = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
@@ -52,6 +54,8 @@ export const REPORT_TARGETS: Record<string, ReportTarget> = {
   // "find", so it is stored as content (the details keep the "[find]" tag),
   // but the clue and the hunt's creator are snapshotted like any other target.
   find: { stored: "content", legacy: "content", resolve: resolveFind },
+  // The CHECK has no "group" either, so the same: content, tagged "[group]".
+  group: { stored: "content", legacy: "content", resolve: resolveGroup },
 };
 
 /** Fixed, human labels for alert emails: client-sent target types are never echoed. */
@@ -66,6 +70,7 @@ const TARGET_LABELS: Record<string, string> = {
   hunt: "hunt",
   review: "hunt review",
   find: "hunt stop",
+  group: "group",
 };
 
 /** The label for a report target type; anything unknown is just "content". */
@@ -162,6 +167,38 @@ async function resolveFind(supabase: ServiceClient, findId: string, reporter: Re
     found: true,
     reportedUserId: creatorId,
     snapshot: standing === "started" && typeof row.clue_text === "string" ? row.clue_text.slice(0, SNAPSHOT_MAX) : null,
+  };
+}
+
+/**
+ * A group: its name. Only for someone in it now; for anyone else it resolves as
+ * not found, as it does on the group's own routes.
+ *
+ * No reported person: the owner is responsible for the name, but a reporter can
+ * read their own reports back, and the owner may be someone they can't see in
+ * the group. Reviewers find the owner by the group's id.
+ */
+async function resolveGroup(supabase: ServiceClient, groupId: string, reporter: Reporter): Promise<ResolvedTarget> {
+  if (!groupsEnabled()) return NOT_FOUND;
+  const [group, membership, paused] = await Promise.all([
+    supabase.from("groups").select("name").eq("id", groupId).maybeSingle(),
+    supabase
+      .from("group_members")
+      .select("role")
+      .eq("group_id", groupId)
+      .eq("user_id", reporter.id)
+      .eq("status", "active")
+      .maybeSingle(),
+    pausedByStudy(supabase, [reporter.id]),
+  ]);
+  const error = group.error ?? membership.error;
+  if (error) console.error(`Failed to resolve reported group: ${error.message}`);
+  if (error || !group.data || !membership.data || paused.has(reporter.id)) return NOT_FOUND;
+  return {
+    found: true,
+    // The owner's own group is their own content, which can't be reported.
+    reportedUserId: membership.data.role === "owner" ? reporter.id : null,
+    snapshot: String(group.data.name).slice(0, SNAPSHOT_MAX),
   };
 }
 

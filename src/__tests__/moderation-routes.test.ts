@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { installDouble, type SupabaseDouble, type Row } from "@/__tests__/support/supabase-double";
 
@@ -56,7 +56,7 @@ const HUNT = "99999999-9999-4999-8999-999999999999";
 const FIND = "aaaaaaaa-0000-4000-8000-000000000001";
 const OTHER_TEAM = "aaaaaaaa-0000-4000-8000-000000000002";
 
-function seed(extra: Record<string, Row[]> = {}): SupabaseDouble {
+function seed(extra: Record<string, Row[]> = {}, rpc: Record<string, (args: Row) => unknown> = {}): SupabaseDouble {
   return installDouble(
     {
       users: [
@@ -83,6 +83,7 @@ function seed(extra: Record<string, Row[]> = {}): SupabaseDouble {
       ...extra,
     },
     {
+      rpc,
       unique: { user_blocks: [["blocker_id", "blocked_id"]] },
       embeds: {
         team_messages: { users: { table: "users", localKey: "user_id" } },
@@ -235,6 +236,69 @@ describe("POST /reports", () => {
     const res = await report(req("POST", "/api/v1/reports", { category: "off_topic", target_type: "find", target_id: FIND }));
     expect(res.status).toBe(200);
     expect(db.table("moderation_reports")[0]).toMatchObject({ content_snapshot: "Under the bridge" });
+  });
+
+  describe("a group", () => {
+    const GROUP = "aaaaaaaa-0000-4000-8000-000000000003";
+    let paused: string[];
+    const withGroup = () => {
+      const db = seed({
+        groups: [{ id: GROUP, name: "Rude Name", status: "active" }],
+        group_members: [
+          { id: "gm1", group_id: GROUP, user_id: ADA, role: "owner", status: "active" },
+          { id: "gm2", group_id: GROUP, user_id: ME, role: "member", status: "active" },
+          { id: "gm3", group_id: GROUP, user_id: BO, role: "member", status: "removed" },
+        ],
+      }, { users_in_running_study: (args) => (args.p_user_ids as string[]).filter((u) => paused.includes(u)).map((user_id) => ({ user_id })) });
+      return db;
+    };
+    const send = (extra: Row = {}) => report(req("POST", "/api/v1/reports", { category: "inappropriate", target_type: "group", target_id: GROUP, comment: "the name", ...extra }));
+    beforeEach(() => {
+      paused = [];
+      vi.stubEnv("FINDAMINE_GROUPS_ENABLED", "1");
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("is reported with its name, and without its owner, who may have blocked the reporter", async () => {
+      const db = withGroup();
+      db.table("user_blocks").push({ blocker_id: ADA, blocked_id: ME });
+      const res = await send({ block: true });
+      expect(await res.json()).toMatchObject({ reported: true, blocked: false });
+      const [stored] = db.table("moderation_reports");
+      expect(stored).toMatchObject({ entity_type: "content", entity_id: GROUP, details: "[group] the name", content_snapshot: "Rude Name", reported_user_id: null });
+      expect(JSON.stringify(stored)).not.toContain(ADA);
+      expect(db.table("user_blocks")).toHaveLength(1);
+    });
+
+    it("does not exist for anyone who isn't in it, is in a running study, or while groups are off", async () => {
+      const db = withGroup();
+      const refused = async () => {
+        const res = await send();
+        return [res.status, await res.json()];
+      };
+      const unknown = await refused().then(() => report(req("POST", "/api/v1/reports", { category: "spam", target_type: "group", target_id: STRANGER })));
+      const answer = [unknown.status, await unknown.json()];
+      expect(answer[0]).toBe(404);
+      db.replace("moderation_reports", []);
+      for (const who of [STRANGER, BO]) {
+        h.user = { id: who, role: "student" };
+        expect(await refused()).toEqual(answer);
+      }
+      h.user = { id: ME, role: "student" };
+      paused = [ME];
+      expect(await refused()).toEqual(answer);
+      paused = [];
+      vi.stubEnv("FINDAMINE_GROUPS_ENABLED", "0");
+      expect(await refused()).toEqual(answer);
+      expect(db.table("moderation_reports")).toEqual([]);
+    });
+
+    it("can't be reported by its own owner", async () => {
+      const db = withGroup();
+      h.user = { id: ADA, role: "student" };
+      expect((await send()).status).toBe(400);
+      expect(db.table("moderation_reports")).toEqual([]);
+    });
   });
 
   it("answers 404 for a stop that doesn't exist", async () => {

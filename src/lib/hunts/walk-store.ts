@@ -1,7 +1,7 @@
 import type { createSupabaseServiceClient } from "@/lib/supabase/server";
 import type { StopWalk, WalkMethod } from "./walk";
 
-/** Reads hunt_stop_walks (migration 105). Service role only: notes can hold answers. */
+/** Reads hunt_stop_walks (migration 111). Service role only: notes can hold answers. */
 
 type Db = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
 

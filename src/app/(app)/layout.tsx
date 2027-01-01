@@ -22,6 +22,9 @@ import { ClientFlagsProvider } from "@/lib/features/client-flags";
 import { canUseHuntWorkspace } from "@/lib/hunts/workspace/flag";
 import { HideInWorkspace } from "@/components/hunts/workspace/hide-in-workspace";
 import { isJournalEnabled } from "@/lib/journal/entry";
+import { canUseGroups } from "@/lib/groups/eligibility";
+import { groupsEnabled } from "@/lib/groups/flag";
+import { weeklyBoardsEnabled } from "@/lib/social/weekly-flag";
 import { researchEligibility } from "@/lib/utils/research-eligibility";
 import { applyNonParticipantDefaults } from "@/lib/services/non-participant-defaults";
 import TermsUpdateGate from "@/components/legal/terms-update-gate";
@@ -149,6 +152,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? resolveLook((await cookies()).get(LOOK_COOKIE)?.value, profile ? ageBand : "adult")
     : null;
 
+  const hasGroups = groupsEnabled() && viewer !== null && canUseGroups(viewer);
+
   // Strict COPPA + paid-tier ad gate: under-13 children and signed-out
   // visitors get zero ads and zero extra billing queries.
   let adsEligible = false;
@@ -201,7 +206,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
       {/* Release flags for entry points only; each feature checks its own flag. */}
-      <ClientFlagsProvider flags={{ journal: isJournalEnabled(), huntWorkspace: canUseHuntWorkspace(viewer) }}>
+      <ClientFlagsProvider
+        flags={{
+          journal: isJournalEnabled(),
+          groups: hasGroups,
+          weeklyBoards: hasGroups && weeklyBoardsEnabled(),
+          huntWorkspace: canUseHuntWorkspace(viewer),
+        }}
+      >
         <AppChrome user={profile ? { role: profile.role, shows_my_hunts: myHunts } : null}>
           {children}
           {adsEligible && profile && (
