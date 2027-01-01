@@ -136,7 +136,7 @@ export async function POST(
       );
     }
 
-    // Made in the app's builder: someone has to have stood at every pin (migration 111).
+    // Made in the app's builder: someone has to have stood at every pin (migration 115).
     // Not asked of people who don't have the walk screen, such as someone copying a template before the builder is released.
     if (existing.needs_walk === true && canUseHuntWorkspace(user)) {
       const unwalked = await unwalkedStops(supabase, id, finds);

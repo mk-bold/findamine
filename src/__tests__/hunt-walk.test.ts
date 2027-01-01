@@ -6,7 +6,7 @@ import { installDouble, type Row, type SupabaseDouble } from "@/__tests__/suppor
 import { checkWalk, isWalked, unwalkedPhrase, type StopWalk } from "@/lib/hunts/walk";
 import { PUBLISH_CHECKLIST } from "@/lib/hunts/safety-checklists";
 
-/** Standing at every pin before a hunt made in the app goes out (migration 111). */
+/** Standing at every pin before a hunt made in the app goes out (migration 115). */
 
 const h = vi.hoisted(() => ({ user: null as null | { id: string; role: string } }));
 
@@ -206,7 +206,7 @@ describe("publishing", () => {
     expect(JSON.stringify(hunts)).not.toContain("The answer is four");
   });
 
-  it("doesn't ask it of hunts made another way, or before migration 111", async () => {
+  it("doesn't ask it of hunts made another way, or before migration 115", async () => {
     for (const needs_walk of [false, undefined]) {
       seed({ hunt: { needs_walk } });
       expect((await submit()).status).toBe(200);

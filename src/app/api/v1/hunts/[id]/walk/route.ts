@@ -11,7 +11,7 @@ import { internalError } from "@/lib/utils/internal-error";
 import { notDraftResponse } from "../../edit-guard";
 
 /**
- * Walking a hunt (migration 111): which stops someone has stood at, and their
+ * Walking a hunt (migration 115): which stops someone has stood at, and their
  * notes about what is there. For the hunt's owner and staff, never players.
  */
 

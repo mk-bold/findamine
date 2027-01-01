@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
         ...(DIFFICULTY_PROGRESSIONS.includes(body.difficulty_progression)
           ? { difficulty_progression: body.difficulty_progression }
           : {}),
-        // Made in the app's builder, so its stops must be walked before it goes out (migration 111).
+        // Made in the app's builder, so its stops must be walked before it goes out (migration 115).
         ...(body.needs_walk === true || huntWorkspaceReleased() ? { needs_walk: true } : {}),
         created_by: user.id,
       })
