@@ -55,6 +55,23 @@ rate-limited, OpenRouter moves to Haiku inside the same request.
 Sonnet also scored perfectly but costs about 44 times as much as Luna. It is not worth it for these
 jobs.
 
+## Writing whole hunts
+
+"Write with AI" in the new builder doesn't use FindBot's model. It writes a whole hunt in one call, and the story is the point.
+
+| Setting | Default | Override |
+|---|---|---|
+| Model | `anthropic/claude-opus-5.5` | `HUNT_WRITER_MODEL` |
+| Fallback | `anthropic/claude-sonnet-5.6` | none |
+
+Chosen 2027-01-01. In our trials a cheap model scored as well on the checker with a weaker story, so a person has to judge this one, not a script. Opus 5.6 is newer, but on that day it had no provider with zero data retention, and every call here asks for one.
+
+A hunt is one call, or two when the first breaks a rule. At the day's prices ($4 in and $20 out per million tokens) 16,000 output tokens, the most one call may use, cost 32 cents. Each person gets 10 tries a day.
+
+It is sent the place names, the builder's notes, safety notes and idea, and their own writing when they ask to keep it. It is not sent pins or anything about the person.
+
+Each try may take 140 seconds and isn't retried. The route's `maxDuration` of 300 covers both, and `hunt-ai-writing.test.ts` checks that.
+
 ## When to rerun
 
 Rerun the bake-off before changing `FINDBOT_MODEL`, when a model in the table is retired, or once a

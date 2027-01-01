@@ -308,6 +308,13 @@ export const aiLimiter = createRateLimiter({
   prefix: "ai",
 });
 
+/** Having a whole hunt written: 10 a day per user. Each one is a long call to a strong model. */
+export const huntDraftLimiter = createRateLimiter({
+  max: 10,
+  windowMs: 24 * 60 * 60 * 1000,
+  prefix: "hunt-draft",
+});
+
 export const generalLimiter = createRateLimiter({
   max: 100,
   windowMs: 60 * 1000, // 100 requests per minute per user

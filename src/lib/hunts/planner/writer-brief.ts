@@ -14,7 +14,7 @@ const AUDIENCE_NAMES: Record<PlannedHunt["request"]["audience"], string> = {
   all: "people of any age",
 };
 
-const HOW_TO_WRITE = `First think of four very different story ideas and pick the one you'd most want to play. Plan the whole arc before you write a word of it. Keep the other ideas and the planning to yourself.
+export const HOW_TO_WRITE = `First think of four very different story ideas and pick the one you'd most want to play. Plan the whole arc before you write a word of it. Keep the other ideas and the planning to yourself.
 
 What makes one good:
 - You can say the story in one line, such as "a brownie thief is on the run across town". The player has a clear job from the first sentence, something changes at every stop, and the last stop settles it with something the player does.
@@ -25,12 +25,12 @@ What makes one good:
 - Graded questions need a little thinking, and the wrong answers are tempting or funny.
 - There are two or three characters at most, and nothing important happens offstage.`;
 
-const WHAT_PLAYERS_SEE = `What a player sees, in order:
+export const WHAT_PLAYERS_SEE = `What a player sees, in order:
 1. The description, before starting. They never see the theme or the narrative (reviewers do), so the description has to set up the story alone.
 2. At each stop: the primer, if there is one. Then the clue, with the hints if they ask. There is no map and no place name, so the clue has to be solvable.
 3. Once they arrive: the challenge title, the question, and the challenge hints if they ask. Nothing in the question is visible before that.`;
 
-const HARD_RULES = `Made-up characters can do made-up things. Real people can't be given invented feelings, quotes or deeds. Don't ask for anything a player can't see or do from where the pin is.`;
+export const HARD_RULES = `Made-up characters can do made-up things. Real people can't be given invented feelings, quotes or deeds. Don't ask for anything a player can't see or do from where the pin is.`;
 
 const TONE: Record<PlannedStop["sensitivity"], string | null> = {
   none: null,

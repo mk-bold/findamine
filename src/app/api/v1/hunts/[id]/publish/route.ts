@@ -11,6 +11,9 @@ import { firstFlagged } from "@/lib/hunts/text-filter";
 import { huntTextForReview, isReviewer, pendingReviewFields } from "@/lib/hunts/review";
 import { publishLimiter } from "@/lib/utils/rate-limit";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
+import { isWalked, unwalkedPhrase } from "@/lib/hunts/walk";
+import { loadWalks } from "@/lib/hunts/walk-store";
+import { canUseHuntWorkspace } from "@/lib/hunts/workspace/flag";
 import { logger } from "@/lib/utils/logger";
 import { validateClueDelivery } from "@/lib/play/clue-delivery";
 import { fullDeliveryMetadata } from "@/lib/hunts/clue-orders-store";
@@ -19,6 +22,21 @@ import {
   PUBLISH_CHECKLIST_VERSION,
   readChecklist,
 } from "@/lib/hunts/safety-checklists";
+
+type Db = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
+type PinRow = { latitude?: number | null; longitude?: number | null };
+
+/** The numbers of the stops nobody has walked where the pin is now. */
+async function unwalkedStops(db: Db, huntId: string, finds: ReadonlyArray<{ id: string; locations: unknown }>): Promise<number[]> {
+  const walks = await loadWalks(db, [huntId]).catch((err) => {
+    logger.error("hunt.publish.walks_failed", { huntId, error: err instanceof Error ? err.message : String(err) });
+    throw new ApiError(500, "Couldn't check which stops have been walked. Please try again.");
+  });
+  return finds.flatMap((find, i) => {
+    const pin = (Array.isArray(find.locations) ? find.locations[0] : find.locations) as PinRow | null;
+    return isWalked(walks.get(find.id), { lat: pin?.latitude ?? null, lng: pin?.longitude ?? null }) ? [] : [i + 1];
+  });
+}
 
 /**
  * Publish a hunt. For teachers and hunt creators this makes the hunt playable
@@ -82,7 +100,7 @@ export async function POST(
     const { data: finds, error: findsError } = await supabase
       .from("finds")
       .select(
-        "id, sort_order, location_id, metadata, clue_text, clue_hints, tasks(title, description, content, feedback), primers(title, content), locations(name, description, address, safety_notes)"
+        "id, sort_order, location_id, metadata, clue_text, clue_hints, tasks(title, description, content, feedback), primers(title, content), locations(name, description, address, safety_notes, latitude, longitude)"
       )
       .eq("hunt_id", id)
       .is("deleted_at", null)
@@ -116,6 +134,15 @@ export async function POST(
         400,
         `Can't publish yet: ${needsPlacement} a placeholder location from the AI builder. Edit and move the pin to the real spot.`
       );
+    }
+
+    // Made in the app's builder: someone has to have stood at every pin (migration 105).
+    // Not asked of people who don't have the walk screen, such as someone copying a template before the builder is released.
+    if (existing.needs_walk === true && canUseHuntWorkspace(user)) {
+      const unwalked = await unwalkedStops(supabase, id, finds);
+      if (unwalked.length > 0) {
+        throw new ApiError(400, `Can't submit yet: ${unwalkedPhrase(unwalked)} been walked. Open this hunt on your phone, choose Walk it, and stand at each one.`);
+      }
     }
 
     // Clue delivery locks at publish: assigned orders must each list every stop.

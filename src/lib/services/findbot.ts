@@ -91,19 +91,21 @@ function getClient(): OpenAI {
  * (2026-12-01: 885 of 1,071 tokens in one hunt recommendation were reasoning).
  * Billing is for tokens used, not the cap.
  */
-async function chat(params: {
+export async function chat(params: {
   system: string;
   user: string;
   maxTokens: number;
   json?: boolean;
   timeout?: keyof typeof FINDBOT_TIMEOUT_MS;
+  /** For a job that needs another model, more thought or more time than FindBot's usual one. */
+  job?: { models: string[]; effort: "low" | "medium"; timeoutMs: number; maxRetries: number };
 }): Promise<string> {
-  const models = findbotModels();
+  const models = params.job?.models ?? findbotModels();
   const body = {
     model: models[0],
     models,
     max_tokens: params.maxTokens,
-    reasoning: { effort: "low" },
+    reasoning: { effort: params.job?.effort ?? "low" },
     ...(params.json ? { response_format: { type: "json_object" as const } } : {}),
     messages: [
       { role: "system" as const, content: params.system },
@@ -116,7 +118,10 @@ async function chat(params: {
   try {
     const response = await getClient().chat.completions.create(
       body as unknown as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming,
-      { timeout: FINDBOT_TIMEOUT_MS[params.timeout ?? "short"], maxRetries: FINDBOT_MAX_RETRIES }
+      {
+        timeout: params.job?.timeoutMs ?? FINDBOT_TIMEOUT_MS[params.timeout ?? "short"],
+        maxRetries: params.job?.maxRetries ?? FINDBOT_MAX_RETRIES,
+      }
     );
     return response.choices?.[0]?.message?.content?.trim() ?? "";
   } catch (error) {
@@ -340,7 +345,7 @@ Keep it to 2-3 sentences. Make it engaging and informative.`,
  * "Custom Hunt") that the UI then presented as AI-written content. An ApiError
  * reaches the creator as a plain message through the routes' errorResponse().
  */
-function aiUnavailable(what: string): ApiError {
+export function aiUnavailable(what: string): ApiError {
   const configured = !!process.env.OPENROUTER_API_KEY;
   // The cause is for whoever runs the server; a teacher only needs to know
   // that nothing was generated and that they can carry on without it.

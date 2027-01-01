@@ -3,6 +3,8 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, requireRole, errorResponse, ApiError } from "@/lib/utils/api-auth";
 import { logger } from "@/lib/utils/logger";
 import { stopForReviewer, type QueueFindRow } from "@/lib/hunts/reviewer-view";
+import { isWalked, type StopWalk } from "@/lib/hunts/walk";
+import { huntsNeedingWalk, loadWalks } from "@/lib/hunts/walk-store";
 import { normalizeHazardFlags } from "@/lib/safety/hazards";
 
 const QUEUE_STATUSES = ["pending", "approved", "rejected"];
@@ -10,7 +12,7 @@ const QUEUE_STATUSES = ["pending", "approved", "rejected"];
 const UNDEFINED_COLUMN = "42703";
 const QUEUE_COLUMNS_BEFORE_COVER = "id, title, description, ";
 const QUEUE_COLUMNS_AFTER_COVER =
-  "theme, theme_narrative, target_audience, play_mode, grade_range_min, grade_range_max, status, review_status, review_reason, review_submitted_at, reviewed_at, metadata, created_by, creator:users!created_by(display_name, role), finds(sort_order, clue_text, clue_hints, deleted_at, tasks(title, description, content, feedback, challenge_type), primers(title, content), locations(name, description, address, safety_notes, latitude, longitude, hazard_flags))";
+  "theme, theme_narrative, target_audience, play_mode, grade_range_min, grade_range_max, status, review_status, review_reason, review_submitted_at, reviewed_at, metadata, created_by, creator:users!created_by(display_name, role), finds(id, sort_order, clue_text, clue_hints, deleted_at, tasks(title, description, content, feedback, challenge_type), primers(title, content), locations(name, description, address, safety_notes, latitude, longitude, hazard_flags))";
 
 /**
  * Hunts waiting on (or past) publish review, for the admin moderation page.
@@ -60,11 +62,22 @@ export async function GET(request: NextRequest) {
     }
 
     const rows = (data || []) as unknown as Array<Record<string, unknown> & { finds?: unknown; metadata?: unknown }>;
+    // How each stop was checked on foot. Without it the queue still loads; stops just say nothing about it.
+    const ids = rows.map((r) => String(r.id));
+    const [walks, needWalk] = await Promise.all([loadWalks(supabase, ids), huntsNeedingWalk(supabase, ids)]).catch((err) => {
+      logger.warn("hunt_review_queue.walks_missing", { status, error: err instanceof Error ? err.message : String(err) });
+      return [new Map<string, StopWalk>(), new Set<string>()] as const;
+    });
     const hunts = rows.map(({ metadata, ...hunt }) => {
       const finds = ((hunt.finds || []) as unknown as ReviewFindRow[])
         .filter((f) => !f.deleted_at)
         .sort((a, b) => a.sort_order - b.sort_order)
-        .map(stopWithSafety);
+        .map((f) => {
+          const stop = stopWithSafety(f);
+          const walk = walks.get(f.id);
+          const pin = { lat: stop.place?.latitude ?? null, lng: stop.place?.longitude ?? null };
+          return { ...stop, walked: isWalked(walk, pin) ? (walk?.walked?.method ?? null) : needWalk.has(String(hunt.id)) ? "no" : null };
+        });
       const meta = metadata as { daylight_only?: unknown; review_appeal?: unknown } | null;
       return {
         ...hunt,
@@ -84,6 +97,7 @@ export async function GET(request: NextRequest) {
 
 type PlaceSafety = { latitude?: number | null; longitude?: number | null; hazard_flags?: unknown };
 type ReviewFindRow = QueueFindRow & {
+  id: string;
   locations: QueueFindRow["locations"] | (NonNullable<QueueFindRow["locations"]> & PlaceSafety);
 };
 

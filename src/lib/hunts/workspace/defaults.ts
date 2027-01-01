@@ -13,11 +13,15 @@ export function newHuntBody(center: { lat: number; lng: number } | null): Record
     identity_mode: "codename_assigned",
     center_latitude: center?.lat ?? null,
     center_longitude: center?.lng ?? null,
+    needs_walk: true,
     metadata: withNavigationHelp(withClueDelivery({}, "fixed_order"), NEW_HUNT_NAVIGATION_HELP),
   };
 }
 
 export const workspacePath = (huntId: string): string => `/dashboard/hunts/${huntId}/build`;
+
+/** The phone screen for standing at each stop. */
+export const walkPath = (huntId: string): string => `/dashboard/hunts/${huntId}/walk`;
 
 export const isWorkspacePath = (pathname: string | null): boolean => /^\/dashboard\/hunts\/[^/]+\/build\/?$/.test(pathname ?? "");
 
