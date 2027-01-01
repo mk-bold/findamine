@@ -137,6 +137,10 @@ describe("every plan, over many seeds and sizes", () => {
     }
   });
 
+  it("ends with something the player writes", () => {
+    for (const { stops } of many) expect(["short_text", "creative_writing"]).toContain(stops[stops.length - 1].file.type);
+  });
+
   it("carries the pack's warnings", () => {
     for (const { placeId, avoid, sensitivity, facts, file } of everyStop) {
       const { access, facts: known } = placeOf(placeId);

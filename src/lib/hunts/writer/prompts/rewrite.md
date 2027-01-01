@@ -1,11 +1,9 @@
-# This is a rewrite
+# This is a second version
 
 The piece exists already:
 
 {{current}}
 
-An editor stopped at this line: "{{line}}"
-Why: {{why}}
-Idea: {{suggestion}}
+What is wrong with it: {{problem}}
 
-Write the whole piece again so that line is gone and what replaces it is something only this narrator would say. You may ignore the idea if you have a better one. Keep what already works, and keep every fact right.
+Write the whole piece again with that put right. Keep what already works, keep the narrator's voice, and keep every fact right.

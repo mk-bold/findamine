@@ -4,8 +4,8 @@
 
 {{voice}}
 
-What happens in the story here:
-{{beat}}
+Why the player goes there:
+{{reason}}
 
 The real place is {{place}}. {{brief}}
 
@@ -15,12 +15,15 @@ The real place is {{place}}. {{brief}}
 
 Write:
 
-- clue: {{clue_ask}} It is the narrator talking about their problem. The odd thing is WHY they are sending the player here. A player who knows the campus, or who looks around, should be able to work out the place from it, so say what is odd in terms that fit only this place.
-- hints: exactly two. Hint 1 says which way to walk from the stop before, or what the place is for. Hint 2 says plainly what to look for on arrival, with a real thing from the facts. Hints are short and useful first, in voice second.
+- clue: {{clue_ask}} {{max_sentences}} sentences at most.
+  1. Where things stand: what the player just found out, or at stop 1 what they are after. Say the thing itself ("So he never painted it"), not that a claim was checked.
+  2. What somebody says they did at the next place, which is why it is worth going.
+  3. The pointer: what is odd about that place, in terms that fit only that place. Somebody who knows the campus or looks around must be able to work it out.
+  Say all of it the way this narrator talks, with one short aside only they would make. The aside never gets between the player and the pointer.
+- hints: exactly two, short and useful. Hint 1 says which way to walk, or at stop 1 where to begin. Hint 2 says what to look for on arrival, with a real thing from the facts.
 
-  Reciting the fact: "The county painted the pump green in an election year. I've made mistakes too."
-  Using it: "I told my uncle I was in Ohio that summer. He wants to know who's leaning on a wet green pump in his photo, then. Get there before he does."
-- Start from what the narrator is trying to do today. The fact comes out because of it, in their words, with something left for the player to find.
+  Muddled: "My uncle has his moods, and so does paint. I've still got the brush somewhere. Anyway, go and see."
+  Good: "So he wasn't on the boat. He says he was painting instead, and the paint can settle that: the county did the town pump in an election year. I'd check the color, because he once painted my cat."
 
 The clue and the hints can't use any of these names or words: {{names}}.
-Don't copy the brief's wording. Start differently from the clue before. The player knows the backstory, so don't retell what the narrator wants or owes. Move it on.
+Don't copy the notes' wording. Don't tell what the player will find out there.

@@ -20,13 +20,13 @@ export function placeText(stop: PlannedStop): string {
   ].join("\n");
 }
 
-export const beatText = ({ means, now }: Beat): string => `${means} ${now}`;
+export const beatText = ({ said, shows, so }: Beat): string => `${said} ${shows} ${so}`;
 
-export function storyText({ premise, voice, beats, frame }: Story): string {
+/** The voice samples are left out: they show a sound, and what is in them must not turn up in the hunt. */
+export function storyText({ premise, beats, frame }: Story): string {
   return [
     ...(premise ? Object.values(premise) : []),
-    ...(voice ? [...voice.samples, ...voice.would_say, voice.habit] : []),
-    ...(beats ? [...beats.beats.map(beatText), beats.planted.thing, beats.planted.payoff] : []),
+    ...(beats ? beats.beats.map(beatText) : []),
     ...(frame ? Object.values(frame) : []),
   ].join("\n");
 }
@@ -62,4 +62,33 @@ export function passage(story: Story, stop: number): string {
   const clue = story.clues[stop - 1];
   const challenge = story.challenges[stop - 1];
   return [clue?.clue, challenge?.primer?.text, challenge?.question].filter(Boolean).join("\n");
+}
+
+/** The answers a player chooses from, in the order the play screen shows them. */
+export function optionsOf({ answer }: PlannedStop, { correct_answer: right, wrong_answers: wrong, labels }: ChallengeAnswer): string[] {
+  if (answer.kind === "words" && right && wrong) return [...wrong.slice(0, answer.position), right, ...wrong.slice(answer.position)];
+  return answer.kind === "order" ? answer.shown.map((i) => labels?.[answer.events[i].factId] ?? "") : [];
+}
+
+/** One stop with nothing the player doesn't get without asking: no hints, no answers. */
+export function playerView(plan: PlannedHunt, story: Story, stop: number): string {
+  const challenge = story.challenges[stop - 1]!;
+  const options = optionsOf(plan.stops[stop - 1], challenge);
+  return [
+    `Clue: ${story.clues[stop - 1]!.clue}`,
+    ...(challenge.primer ? [`To read there: ${challenge.primer.text}`] : []),
+    `To do there: ${challenge.question}${options.length > 0 ? ` (${options.join(" / ")})` : ""}`,
+  ].join("\n");
+}
+
+/** For finding a quoted line whatever its quote marks and spaces. */
+export const flat = (text: string) => text.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+export const has = (text: string | undefined, line: string) => !!text && flat(text).includes(flat(line));
+
+/** Which piece a quoted line belongs to, or null when the stop doesn't hold it. */
+export function findLine(story: Story, stop: number, line: string): "clue" | "challenge" | null {
+  const clue = story.clues[stop - 1];
+  if (clue && [clue.clue, ...clue.hints].some((t) => has(t, line))) return "clue";
+  const challenge = story.challenges[stop - 1];
+  return challenge && [challenge.primer?.text, challenge.question, ...challenge.challenge_hints].some((t) => has(t, line)) ? "challenge" : null;
 }

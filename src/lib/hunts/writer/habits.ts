@@ -1,6 +1,6 @@
 import { containsPhrase, contentStems, sentences, tokenize } from "@/lib/hunts/quality/text";
 import { STOCK_PHRASES } from "@/lib/hunts/quality/word-lists";
-import { REPEATED_WORDS, SENTENCE_BUCKETS, SIMILES_PER_PIECE } from "./limits";
+import { REPEATED_WORDS, SIMILES_PER_PIECE } from "./limits";
 import type { Note } from "./types";
 
 /**
@@ -25,7 +25,7 @@ const HABITS: readonly Habit[] = [
   },
   {
     id: "whispers",
-    pattern: /\b(?:whisper|echo|ghost|secret|memor(?:y|ie)|shadow|stor(?:y|ie))e?s? (?:of|from) (?:the|a|its|long|days|years|time|yester)\w*|\b(?:walls|stones?|halls?|bricks?|building|statue|bronze|place)\b(?: \w+)? (?:whispers?|remembers?|knows?|holds? (?:(?:its|their|a) )?(?:breath|secrets?)|has (?:a )?(?:stor(?:y|ies)|secrets?)|keeps? (?:its|a) secrets?)/i,
+    pattern: /\b(?:whisper|echo|ghost|secret|memor(?:y|ie)|shadow)e?s? (?:of|from) (?:the|a|its|long|days|years|time|yester)\w*|\b(?:walls|stones?|halls?|bricks?|building|statue|bronze|place)\b(?: \w+)? (?:whispers?|remembers?|knows?|holds? (?:(?:its|their|a) )?(?:breath|secrets?)|has (?:a )?(?:stor(?:y|ies)|secrets?)|keeps? (?:its|a) secrets?)/i,
     fix: "Buildings don't whisper or remember. Say what a person did here.",
   },
   {
@@ -120,36 +120,14 @@ export function sharedRun(text: string, other: string, length: number): string |
   return runsOf(text, length).find((r) => theirs.has(r)) ?? null;
 }
 
-function shapeOf(clue: string): string {
-  return sentences(clue)
-    .map((s) => {
-      const words = tokenize(s).length;
-      const size = words <= SENTENCE_BUCKETS.short ? "s" : words <= SENTENCE_BUCKETS.medium ? "m" : "l";
-      return s.endsWith("?") ? `${size}?` : size;
-    })
-    .join(" ");
-}
-
 const opening = (text: string, words: number) => tokenize(text).slice(0, words).map((t) => t.norm).join(" ");
 
-/** One word is enough here ("Sorry, ..." twice is a tic), unless it is one that starts half of all speech. */
-const PLAIN_OPENINGS = new Set(["i", "im", "ive", "the", "a", "my", "so", "you", "look", "take", "find", "go", "write", "it", "its", "stand"]);
-
-export function findSameOpening(question: string, earlier: readonly string[]): Note[] {
-  const first = opening(question, 1);
-  const twin = earlier.find((e) => opening(e, PLAIN_OPENINGS.has(first) ? 3 : 1) === opening(question, PLAIN_OPENINGS.has(first) ? 3 : 1));
-  return twin ? [note("same-opening", `Open the question differently: "${first}" already starts another part of the hunt.`)] : [];
-}
-
-/** Compares a clue with the ones before it: openings and the rhythm of the sentences. */
+/** Clues that open alike read as a template. */
 export function findSameness(clue: string, earlier: readonly string[]): Note[] {
   const twin = earlier.find((e) => opening(e, 2) === opening(clue, 2));
   const sameFirst = earlier.filter((e) => opening(e, 1) === opening(clue, 1)).length;
-  const shape = shapeOf(clue);
-  const sameShape = shape.includes(" ") && earlier.length > 0 && shapeOf(earlier[earlier.length - 1]) === shape;
   return [
     ...(twin || sameFirst >= 2 ? [note("same-opening", `Open differently: an earlier clue already starts with "${opening(clue, twin ? 2 : 1)}".`)] : []),
-    ...(sameShape ? [note("same-shape", "This has the same run of long and short sentences as the clue before. Join two, or split one.")] : []),
   ];
 }
 

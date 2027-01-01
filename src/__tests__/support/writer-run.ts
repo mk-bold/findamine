@@ -65,122 +65,146 @@ export const quilloryPack: PlacePack = {
 /** Four stops in the pack's own order: photo, multiple choice, short text, creative writing. */
 export const QUILLORY_REQUEST = { seed: 10, stops: 4, minutes: 31, audience: "adults", start: "ferry-office", exclude: [], include: [] } as const;
 
-const premise = (narrator: string, ending: string) => ({
-  narrator,
+const premise = (narrator: string, other: string, line: string) => ({
+  line, narrator, other,
   voice: "Starts in the middle and apologizes for it.",
-  wants: "To get a borrowed raincoat back to her sister before supper.",
-  stakes: "Her sister gets the good chair at Christmas for good.",
-  running_thing: "The raincoat, which is getting worse.",
-  ending,
+  object: "a borrowed raincoat",
+  truth: `${other.split(",")[0]} wore the raincoat fishing and tore it there.`,
+  last_act: "The player writes the true story of the raincoat, and that decides whether it is ever lent again.",
 });
 
 /** Answers that pass every check at the first try. */
 export const GOOD: Record<string, unknown> = {
   premises: {
     premises: [
-      premise("Colleen, 61, who once drove a bread van", "Colleen hangs the raincoat on the veil hook and says the clock made her late."),
-      premise("Gordy, 34, who is allergic to wool", "Gordy blames the mason for the missing step and hides the raincoat under the net."),
-      premise("Luz, 48, who collects bus tickets", "Luz pays for the step nobody built and gives the terrier the raincoat."),
+      premise(
+        "Colleen, a landlord", "Gordy, her tenant",
+        "Colleen lent Gordy a raincoat and it came back torn, and he swears he spent Friday on this route, so you check his story at each place he names and write down what really happened."
+      ),
+      premise("Hal, a piano teacher", "Joy, his sister", "Hal and Joy both say the raincoat is theirs, so you look at what each of them claims about these places and rule who gets it."),
+      premise("Norma, a pharmacist", "Kip, her old roommate", "Kip left Norma a letter with four gaps in it and a raincoat, so you fill one gap at each place and write the last line for her."),
     ],
   },
-  pick: { pick: 1, why: "Colleen has a van and a grudge. The other two only have a coat." },
+  pick: { pick: 1, why: "You check a story at the places in it. The other two could be set anywhere." },
   voice: {
     samples: [
-      "I'm not saying my sister counts the spoons, but I've seen her lips move.",
-      "The van smelled of rolls for a year after I sold it.",
-      "Anyway. Shoes.",
+      "I'm not saying the queue was slow, but I saw a man finish his knitting in it.",
+      "That chair has had it in for me since spring.",
+      "Anyway. Rain.",
       "He said it was a small dent, and he said it from across the street.",
     ],
-    would_say: ["hand on heart", "don't write that down", "for my sins", "I'll be brief", "that's between us"],
-    would_never_say: ["marvel", "heritage", "delight", "curated", "timeless"],
     habit: "Takes back half of what she said, but only when it makes her look bad.",
   },
   beats: {
     beats: [
-      { means: "The fast clock leaves Colleen nine minutes fewer than she told her sister.", now: "She goes through the raincoat for the bus ticket, to see when she really set off." },
-      { means: "The dogs' spout reminds her that it was her own terrier who tore the raincoat.", now: "She stops blaming the cleaner and starts blaming the dog." },
-      { means: "The mason was paid for a step he never built, and she took money for cleaning she never had done.", now: "She owns up to the lunch." },
-      { means: "A veil once hung here that had been a net, so a rip can be got away with.", now: "She hangs up the raincoat and the bus ticket falls out. It proves her sister wore it last." },
+      {
+        fact: "The clock runs nine minutes fast.",
+        said: "Gordy says he set his watch by the office clock, and had the raincoat on.",
+        shows: "The office clock runs nine minutes fast, so nobody who set a watch by it was on time. That part is made up.",
+        so: "He says his dog drank at a pump next, and the spout for dogs can show whether that is possible.",
+      },
+      {
+        fact: "One spout is set low for dogs.",
+        said: "Gordy says he put the raincoat down at the pump and lifted his dog up to drink.",
+        shows: "The pump has a low spout for dogs, so nobody had to lift one. He never saw the pump.",
+        so: "He says he counted forty steps after that, and the steps can show whether he did.",
+      },
+      {
+        fact: "The mason was paid for forty steps and built thirty-nine.",
+        said: "Gordy says he climbed the steps in the raincoat and counted all forty.",
+        shows: "The mason was paid for forty steps and built thirty-nine, so he never counted them. He only heard the story.",
+        so: "He says the raincoat was mended where nets were mended, and the loft can show whether anybody sewed there.",
+      },
+      {
+        fact: "The family sewed a veil out of a net.",
+        said: "Gordy says the family at the loft sewed up the raincoat.",
+        shows: "The family at the loft sewed a veil out of a net, so the mending is true. The rest was to hide that Gordy wore the raincoat fishing and tore it.",
+        so: "The player writes what really happened to the raincoat, and that settles whether Colleen lends Gordy anything again.",
+      },
     ],
-    planted: { thing: "bus ticket", stop: 1, payoff: "The bus ticket is in her sister's name, so her sister tore the coat first." },
   },
+  outline: { retell: "Gordy tore a borrowed raincoat and made up a day. Each place shows one part is wrong, and the player writes the true version.", breaks: [] },
   frame: {
     title: "The Borrowed Raincoat",
-    description: "Colleen borrowed her sister's raincoat and it has to go back today. It has a rip in it that she can't explain.",
-    theme: "A ruined raincoat",
-    narrative: "I need this raincoat back on my sister's hook before supper, and I'd go myself, only she knows my walk. If she sees the rip first I lose the good chair.",
+    description: "Colleen lent Gordy a raincoat and it came back torn. He swears he spent Friday on this route. You check his story at each place he names, then write down what really happened.",
+    theme: "A torn raincoat",
+    narrative: "I want to believe Gordy, mostly because I want my raincoat. Go and look at his Friday for me.",
   },
   "clue-1": {
-    clue: "I told my sister I'd be quick with the raincoat. Then I looked up at a clock that somebody set nine minutes fast so folk would catch their boat, and now I'm late twice.",
-    hints: ["Start where people used to buy a seat on the water.", "Look over the ticket window for a clock you shouldn't trust."],
+    clue: "Gordy's Friday starts where people used to buy a seat on the water. He set his watch by the clock there, he says. I'd look at that clock before I trusted anybody's watch.",
+    hints: ["Start where the tickets were sold.", "Look over the ticket window for a clock."],
   },
   "challenge-1": {
-    task_title: "Proof I was early",
-    question: "Take a photo of the clock over the ticket window, with your own watch or phone in the picture. I'm sending it to my sister. If you find a bus ticket in the pocket, leave it.",
-    challenge_hints: ["You want both times in one picture.", "Hold your phone or watch up so the clock sits behind it.", "Any picture with both times will do."],
+    task_title: "Gordy's watch",
+    question: "Take a photo of the clock over the ticket window with your own phone or watch beside it. That clock was nine minutes fast on purpose, so nobody who set a watch by it was on time. Gordy made that part up.",
+    challenge_hints: ["You want both times in one picture.", "Hold your phone up so the clock sits behind it.", "Any picture with both times will do."],
   },
   "clue-2": {
-    clue: "About the rip. My own dog did it, and he's not sorry. Find where the dogs got their own place to drink, because I want to know who spoiled them first.",
+    clue: "So he wasn't on time. He says he stopped next so his dog could drink, and had to hold it up to the water. Find the place where the dogs were given their own way to drink.",
     hints: ["Walk north from the boats for about 4 minutes.", "There's a basin with a paved side, and one spout set low."],
   },
   "challenge-2": {
-    primer: { title: "Who drank first", text: "The mayor's terrier was the first to drink from the low spout. Mine thinks he's related." },
-    task_title: "Blame the right dog",
-    question: "I'm writing a note to my sister about bad examples. Whose dog do I blame for starting it?",
-    correct_answer: "The mayor's terrier",
-    wrong_answers: ["The clerk's spaniel", "The mason's old hound"],
-    challenge_hints: ["It's in what you just read.", "Think of who runs a town.", "He was elected, and he had a terrier."],
+    primer: { title: "Who it was built for", text: "They gave the pump a low spout, just for dogs. The mayor's terrier had the first drink, and I have that on good authority." },
+    task_title: "Held up to drink",
+    question: "Gordy says he had to hold his dog up to drink here. What does that tell you?",
+    correct_answer: "He never saw this pump",
+    wrong_answers: ["His dog belongs to the mayor", "Only a terrier could drink here"],
+    challenge_hints: ["Picture him doing it.", "Ask how far off the ground the water is.", "Somebody who had been here wouldn't say that."],
   },
   "clue-3": {
-    clue: "Hand on heart, she paid me to have that coat cleaned and I bought lunch. A mason in this town took money for forty and delivered thirty-nine. Go and stand at the foot of his work.",
+    clue: "That's another part he made up. Next he counted forty of something, he says, and he was very sure of the forty. A mason was paid for that many and kept quiet about it. Go and stand at the foot of his work.",
     hints: ["Keep going north for about 4 minutes.", "You're after a flight of steps that is one short."],
   },
   "challenge-3": {
-    task_title: "A word with the mason",
-    question: "Look at the bottom step, where the mason cut his initials. Tell me in a sentence or two how you'd own up to the missing step, looking at that. I may borrow it for the coat money.",
-    challenge_hints: ["Find the letters first.", "He signed it, so he wasn't hiding.", "Say what he owes and who to."],
+    task_title: "Forty, he says",
+    question: "Look at the bottom step, where the mason cut his initials, and tell me in a sentence what you'd ask Gordy about it. There are thirty-nine steps here, not forty. He heard the story and never counted.",
+    challenge_hints: ["Find the letters first.", "Somebody who had stood here would know them.", "Ask him what is cut into the bottom step."],
   },
   "clue-4": {
-    clue: "Last one, and I'm bringing the raincoat. A bride once left this building in something meant for herring, sewn by the family who mended it. If they could make that look decent, I've got a chance.",
+    clue: "He never counted anything. One part is left: he says the raincoat was torn when he got it, and mended by people who mended nets. A bride once left that building wearing their work.",
     hints: ["It's north again, about 4 minutes.", "Look for the big doors on the slipway side."],
   },
   "challenge-4": {
-    task_title: "The note in the pocket",
-    question: "I've hung the raincoat on the hook where the veil was, and a bus ticket fell out with my sister's name on it. She wore it last. Write her the note I should leave with it, in my voice. Mention the clock or the dog if it helps me.",
-    challenge_hints: ["She did it first. How loudly do I say so?", "Three lines is plenty.", "Start with the bus ticket and end with the chair."],
+    task_title: "What really happened",
+    question: "Write the true story of Gordy and the raincoat, in three or four sentences. They sewed a veil out of a net here, so the mending could be true. The clock and the forty steps were not. He wore it fishing and tore it there, and he hasn't told me. I'll lend to him again or I won't, going by you.",
+    challenge_hints: ["Start with what you know he made up.", "Say what he did with Friday instead.", "End with whether he gets to borrow anything again."],
   },
   "facts-1": { claims: [] },
   "facts-2": { claims: [] },
   "facts-3": { claims: [] },
   "facts-4": { claims: [] },
-  "judge-1": {
+  "quiz-2": { pick: "He never saw this pump", because: "The spout is low, so nobody lifts a dog.", also_right: [] },
+  judge: {
     liveliest: 4,
     flattest: 2,
-    line: "Mine thinks he's related.",
-    why: "It sits there after the fact.",
-    suggestion: "Let her admit something the dog has done.",
+    line: "The mayor's terrier had the first drink, and I have that on good authority.",
+    why: "It could be said of anything.",
+    suggestion: "Let her admit something about dogs.",
   },
-  "rewrite-1": {
-    primer: { title: "Who drank first", text: "The mayor's terrier was the first to drink from the low spout. Mine drinks out of the bath and I've told nobody until now." },
-    task_title: "Blame the right dog",
-    question: "I'm writing a note to my sister about bad examples. Whose dog do I blame for starting it?",
-    correct_answer: "The mayor's terrier",
-    wrong_answers: ["The clerk's spaniel", "The mason's old hound"],
-    challenge_hints: ["It's in what you just read.", "Think of who runs a town.", "He was elected, and he had a terrier."],
+  rewrite: {
+    primer: { title: "Who it was built for", text: "They gave the pump a low spout, just for dogs. The mayor's terrier had the first drink. I don't keep a dog, because I've met dogs." },
+    task_title: "Held up to drink",
+    question: "Gordy says he had to hold his dog up to drink here. What does that tell you?",
+    correct_answer: "He never saw this pump",
+    wrong_answers: ["His dog belongs to the mayor", "Only a terrier could drink here"],
+    challenge_hints: ["Picture him doing it.", "Ask how far off the ground the water is.", "Somebody who had been here wouldn't say that."],
   },
-  "compare-1": { pick: "X", why: "It has the bath in it." },
-  "judge-2": {
-    liveliest: 4,
-    flattest: 3,
-    line: "Go and stand at the foot of his work.",
-    why: "It only gives an order.",
-    suggestion: "Let her say what she would do there.",
+  compare: { pick: "X", why: "She has met dogs." },
+  "cold-1": {
+    who_wants_what: "Colleen wants to know how Gordy tore her raincoat.",
+    my_job: "Check his story at each place and write what really happened.",
+    stops: [
+      { learned: "The clock is fast, so Gordy wasn't on time.", clear: "yes" },
+      { learned: "The dogs have a low spout, so he never saw the pump.", clear: "yes" },
+      { learned: "There are thirty-nine steps, so Gordy didn't count them.", clear: "yes" },
+      { learned: "The family sewed a veil from a net, so the mending may be true.", clear: "yes" },
+    ],
+    ending: "Gordy wore it fishing and tore it, and I write that and Colleen goes by it.",
+    settled_by_me: "yes",
   },
-  "rewrite-2": {
-    clue: "Hand on heart, she paid me to have that coat cleaned and I bought lunch. A mason in this town took money for forty and delivered thirty-nine. I'd like his nerve. Go and see how he signed it.",
-    hints: ["Keep going north for about 4 minutes.", "You're after a flight of steps that is one short."],
-  },
-  "compare-2": { pick: "Y", why: "I'd like his nerve." },
 };
+GOOD["facts-2-2"] = { claims: [] };
+GOOD["quiz-2-2"] = GOOD["quiz-2"];
+GOOD["cold-2"] = GOOD["cold-1"];
 
 export const solveAnswer = (place: string, sure = "likely") => ({ place, sure, because: "The clue says so." });

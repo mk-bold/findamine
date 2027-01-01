@@ -1,5 +1,5 @@
 import { digitNumbers, numbersIn } from "@/lib/hunts/quality/numbers";
-import { contentStems, properNouns, sentences, stem, tokenize } from "@/lib/hunts/quality/text";
+import { containsPhrase, contentStems, isCapitalized, properNouns, sentences, stem, tokenize } from "@/lib/hunts/quality/text";
 import type { Note } from "./types";
 
 /**
@@ -10,7 +10,7 @@ import type { Note } from "./types";
 
 /** Always fine to mention at a hunt in a named region. */
 const COMMON_NAMES = new Set(
-  "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december christmas thanksgiving english america american ok mr mrs ms dr mom dad grandma grandpa aunt uncle".split(" ")
+  "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december christmas thanksgiving english america american ok okay mr mrs ms dr mom dad grandma grandpa aunt uncle".split(" ")
 );
 
 /** Things a player would look for. Inventing one sends somebody after a red door that isn't there. */
@@ -23,7 +23,7 @@ const PHYSICAL = new Set(
 );
 
 /** Different words for one thing: a staircase has stairs. */
-const SAME_THING = [["stairs", "staircase", "steps"], ["door", "doorway"], ["gray", "grey"], ["gold", "golden"], ["statue", "sculpture"], ["lamp", "lamppost"], ["arch", "archway"], ["flag", "flagpole"]].map((group) =>
+const SAME_THING = [["stairs", "staircase", "steps"], ["door", "doorway"], ["gray", "grey"], ["gold", "golden"], ["statue", "sculpture"], ["lamp", "lamppost"], ["arch", "archway"], ["flag", "flagpole"], ["metal", "bronze", "iron", "steel", "weld"]].map((group) =>
   group.map(stem)
 );
 
@@ -79,6 +79,30 @@ function newDetails(text: string, supplied: string): Note[] {
   return made.length === 0
     ? []
     : [{ level: "should", rule: "new-detail", text: `Not in the facts: ${made.join(", ")}. A player would go looking for it. Take it out.` }];
+}
+
+const FEELING =
+  "proud|ashamed|embarrassed|happy|unhappy|glad|sad|angry|furious|jealous|nervous|afraid|scared|thrilled|delighted|sorry|worried|lonely|bitter|pleased|relieved|smug|humble|stubborn";
+/** "He was proud of it", "she hated the thing". Nobody knows that of a real person unless a source does. */
+const FEELS = String.raw`(?: (?:always|never|probably|secretly|really|must have))*(?: (?:was|were|is|been|felt|looked)(?: so| very| rather| quite)? (?:${FEELING})| (?:loved|hated|enjoyed|regretted|resented|dreaded|bragged|boasted|adored))\b`;
+const SPEAKS = String.raw` (?:said|says|told|swore|admitted|joked|insisted)\b`;
+const PRONOUN_FEELS = new RegExp(String.raw`\b(?:[Hh]e|[Ss]he|[Tt]hey|who)${FEELS}`);
+
+/**
+ * Feelings and words put on the real people in the facts. "He" is taken for
+ * one of them when the sentence shares words with the facts and names nobody
+ * from the story. What the facts themselves say is fine.
+ */
+export function findInnerLife(text: string, facts: string, people: readonly string[]): Note[] {
+  const known = new Set(contentStems(facts));
+  const named = [...new Set(tokenize(facts).map((t) => t.raw.replace(/['’]s$/, "")))].filter((n) => n.length > 2 && isCapitalized(n) && !people.includes(n));
+  const real = named.length > 0 ? new RegExp(String.raw`\b(?:${named.join("|")})(?:${FEELS}|${SPEAKS})`) : null;
+  return sentences(text.replace(/[’‘]/g, "'")).flatMap((s) => {
+    const isAboutFacts = contentStems(s).filter((w) => known.has(w)).length >= 2 && !people.some((p) => s.includes(p));
+    const made = s.match(real ?? /$^/)?.[0] ?? (isAboutFacts ? s.match(PRONOUN_FEELS)?.[0] : undefined);
+    if (!made || containsPhrase(facts, made)) return [];
+    return [{ level: "must" as const, rule: "real-person", text: `"${made}" gives a feeling or words to a real person, and nobody told you that. Take it out. If you mean somebody in the story, use their name.` }];
+  });
 }
 
 /** `titles` are written in capitals, so their words are not checked as names. */

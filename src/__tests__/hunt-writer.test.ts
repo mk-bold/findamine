@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { planHunts } from "@/lib/hunts/planner";
 import { checkPlacePack } from "@/lib/hunts/places/place-pack";
 import { buildPrompt, finishRun, PROMPT_FILES, submitAnswer, surveyRun, type PromptTexts, type Run, type Submission } from "@/lib/hunts/writer";
-import { findNewClaims } from "@/lib/hunts/writer/claims";
+import { findInnerLife, findNewClaims } from "@/lib/hunts/writer/claims";
 import { findHabits, findRepeats, findSameness } from "@/lib/hunts/writer/habits";
 import { newVersionIs } from "@/lib/hunts/writer/survey";
 import { GOOD, QUILLORY_REQUEST, quilloryPack, solveAnswer } from "./support/writer-run";
@@ -102,7 +102,6 @@ describe("AI-sounding habits", () => {
     const first = "I sold the van. Then I bought it back from the same man for twice the price.";
     const rules = (text: string) => findSameness(text, [first]).map((n) => n.rule);
     expect(rules("I sold my coat to a man who said it was for his wife.")).toEqual(["same-opening"]);
-    expect(rules("My knee went. So I sat on the wall and told everybody that I was waiting.")).toEqual(["same-shape"]);
     expect(rules("Nobody asked about the coat, so I told them anyway.")).toEqual([]);
     expect(findRepeats("He said it was a small dent again.", ["I think it was a small dent."], "")).toHaveLength(1);
     expect(findRepeats("He said it was a small dent again.", ["I think it was a small dent."], "So it was a small dent.")).toEqual([]);
@@ -129,7 +128,19 @@ describe("claims nobody supplied", () => {
     "Write one or two sentences for me.",
     'He said, "Look at the pump." I did.',
     "I'd go north if I were you, on Sunday.",
+    "You say he was late. Okay, Okay, he was.",
   ])("allows: %s", (text) => expect(rules(text)).toEqual([]));
+
+  it("keeps feelings and words away from real people, and lets the story's people have them", () => {
+    const facts = "Ames tracked the tours of famous singers and booked them for less than their usual fee.";
+    const found = (text: string) => findInnerLife(text, facts, ["Gordy"]).length;
+    // The line that got through in the first round, with the real man taken out of it.
+    expect(found("My uncle says a man around here got famous singers to town for a small fee, and he was proud of it.")).toBe(1);
+    expect(found("Ames said he never paid full price.")).toBe(1);
+    expect(found("Ames booked famous singers for less than their usual fee.")).toBe(0);
+    expect(found("Gordy says he booked famous singers, and he was proud of it.")).toBe(0);
+    expect(found("He was sorry about the coat.")).toBe(0);
+  });
 
   it("knows two words for one thing", () => expect(findNewClaims("Look at the stairs.", "The river is the glass staircase.")).toEqual([]));
 });
@@ -147,40 +158,83 @@ describe("each piece", () => {
   });
 
   const good = <T extends object>(id: string, change: Partial<T>) => ({ ...(GOOD[id] as T), ...change });
+  const firstPremise = (change: object) => {
+    const [first, ...rest] = (GOOD.premises as { premises: object[] }).premises;
+    return { premises: [{ ...first, ...change }, ...rest] };
+  };
+  const beatsWith = (at: number, change: object) => ({ ...(GOOD.beats as object), beats: (GOOD.beats as { beats: object[] }).beats.map((b, i) => (i === at ? { ...b, ...change } : b)) });
   it.each([
-    ["clue-1", good("clue-1", { clue: "I need to be at the Quillory Ferry Office before my sister, because the clock there runs nine minutes fast." }), "must clue-names-place"],
-    ["clue-1", good("clue-1", { clue: "Late again." }), "should clue-length"],
-    ["clue-1", good("clue-1", { hints: ["Head for the boats.", "Climb up the wall and look for the clock."] }), "must safety-text"],
-    ["clue-1", good("clue-1", { clue: "My sister once told me a clock can be wrong on purpose since the day it was hung, and I laughed at her for it." }), "should copied"],
-    ["clue-1", good("clue-1", { clue: "My sister waits by a clock that somebody set nine minutes fast. It's a timeless arrangement, and I resent it." }), "should out-of-voice"],
-    ["clue-1", good("clue-1", { clue: "The Old Lighthouse is gone, so meet my sister at a clock that somebody set nine minutes fast." }), "must gone-place"],
-    ["clue-2", good("clue-2", { clue: "I still have to get the borrowed raincoat back to my sister before supper. The dogs here have a place of their own to drink." }), "should backstory"],
-    ["challenge-2", good("challenge-2", { question: "Tell me in a sentence: whose dog do I blame for starting it?" }), "should wrong-task"],
-    ["challenge-4", good("challenge-4", { question: `I hung the raincoat on the hook and the bus ticket fell out. ${"Then she told me another thing about that morning. ".repeat(9)}Write her a note.` }), "should crowded-ending"],
-    ["clue-2", good("clue-2", { hints: ["Go and stand on the slipway.", "Look for the low spout."] }), "should keep-away"],
-    ["challenge-3", good("challenge-3", { challenge_hints: ["Find the letters first.", "Hand on heart, he signed it.", "Say what he owes."] }), "should phrase-again"],
-    ["challenge-2", good("challenge-2", { correct_answer: "The mayor's own dog" }), "should answer-in-clue"],
-    ["challenge-2", good("challenge-2", { correct_answer: "He's not sorry", primer: { title: "x", text: "He's not sorry." } }), "should answer-in-clue"],
-    ["challenge-1", good("challenge-1", { question: "Take a photo of your shoes, and I'll tell my sister they were wet. Mind the bus ticket." }), null],
-    ["challenge-2", good("challenge-2", { question: "Was it the mayor's terrier who drank here first?" }), "must answer-in-question"],
-    ["challenge-2", good("challenge-2", { wrong_answers: ["A cat", "A gull"], correct_answer: "The mayor's terrier, first to drink from the low spout" }), "should longest-option"],
-    ["challenge-2", good("challenge-2", { challenge_hints: ["It was the mayor's terrier.", "Read it again.", "The mayor's terrier."] }), "must hint-gives-answer"],
-    ["challenge-4", good("challenge-4", { question: "I've hung the raincoat on the hook where the veil was. Write my sister a note to leave with it.", challenge_hints: ["Be kind.", "Be brief.", "Say sorry."] }), "should planted-thing"],
-    ["beats", good("beats", { planted: { thing: "silver spoon", stop: 1, payoff: "It was hers." } }), "must not-paid-off"],
+    ["premises", firstPremise({ other: "Gordy, her tenant, who owes Luz money" }), "must too-many-people"],
+    ["premises", firstPremise({ line: "Colleen wants her raincoat back and Gordy tore it." }), "must no-job"],
+    ["premises", firstPremise({ line: `You check his story. ${"And then there is the other thing. ".repeat(8)}` }), "must long-line"],
+    ["premises", firstPremise({ last_act: "The player phones Gordy, and he owns up." }), "must last-act"],
+    ["premises", firstPremise({ last_act: "Colleen gets the raincoat back." }), "must last-act"],
+    ["voice", good("voice", { samples: ["Luz is always late.", "Anyway.", "That chair again.", "It rained on me twice."] }), "should sample-names"],
+    ["beats", beatsWith(0, { shows: "Gordy is not somebody to trust with a borrowed thing." }), "should beat-ignores-stop"],
+    ["beats", beatsWith(0, { said: "Gordy says the clock runs nine minutes fast." }), "must only-trivia"],
+    ["beats", beatsWith(0, { shows: "The office clock runs nine minutes fast, and that doesn't prove anything about his watch." }), "should decides-nothing"],
+    ["beats", beatsWith(0, { said: "Gordy says he left the raincoat under the office clock and was early." }), "should left-behind"],
+    ["beats", beatsWith(0, { so: "They feel like walking on a bit." }), "should no-link"],
+    ["beats", beatsWith(3, { so: "Colleen forgives him." }), "must last-act"],
+    ["beats", beatsWith(3, { said: "He says he left the raincoat there.", shows: "The family at the loft sewed a veil out of a net." , so: "The player writes to him." }), "should truth-missing"],
+    ["beats", beatsWith(1, { shows: "The pump has a low spout for dogs, and Luz saw Gordy there." }), "must too-many-people"],
+    ["beats", beatsWith(1, { said: "Gordy says he lifted his dog up to this pump in the raincoat in 1904." }), "should before-their-time"],
+    ["frame", good("frame", { description: "Everybody loves a rainy day by the sea." }), "should unclear-job"],
     ["frame", good("frame", { title: "Port Quillory Scavenger Hunt" }), "should generic-title"],
-    ["judge-1", good("judge-1", { line: "This line is nowhere." }), "must not-a-quote"],
+    ["clue-1", good("clue-1", { clue: "I need to be at the Quillory Ferry Office before Gordy, because the clock there runs nine minutes fast." }), "must clue-names-place"],
+    ["clue-1", good("clue-1", { clue: "Colleen wants to know about Gordy's Friday. He set his watch by a clock that somebody made run nine minutes fast." }), "should third-person"],
+    ["clue-1", good("clue-1", { clue: "Late again." }), "should clue-length"],
+    ["clue-1", good("clue-1", { clue: "Gordy lied. I knew it. I said so. You heard me. Find the clock that is nine minutes fast." }), "should long-clue"],
+    ["clue-1", good("clue-1", { hints: ["Head for the boats.", "Climb up the wall and look for the clock."] }), "must safety-text"],
+    ["clue-1", good("clue-1", { clue: "Gordy once told me a clock can be wrong on purpose since the day it was hung, and I laughed at him for it." }), "should copied"],
+    ["clue-1", good("clue-1", { clue: "The Old Lighthouse is gone, so start at a clock that somebody set nine minutes fast." }), "must gone-place"],
+    ["clue-2", good("clue-2", { hints: ["Go and stand on the slipway.", "Look for the low spout."] }), "must keep-away"],
+    ["clue-2", good("clue-2", { clue: "He wasn't on time. Next come the slipway and his dog. Find the place where the dogs were given their own way to drink." }), "should keep-away"],
+    ["clue-3", good("clue-3", { clue: "A mason was paid for forty steps and built fewer, and he was proud of it. Go and stand at the foot of his work." }), "must real-person"],
+    ["challenge-1", good("challenge-1", { question: "Take a photo of the clock over the ticket window with your own phone beside it. I want eyes on the place before I believe a word of his." }), "should finding-missing"],
+    ["challenge-1", good("challenge-1", { question: "I have been thinking about Gordy all week. Take a photo of the clock over the ticket window. It was nine minutes fast, so he made that up." }), "should task-first"],
+    ["challenge-1", good("challenge-1", { question: `Take a photo of the clock. ${"It was nine minutes fast and he knew it. ".repeat(8)}` }), "should long-question"],
+    ["challenge-2", good("challenge-2", { question: "Tell me in a sentence: what does the pump say about Gordy?" }), "should wrong-task"],
+    ["challenge-2", good("challenge-2", { question: "The spout for the dogs is set low, and the terrier drank from it on its own feet. Gordy says he had to hold his dog up to drink here. Which of those things can't be right?" }), "should worked-out"],
+    ["challenge-2", good("challenge-2", { correct_answer: "had to hold his dog up" }), "must answer-in-question"],
+    ["challenge-2", good("challenge-2", { correct_answer: "a low spout, just for dogs" }), "should matched-words"],
+    ["challenge-2", good("challenge-2", { correct_answer: "It has its own water" }), "should answer-in-clue"],
+    ["challenge-2", good("challenge-2", { wrong_answers: ["His dog belongs to the mayor", "Gravity was different"] }), "should not-tempting"],
+    ["challenge-2", good("challenge-2", { wrong_answers: ["A terrier", "The mayor"] }), "should longest-option"],
+    ["challenge-2", good("challenge-2", { challenge_hints: ["He never saw this pump.", "Read it again.", "He never saw this pump."] }), "must hint-gives-answer"],
+    ["challenge-4", good("challenge-4", { question: "Write Gordy the true story in three or four sentences, and put in one thing you can see from there. They sewed a veil out of a net here. Bring back the clock and the forty steps, so that his Friday can be checked against them." }), "should truth-missing"],
+    ["quiz-2", good("quiz-2", { pick: "Something else" }), "must not-a-choice"],
+    ["judge", good("judge", { line: "This line is nowhere." }), "must not-a-quote"],
     ["solve-1", solveAnswer("The Moon"), "must not-a-choice"],
   ])("%s: gives a note on a bad answer (%#)", (id, answer, rule) => {
-    const notes = lastNotes(submit(upTo(id), id, answer));
-    if (rule === null) expect(notes).toEqual([]);
-    else expect(notes).toContain(rule);
+    expect(lastNotes(submit(upTo(id), id, answer))).toContain(rule);
+  });
+
+  it("takes the narrator for the first person named, whatever order the names are listed in", () => {
+    // "Mitch, Gordy's landlord" once made the writers speak as Gordy, who comes first in the list of names.
+    const mitch = (id: string) => JSON.parse(JSON.stringify(GOOD[id]).replaceAll("Colleen, a landlord", "Mitch, Gordy's landlord").replaceAll("Colleen", "Mitch"));
+    const ready = upTo("clue-1", Object.fromEntries(["premises", "beats", "frame"].map((id) => [id, mitch(id)])));
+    expect(lastNotes(submit(ready, "clue-1"))).toEqual([]);
+    const spoken = { ...(GOOD["clue-1"] as object), clue: "Mitch wants to know about Gordy's Friday. He set his watch by a clock that somebody made run nine minutes fast." };
+    expect(submit(ready, "clue-1", spoken).at(-1)!.notes.map((n) => n.text).join()).toContain("You are Mitch.");
+  });
+
+  it("lets a narrator's own message be called by their name", () => {
+    const { question } = GOOD["challenge-4"] as { question: string };
+    const asked = good("challenge-4", { question: question.replace("Write the true story of Gordy and the raincoat", "Write Colleen's reply to Gordy about the raincoat") });
+    expect(lastNotes(submit(upTo("challenge-4"), "challenge-4", asked))).not.toContain("should third-person");
+  });
+
+  it("takes a time to keep away for a time, not a place", () => {
+    const busy: Run = { ...run, plan: { ...run.plan, stops: run.plan.stops.map((s) => ({ ...s, avoid: ["Ticket days, when crowds arrive"] })) } };
+    const result = submitAnswer(busy, upTo("clue-1"), { piece: "clue-1", raw: JSON.stringify(GOOD["clue-1"]), by: "model" }, prompts);
+    expect(result.ok && result.submission.notes).toEqual([]);
   });
 
   it("asks for the odd detail when a stop leaves it out", () => {
-    const plain = { clue: "I hid from my sister round here once with the raincoat over my head, and she walked straight past me twice.", hints: ["Start here.", "Look about you."] };
-    const done = submit(submit(submit(submit(upTo("clue-1"), "clue-1", plain), "clue-1", plain), "clue-1", plain), "challenge-1", {
-      ...(GOOD["challenge-1"] as object), question: "Take a photo of your shoes. I'll tell my sister they were wet. Mind the bus ticket.",
-      challenge_hints: ["Shoes.", "Both of them.", "Any shoes will do."],
+    const plain = { clue: "Gordy's Friday starts round here, he says, and I have my doubts about every word of it. Go and see.", hints: ["Start here.", "Look about you."] };
+    const done = submit(submit(upTo("clue-1"), "clue-1", plain), "challenge-1", {
+      ...(GOOD["challenge-1"] as object), question: "Take a photo of your shoes. Gordy says his were wet.", challenge_hints: ["Shoes.", "Both of them.", "Any shoes will do."],
     });
     expect(lastNotes(done)).toContain("should odd-detail-unused");
   });
@@ -197,13 +251,11 @@ describe("each piece", () => {
 describe("prompts", () => {
   const ready = upTo("clue-3");
 
-  it("give a stop its own facts and the clue before, and not the other stops", () => {
+  it("give a stop its own facts and why the player is going there, and not the other stops", () => {
     const prompt = promptFor(ready, "clue-3");
     expect(prompt).toContain("paid for forty steps");
-    expect(prompt).toContain("My own dog did it");
-    expect(prompt).toContain("Would never say: marvel");
-    expect(prompt).toContain("if it fits: that's between us");
-    expect(prompt).not.toContain("don't write that down");
+    expect(prompt).toContain("He never saw the pump");
+    expect(prompt).toContain("You are the narrator");
     expect(prompt).not.toContain("wedding veil");
     expect(prompt).not.toMatch(/\{\{|undefined|\[object/);
   });
@@ -220,10 +272,9 @@ describe("prompts", () => {
   });
 
   it("tell the judge neither the story sheet nor who wrote it", () => {
-    const prompt = promptFor(upTo("judge-1"), "judge-1");
+    const prompt = promptFor(upTo("judge"), "judge");
     expect(prompt).toContain("STOP 4");
     expect(prompt).not.toMatch(/\bAI\b|model|Narrator:|House rules/);
-    expect(promptFor(upTo("judge-2"), "judge-2")).not.toContain("STOP 2");
   });
 
   it("send a rejected answer back with its notes", () => {
@@ -241,9 +292,34 @@ describe("prompts", () => {
     expect(prompt).toContain("Start fresh");
   });
 
-  it("keep the ending for the last question", () => {
-    expect(promptFor(upTo("clue-4"), "clue-4")).toContain("don't tell the ending in the clue");
-    expect(promptFor(upTo("challenge-4"), "challenge-4")).toContain("This is the end of the story");
+  it("say which claims get caught, with one in the middle that holds up", () => {
+    const marks = promptFor(upTo("beats"), "beats").match(/^ {3}(?:TRUE|CAUGHT)$/gm)!.map((m) => m.trim());
+    expect(marks).toHaveLength(4);
+    expect(marks.filter((m) => m === "TRUE")).toHaveLength(1);
+    expect([marks[0], marks[3]]).toEqual(["CAUGHT", "CAUGHT"]);
+  });
+
+  it("leave the ending to the player", () => {
+    expect(promptFor(upTo("clue-4"), "clue-4")).not.toContain("settles whether Colleen lends");
+    expect(promptFor(upTo("challenge-4"), "challenge-4")).toContain("what they write is how it ends");
+  });
+
+  it("show the cold reader only what a player is given", () => {
+    const prompt = promptFor(upTo("cold-1"), "cold-1");
+    expect(prompt).toContain("You check his story at each place he names");
+    expect(prompt).toContain("His dog belongs to the mayor / ");
+    expect(prompt).not.toMatch(/Hint|Narrator|Quillory|Picture him doing it|I want to believe him/);
+  });
+
+  it("show the quiz reader the choices, and not which is right", () => {
+    const prompt = promptFor(upTo("quiz-2"), "quiz-2");
+    expect(prompt).toContain("- He never saw this pump");
+    expect(prompt).not.toContain("wouldn't say that");
+  });
+
+  it("name no real place", () => {
+    const text = Object.values(prompts).join("\n");
+    expect(text).not.toMatch(/\b(?:BYU|Provo|Clark|Maeser|carillon|Creamery)\b/i);
   });
 
   it("stay small", () => {
@@ -257,6 +333,7 @@ describe("a run", () => {
     expect(openIds([])).toEqual(["premises"]);
     expect(openIds(upTo("voice"))).toEqual(["voice", "beats"]);
     expect(openIds(upTo("clue-2"))).toEqual(["challenge-1", "clue-2"]);
+    expect(openIds(upTo("facts-1"))).toEqual(["facts-1", "facts-2", "quiz-2", "facts-3", "facts-4"]);
     expect(openIds(upTo("solve-1"))).toEqual(["solve-1", "solve-2", "solve-3", "solve-4"]);
   });
 
@@ -269,8 +346,8 @@ describe("a run", () => {
   });
 
   it("stops asking after three tries, and keeps the best one that is only weak", () => {
-    const dashes = { ...(GOOD["clue-1"] as object), clue: "My sister trusts a clock that is nine minutes fast — and it's a hidden gem — so I'm late." };
-    const dash = { ...(GOOD["clue-1"] as object), clue: "My sister trusts a clock that is nine minutes fast — so I'm late with the raincoat." };
+    const dashes = { ...(GOOD["clue-1"] as object), clue: "Gordy trusts a clock that is nine minutes fast — and it's a hidden gem — so he was late to begin with." };
+    const dash = { ...(GOOD["clue-1"] as object), clue: "Gordy trusts a clock that is nine minutes fast — so he was late with the raincoat." };
     let done = upTo("clue-1");
     for (const answer of [dashes, dash, dashes]) done = submit(done, "clue-1", answer);
     const { outcome } = surveyRun(run, done).pieces.find((p) => p.piece.id === "clue-1")!;
@@ -296,34 +373,96 @@ describe("a run", () => {
     expect(() => submit(upTo("pick"), "judge-9", {})).toThrow("no piece");
   });
 
-  it("writes a piece again when a reader finds something the facts don't say", () => {
-    const line = "Find where the dogs got their own place to drink, because I want to know who spoiled them first.";
-    expect(openIds(upTo("facts-1"))).toEqual(["facts-1", "facts-2", "facts-3", "facts-4"]);
-    const done = upTo("correct-clue-2", { "facts-2": { claims: [{ line, why: "Nobody spoiled them.", harm: "false fact" }] } });
-    expect(promptFor(done, "correct-clue-2")).toContain("Nobody spoiled them.");
-    const clue = { ...(GOOD["clue-2"] as object), clue: "About the rip. My terrier did it, and he's not sorry. There's a spout for dogs up the way, and he thinks they built it for him." };
-    const survey = surveyRun(run, submit(done, "correct-clue-2", clue));
-    expect(survey.story.clues[1]).toEqual(clue);
-    expect(survey.claims).toEqual([{ stop: 2, line, why: "Nobody spoiled them.", corrected: true }]);
-    expect(survey.pieces.filter((p) => p.outcome.state === "open").map((p) => p.piece.id)).toEqual(["facts-3", "facts-4"]);
-    const harmless = upTo("judge-1", { "facts-2": { claims: [{ line, why: "dogs are spoiled", harm: "none" }] } });
-    expect(openIds(harmless)).toEqual(["judge-1"]);
-    expect(lastNotes(submit(upTo("facts-1"), "facts-1", { claims: [{ line: "It was never said.", why: "x", harm: "false fact" }] }))).toEqual(["must not-a-quote"]);
+  const line = "Find the place where the dogs were given their own way to drink.";
+  const claim = (change: object = {}) => ({ claims: [{ line, why: "Nobody gave them anything.", harm: "false fact", ...change }] });
+  const clue = { ...(GOOD["clue-2"] as object), clue: "So he wasn't on time. He says he held his dog up to drink next. There's a low spout for dogs up the way, and I'd like to know what he was holding." };
+
+  it("writes a piece again when a reader doubts it, and then has the new words read too", () => {
+    const done = upTo("correct-clue-2", { "facts-2": claim() });
+    expect(promptFor(done, "correct-clue-2")).toContain("Nobody gave them anything.");
+    const mended = submit(done, "correct-clue-2", clue);
+    expect(surveyRun(run, mended).story.clues[1]).toEqual(clue);
+    expect(surveyRun(run, mended).doubts).toMatchObject([{ stop: 2, settled: true }]);
+    expect(openIds(mended)).toEqual(["facts-2-2", "facts-3", "facts-4"]);
+    expect(promptFor(mended, "facts-2-2")).toContain("what he was holding");
+  });
+
+  it("leaves a harmless doubt alone, and refuses one that quotes nothing", () => {
+    expect(openIds(upTo("judge", { "facts-2": claim({ harm: "none" }) }))).toEqual(["judge"]);
+    expect(lastNotes(submit(upTo("facts-1"), "facts-1", claim()))).toEqual(["must not-a-quote"]);
+  });
+
+  it("gives up on a doubt after two corrections, and tells a person", () => {
+    const stays = { ...clue, clue: `So he wasn't on time. He held his dog up to drink, he says. ${line}` };
+    const done = upTo("judge", { "facts-2": claim(), "correct-clue-2": stays, "facts-2-2": claim(), "correct-clue-2-2": stays });
+    // The same words need no second reading.
+    expect(surveyRun(run, done).doubts.map((d) => d.settled)).toEqual([true, true]);
+    const other = { ...clue, clue: `He wasn't on time, and he says he held his dog up to drink. ${line}` };
+    const last = { ...clue, clue: `On time he was not. He held his dog up to drink, he says. ${line}` };
+    const stuck = upTo("judge", { "facts-2": claim(), "correct-clue-2": other, "facts-2-2": claim(), "correct-clue-2-2": last, "facts-2-3": claim() });
+    expect(surveyRun(run, stuck).doubts.map((d) => d.settled)).toEqual([true, true, false]);
+  });
+
+  it("reads again whatever the editor, the cold reader or the hint fixer changed", () => {
+    const isNew = newVersionIs(run.plan, "compare");
+    expect(openIds(upTo("facts-2-2", { compare: { pick: isNew, why: "dogs" } }))).toEqual(["facts-2-2", "quiz-2-2"]);
+    expect(openIds(upTo("cold-1", { compare: { pick: isNew === "X" ? "Y" : "X", why: "short" } }))).toEqual(["cold-1"]);
   });
 
   it("keeps whichever version the blind reader liked better", () => {
-    const line = "Mine drinks out of the bath";
-    const isNew = newVersionIs(run.plan, "compare-1");
-    const kept = upTo(null, { "compare-1": { pick: isNew, why: "bath" } });
-    const dropped = upTo(null, { "compare-1": { pick: isNew === "X" ? "Y" : "X", why: "short" } });
-    const primer = (done: Submission[]) => surveyRun(run, done).story.challenges[1]!.primer!.text;
-    expect(primer(kept)).toContain(line);
-    expect(primer(dropped)).not.toContain(line);
-    expect(surveyRun(run, kept).edits.map((e) => [e.target, e.stop])).toEqual([["challenge", 2], ["clue", 3]]);
+    const isNew = newVersionIs(run.plan, "compare");
+    const primer = (pick: string) => surveyRun(run, upTo(null, { compare: { pick, why: "dogs" } })).story.challenges[1]!.primer!.text;
+    expect(primer(isNew)).toContain("I've met dogs");
+    expect(primer(isNew === "X" ? "Y" : "X")).not.toContain("I've met dogs");
+  });
+
+  it("sends a graded question back when a reader picks another answer, or could defend one", () => {
+    const quiz = GOOD["quiz-2"] as object;
+    const wrong = upTo("correct-challenge-2", { "quiz-2": { ...quiz, pick: "Only a terrier could drink here", because: "It says so." } });
+    expect(promptFor(wrong, "correct-challenge-2")).toContain('a careful reader chose "Only a terrier could drink here"');
+    const open = upTo("correct-challenge-2", { "quiz-2": { ...quiz, also_right: ["His dog belongs to the mayor"] } });
+    expect(promptFor(open, "correct-challenge-2")).toContain("could be argued for too");
+  });
+
+  it("mends the plain story before any of it is styled", () => {
+    const lost = { retell: "x", breaks: [{ stop: 2, why: "Nobody said there was a dog.", kind: "can't say why they go there" }] };
+    const done = upTo("beats-2", { outline: lost });
+    expect(openIds(done)).toEqual(["beats-2"]);
+    expect(promptFor(done, "beats-2")).toContain("Nobody said there was a dog.");
+    const again = submit(done, "beats-2", GOOD.beats);
+    expect(openIds(again)).toEqual(["outline-2"]);
+    expect(openIds(submit(again, "outline-2", GOOD.outline))).toEqual(["frame"]);
+    // It is mended twice and then taken as it is.
+    expect(openIds(submit(submit(again, "outline-2", lost), "beats-3", GOOD.beats))).toEqual(["frame"]);
+    const quibble = { retell: "x", breaks: [{ stop: 2, why: "Dogs can jump.", kind: "quibble" }] };
+    expect(openIds(upTo("frame", { outline: quibble }))).toEqual(["frame"]);
+  });
+
+  it("sends back the pieces that lost a reader who knew nothing", () => {
+    const cold = GOOD["cold-1"] as { stops: object[] };
+    const stops = cold.stops.map((s, i) => (i === 2 ? { learned: "nothing", clear: "no" } : s));
+    const done = upTo("recast-challenge-3", { "cold-1": { ...cold, who_wants_what: "Two friends like the sea.", my_job: "To enjoy a walk.", stops } });
+    expect(openIds(done)).toEqual(["recast-frame", "recast-challenge-3"]);
+    expect(promptFor(done, "recast-challenge-3")).toContain("He only heard the story");
+    expect(promptFor(done, "recast-frame")).toContain("To enjoy a walk.");
+    const mended = submit(submit(done, "recast-frame", { ...(GOOD.frame as object), theme: "One torn raincoat" }), "recast-challenge-3", { ...(GOOD["challenge-3"] as object), task_title: "Not forty" });
+    expect(openIds(mended)).toEqual(["facts-3-2"]);
+    expect(openIds(submit(mended, "facts-3-2", { claims: [] }))).toEqual(["cold-2"]);
+    expect(surveyRun(run, mended).cold[0].lost).toEqual(["frame", "challenge-3"]);
+    const unsettled = upTo("recast-challenge-4", { "cold-1": { ...cold, settled_by_me: "no" } });
+    expect(openIds(unsettled)).toEqual(["recast-challenge-4"]);
+  });
+
+  it("sends the ending back when a cold reader settled it without ever learning what happened", () => {
+    const told = GOOD["cold-1"] as { stops: object[] };
+    const cold = { ...told, stops: told.stops.map((s, i) => (i === 3 ? { ...s, clear: "no" } : s)), ending: "The text doesn't say how it comes out, and I write the ending." };
+    const done = upTo("recast-challenge-4", { "cold-1": cold });
+    expect(openIds(done)).toEqual(["recast-challenge-4"]);
+    expect(promptFor(done, "recast-challenge-4")).toContain("wore the raincoat fishing");
   });
 
   it("never lets the model change what a person wrote", () => {
-    const own = { ...(GOOD["challenge-2"] as object), task_title: "Whose dog was it" };
+    const own = { ...(GOOD["challenge-2"] as object), task_title: "The dog he held" };
     const done = upTo(null);
     const mine = submit(done, "challenge-2", own, "person");
     const survey = surveyRun(run, mine);
@@ -336,10 +475,12 @@ describe("a run", () => {
     let done = upTo("solve-2");
     for (const id of ["solve-2", "solve-2-hint-1", "solve-2-hint-2"]) done = submit(done, id, wrong);
     expect(promptFor(done, "fix-2")).toContain("went to the wrong place: Harrow Net Loft");
-    const hints = ["Go north from the boats.", "Find the basin with a low spout that dogs drank from."];
+    const hints = ["Go north from the boats.", "Find the basin with the low spout."];
     done = submit(done, "fix-2", { hints });
     expect(promptFor(done, "recheck-2")).toContain(hints[1]);
     const solved = surveyRun(run, submit(done, "recheck-2"));
+    const rest = ["solve-1", "solve-3", "solve-4"].reduce((all, id) => submit(all, id), submit(done, "recheck-2"));
+    expect(openIds(rest)).toEqual([expect.stringMatching(/^facts-2-/)]);
     expect(solved.solves[1]).toMatchObject({ solved: "after new hints", giveaway: false });
     expect(solved.story.clues[1]!.hints).toEqual(hints);
     const lost = surveyRun(run, submit(done, "recheck-2", wrong));

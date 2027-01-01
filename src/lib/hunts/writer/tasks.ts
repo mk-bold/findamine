@@ -9,7 +9,7 @@ export const TASKS: Record<PlannedStop["file"]["type"], { is: string; asks: RegE
     asks: /\b(?:write|draft|finish|make up|invent|compose|reply)\b/i,
   },
   multiple_choice: {
-    is: "the player reads the primer, then taps one of three short answers. Ask one plain question with one question mark. Each of the three has to make sense as a reply to it",
+    is: "the player reads the primer, then taps one of three short answers. Ask one plain question with one question mark",
     asks: /^(?![^]*\b(?:tell me|write|sentences?|photo)\b)[^?]*\?[^?]*$/i,
   },
   numeric_entry: { is: "the player reads the primer, then types a number", asks: /\bhow (?:many|much|long|far|old|high|tall|heavy)\b|\bnumber\b/i },

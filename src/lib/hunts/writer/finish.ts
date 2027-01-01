@@ -24,7 +24,7 @@ function peopleLines(run: Run, survey: Survey, quality: QualityReport): string[]
     return outcome.state === "done" ? outcome.flags.map((n) => `${piece.id}: let through with this note: ${n.text}`) : [];
   });
   const unsolved = survey.solves.filter((s) => HOPELESS.has(s.solved)).map((s) => `Stop ${s.stop}: a reader could not place it from the clue and two hints.`);
-  const doubted = survey.claims.map((c) => `Stop ${c.stop}: a reader doubted "${c.line}" (${c.why}) ${c.corrected ? "It was rewritten; check the new version." : "It was left as it is."}`);
+  const doubted = survey.doubts.map((d) => `Stop ${d.stop}: ${d.problem} ${d.settled ? "(Written again and read again. Check that the later stops still agree with it.)" : "(NOT PUT RIGHT.)"}`);
   const repeats = wholeHuntNotes(plan, survey.story).map((n) => `Stop ${n.stop}: ${n.text}`);
   const questions = quality.needsJudge.map((q) => `${q.stopIndex === null ? "Hunt" : `Stop ${q.stopIndex + 1}`}: ${q.question}`);
   return [
@@ -55,6 +55,7 @@ function buildReport(run: Run, submissions: readonly Submission[], survey: Surve
     `${tries.length} pieces, ${tries.reduce((n, t) => n + t.tries, 0)} answers from the model.`,
     ...(again.length > 0 ? [`More than one try: ${again.map((t) => `${t.id} (${t.tries})`).join(", ")}.`] : []),
     ...(people.length > 0 ? [`Written by a person: ${[...new Set(people)].join(", ")}.`] : []),
+    `In one sentence: ${survey.story.premise?.line ?? ""}`,
     `Quality checker: ${quality.status}, playability ${quality.playability.score}, personality ${quality.personality.score} (text signs only).`,
     "",
     ...peopleLines(run, survey, quality),
@@ -65,9 +66,20 @@ function buildReport(run: Run, submissions: readonly Submission[], survey: Surve
     "",
     ...survey.solves.map(solveLine),
     "",
+    "## What somebody who knew nothing of it understood",
+    "",
+    ...survey.cold.flatMap(({ round, answer, lost }) => [
+      `Reading ${round}${lost.length > 0 ? `, lost at: ${lost.join(", ")}` : ", nothing lost"}`,
+      "",
+      `- Who wants what: ${answer.who_wants_what}`,
+      `- My job: ${answer.my_job}`,
+      ...answer.stops.map((s, i) => `- Stop ${i + 1}: ${s.learned}${s.clear === "no" ? " (had to guess)" : ""}`),
+      `- How it ended: ${answer.ending} ${answer.settled_by_me === "yes" ? "I settled it." : "I didn't settle it."}`,
+      "",
+    ]),
     "## What the blind judge changed",
     "",
-    ...survey.edits.map((e) => `- Round ${e.round}, ${e.target} ${e.stop}: "${e.line}" (${e.result})`),
+    ...survey.edits.map((e) => `- ${e.target} ${e.stop}: "${e.line}" (${e.result})`),
     "",
   ].join("\n");
 }

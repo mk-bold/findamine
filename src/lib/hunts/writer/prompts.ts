@@ -1,12 +1,14 @@
 import type { PlannedHunt, PlannedStop } from "@/lib/hunts/planner";
 import { placeMatcher } from "@/lib/hunts/quality/place-names";
+import { sentences } from "@/lib/hunts/quality/text";
 import { answerShape } from "./answers";
 import { ideasFor } from "./ideas";
-import { ENDING_WORDS, HABIT_EVERY, MAX_TRIES } from "./limits";
-import { beatText, fullPassage, passage, stopFacts, walkLine } from "./material";
+import { hashSeed } from "@/lib/play/stop-order";
+import { CLUE_SENTENCES, ENDING_WORDS, HABIT_EVERY, MAX_TRIES, QUESTION_WORDS } from "./limits";
+import { fullPassage, optionsOf, passage, playerView, stopFacts, walkLine } from "./material";
 import { newVersionIs } from "./survey";
 import { TASKS } from "./tasks";
-import type { Beats, ChallengeAnswer, ClueAnswer, Piece, PieceKind, Premise, Run, Story, Submission, Voice } from "./types";
+import type { ChallengeAnswer, ClueAnswer, Piece, PieceKind, Premise, Run, Story, Submission, Target, Voice } from "./types";
 
 /**
  * Fills in the prompt files in ./prompts. A prompt holds everything its reader
@@ -14,7 +16,8 @@ import type { Beats, ChallengeAnswer, ClueAnswer, Piece, PieceKind, Premise, Run
  */
 
 export const PROMPT_FILES = [
-  "house-rules", "premises", "pick", "voice", "beats", "frame", "clue", "challenge", "rewrite", "facts", "judge", "compare", "solve", "fix", "retry", "fresh", "answer",
+  "house-rules", "premises", "pick", "voice", "beats", "mend", "outline", "frame", "clue", "challenge", "challenge-task", "challenge-choice", "challenge-ending", "rewrite", "facts", "quiz", "judge", "compare", "cold", "solve", "fix",
+  "retry", "fresh", "answer",
 ] as const;
 export type PromptFile = (typeof PROMPT_FILES)[number];
 export type PromptTexts = Record<PromptFile, string>;
@@ -30,22 +33,15 @@ const bullets = (lines: readonly string[]) => lines.map((l) => `- ${l}`).join("\
 const numbered = (lines: readonly string[]) => lines.map((l, i) => `${i + 1}. ${l}`).join("\n");
 
 const premiseText = (p: Premise): string =>
-  [`Narrator: ${p.narrator}`, `How they talk: ${p.voice}`, `Wants: ${p.wants}`, `At stake: ${p.stakes}`, `Keeps coming up: ${p.running_thing}`].join("\n");
-const withEnding = (p: Premise): string => `${premiseText(p)}\nEnding: ${p.ending}`;
+  [`The hunt in one sentence: ${p.line}`, `Narrator: ${p.narrator}`, `How they talk: ${p.voice}`, `The other person: ${p.other}`, `The object: ${p.object}`].join("\n");
+const withLastAct = (p: Premise): string => `${premiseText(p)}\nWhat really happened: ${p.truth}\nThe player's last act: ${p.last_act}`;
 
 /** Told to do something "now and then", a writer who sees one piece does it every time. So code decides when. */
 const usesHabit = ({ kind, stop, edit }: Piece): boolean =>
-  stop === undefined || stop % HABIT_EVERY === ((kind === "challenge" || edit?.target === "challenge") ? 2 : 1);
-
-/** Each stop is offered its own phrase. Offered all of them, every writer picks the same one. */
-function phrasesFor({ stop, kind, edit }: Piece, { would_say: phrases }: Voice): string {
-  if (stop === undefined) return `Would say: ${phrases.join("; ")}`;
-  const turn = (stop - 1) * 2 + (kind === "challenge" || edit?.target === "challenge" ? 1 : 0);
-  return turn < phrases.length ? `A phrase of theirs, if it fits: ${phrases[turn]}` : "Their pet phrases are used up. Don't repeat any.";
-}
+  stop === undefined || stop % HABIT_EVERY === ((edit?.target ?? kind) === "challenge" ? 2 : 1);
 
 const voiceText = (v: Voice, piece: Piece): string =>
-  [`Sounds like:\n${bullets(v.samples)}`, phrasesFor(piece, v), `Would never say: ${v.would_never_say.join("; ")}`, ...(usesHabit(piece) ? [`Habit: ${v.habit}`] : [])].join("\n");
+  [`You are the narrator, so say "I" and "me". You sound like this. Copy the sound, and nothing that is in the lines:\n${bullets(v.samples)}`, ...(usesHabit(piece) ? [`Habit: ${v.habit}`] : [])].join("\n");
 
 function sightLine({ sight }: PlannedStop): string {
   return sight ? `A player can ${sight.action} this here: ${sight.text}.${sight.note ? ` (Careful: ${sight.note})` : ""}` : "Nothing in particular is known to be on show.";
@@ -66,12 +62,20 @@ function stopBrief(stop: PlannedStop): string {
 
 const stopLines = ({ stops }: PlannedHunt) => stops.map((s) => `${s.number}. ${s.file.place}: ${s.oddDetail} (${s.facts.map((f) => f.text).join(" ")})`).join("\n");
 
-function beatFor(beats: Beats, kind: PieceKind, stop: number, last: number): string {
-  const { thing, stop: plantedAt, payoff } = beats.planted;
-  const beat = beatText(beats.beats[stop - 1]);
-  if (stop === last && (kind === "clue" || kind === "fix")) return `${beat}\nThis is the last stop, but don't tell the ending in the clue. Bring the player here just before it happens.`;
-  if (stop === last) return `${beat}\nThis is the end of the story, and nothing comes after your question. So the question first tells the player how it turned out, in two or three short sentences: one thing that happened just now, from which the player can tell whether the narrator got what they wanted. Don't sum up or settle every point. Then it asks for one last thing, in the last sentence. ${ENDING_WORDS} words at most. Bring back "${thing}": ${payoff}`;
-  return stop === plantedAt ? `${beat}\nMention "${thing}" here in passing, without pointing at it. The ending needs it.` : beat;
+/** Why the player is on their way to a stop: what the one before it told them. */
+function reasonToGo({ premise, beats }: Story, stop: number): string {
+  const before = beats?.beats[stop - 2];
+  const found = before ? `They have just found out: ${before.shows}\nSo they are going on: ${before.so}` : `Nothing has happened yet. ${premise?.line ?? ""}`;
+  return `${found}\nWhat somebody says they did at the next place: ${beats?.beats[stop - 1].said ?? ""}`;
+}
+
+/** What a stop's challenge has to tell, and at the last stop how the player settles it. */
+function findsOut({ beats, premise }: Story, stop: number, last: number): string {
+  const beat = beats?.beats[stop - 1];
+  if (!beat) return "";
+  return stop < last
+    ? `${beat.said} ${beat.shows}`
+    : `${beat.said} ${beat.shows}\nWhat really happened: ${premise?.truth ?? ""}\nWhat the player writes, and what it settles: ${beat.so}`;
 }
 
 /** The slots a challenge needs, in the planner's own words. */
@@ -114,7 +118,7 @@ function clueBlock({ clue, hints }: ClueAnswer): string {
 
 function endOfStopBefore(story: Story, stop: number): string {
   const before = story.clues[stop - 2];
-  return before ? `The clue before this one, which the player has just finished:\n${before.clue}` : `The player has just read this opening:\n${story.frame?.narrative ?? ""}`;
+  return before ? `The clue before this one began: ${sentences(before.clue)[0]}` : `The player has just read this:\n${story.frame?.description ?? ""}\n${story.frame?.narrative ?? ""}`;
 }
 
 function stopValues(plan: PlannedHunt, story: Story, piece: Piece): Record<string, string> {
@@ -127,7 +131,10 @@ function stopValues(plan: PlannedHunt, story: Story, piece: Piece): Record<strin
     place: planned.file.place,
     names: givenAway(planned, story.frame?.title ?? "", plan.region).join(", "),
     brief: stopBrief(planned),
-    beat: story.beats ? beatFor(story.beats, piece.edit?.target ?? piece.kind, stop, plan.stops.length) : "",
+    reason: reasonToGo(story, stop),
+    finds_out: findsOut(story, stop, plan.stops.length),
+    max_sentences: String(CLUE_SENTENCES),
+    max_words: String(stop === plan.stops.length ? ENDING_WORDS : QUESTION_WORDS),
     before: endOfStopBefore(story, stop),
     clue_ask: clueAsk(planned),
     slots: slots(planned),
@@ -140,12 +147,40 @@ function stopValues(plan: PlannedHunt, story: Story, piece: Piece): Record<strin
 const lineOf = (target: "clue" | "challenge", words: ClueAnswer | ChallengeAnswer): string =>
   target === "clue" ? (words as ClueAnswer).clue : [(words as ChallengeAnswer).primer?.text, (words as ChallengeAnswer).question].filter(Boolean).join("\n");
 
-const currentWords = (story: Story, target: "clue" | "challenge", stop: number) => (target === "clue" ? story.clues : story.challenges)[stop - 1]!;
+const currentWords = (story: Story, target: Target, stop: number) => (target === "frame" ? story.frame! : (target === "clue" ? story.clues : story.challenges)[stop - 1]!);
 
 function solveValues(run: Run, story: Story, { stop = 1, hintsShown = 0 }: Piece): Record<string, string> {
   const clue = story.clues[stop - 1]!;
   const from = stop === 1 ? "You are at the edge of campus." : `You are standing at: ${run.plan.stops[stop - 2].file.place}.`;
   return { from, clue_shown: [`Clue: ${clue.clue}`, ...clue.hints.slice(0, hintsShown).map((h, i) => `Hint ${i + 1}: ${h}`)].join("\n"), choices: bullets(run.placeNames) };
+}
+
+/**
+ * Which claims fall apart. Left to itself a small model writes claims that no
+ * fact can touch. One in the middle holds up, so the player can't just doubt everything.
+ */
+function markedLines(plan: PlannedHunt): string {
+  const middle = plan.stops.length - 2;
+  const holds = middle > 0 ? 1 + (hashSeed(`${plan.key}:holds`) % middle) : -1;
+  return stopLines(plan).split("\n").map((line, i) => `${line}\n   ${i === holds ? "TRUE" : "CAUGHT"}`).join("\n");
+}
+
+function outlineLine({ beats }: Story, stop: PlannedStop, i: number): string {
+  const { said, shows, so } = beats!.beats[i];
+  return `Stop ${stop.number}, ${stop.file.place} (${stop.oddDetail})\n  Somebody says: ${said}\n  The player learns: ${shows}\n  So: ${so}`;
+}
+
+function quizValues(plan: PlannedHunt, story: Story, stop: number): Record<string, string> {
+  const challenge = story.challenges[stop - 1]!;
+  const options = optionsOf(plan.stops[stop - 1], challenge);
+  const earlier = story.challenges.slice(0, stop - 1).flatMap((c) => (c?.primer ? [c.primer.text] : []));
+  return {
+    earlier: earlier.length > 0 ? `You read this at earlier stops:\n${bullets(earlier)}` : "",
+    clue: story.clues[stop - 1]!.clue,
+    primer: challenge.primer?.text ?? "",
+    question: challenge.question,
+    options: options.length > 0 ? `Choose one:\n${bullets(options)}` : "Answer with a number, in digits.",
+  };
 }
 
 function valuesFor(run: Run, piece: Piece, story: Story): Record<string, string> {
@@ -160,34 +195,40 @@ function valuesFor(run: Run, piece: Piece, story: Story): Record<string, string>
   };
   switch (piece.kind) {
     case "premises":
-      return { ...shared, stop_lines: stopLines(plan), speakers: numbered(ideas.speakers), names: ideas.names.join(", ") };
+      return { ...shared, stop_lines: stopLines(plan), starts: numbered(ideas.starts), names: ideas.names.join(", ") };
     case "pick":
-      return { ...shared, stop_lines: stopLines(plan), premises: (story.premises ?? []).map((p, i) => `PREMISE ${i + 1}\n${withEnding(p)}`).join("\n\n") };
+      return { ...shared, stop_lines: stopLines(plan), premises: (story.premises ?? []).map((p, i) => `PREMISE ${i + 1}\n${withLastAct(p)}`).join("\n\n") };
     case "voice":
       return shared;
     case "beats":
-      // Only here: from now on the beats say how it ends.
-      return { ...shared, story: story.premise ? withEnding(story.premise) : "", stop_lines: stopLines(plan), stops: String(plan.stops.length), call_back: plan.callBackTo.join(" and ") };
+      return {
+        ...shared, story: story.premise ? withLastAct(story.premise) : "", stop_lines: markedLines(plan), stops: String(plan.stops.length),
+        lost_at: piece.lostAt ?? "", current: JSON.stringify(story.beats, null, 2),
+      };
+    case "outline":
+      return { line: story.premise?.line ?? "", outline: plan.stops.map((s, i) => outlineLine(story, s, i)).join("\n") };
     case "frame":
-      return { ...shared, beats: numbered((story.beats?.beats ?? []).map(beatText)) };
+      return shared;
     case "clue":
     case "challenge":
       return { ...shared, ...stopValues(plan, story, piece) };
     case "facts":
       return { ...stopValues(plan, story, piece), passage: fullPassage(story, stop) };
+    case "quiz":
+      return quizValues(plan, story, stop);
+    case "cold":
+      return { description: story.frame?.description ?? "", stops: plan.stops.map((s) => `STOP ${s.number}\n${playerView(plan, story, s.number)}`).join("\n\n") };
     case "correct":
+    case "recast":
     case "rewrite": {
-      const { target, line, why, suggestion } = edit!;
-      const current = currentWords(story, target, stop);
-      return { ...shared, ...stopValues(plan, story, piece), line, why, suggestion, current: JSON.stringify(current, null, 2) };
+      const { target, problem } = edit!;
+      return { ...shared, ...(target === "frame" ? {} : stopValues(plan, story, piece)), problem, current: JSON.stringify(currentWords(story, target, stop), null, 2) };
     }
-    case "judge": {
-      const shown = plan.stops.map((s) => s.number).filter((n) => !piece.skipStops?.includes(n));
-      return { opening: story.frame?.narrative ?? "", passages: shown.map((n) => `STOP ${n}\n${passage(story, n)}`).join("\n\n") };
-    }
+    case "judge":
+      return { opening: story.frame?.narrative ?? "", passages: plan.stops.map(({ number: n }) => `STOP ${n}\n${passage(story, n)}`).join("\n\n") };
     case "compare": {
-      const { target } = edit!;
-      const versions = { new: lineOf(target, piece.rewritten!), old: lineOf(target, currentWords(story, target, stop)) };
+      const target = edit!.target as "clue" | "challenge";
+      const versions = { new: lineOf(target, piece.rewritten!), old: lineOf(target, currentWords(story, target, stop) as ClueAnswer | ChallengeAnswer) };
       const newIsX = newVersionIs(plan, piece.id) === "X";
       const opening = story.frame?.narrative ?? "";
       const just_read = target === "challenge" ? story.clues[stop - 1]!.clue : [opening, ...(stop > 1 ? [passage(story, stop - 1)] : [])].join("\n\n");
@@ -201,14 +242,14 @@ function valuesFor(run: Run, piece: Piece, story: Story): Record<string, string>
   }
 }
 
-const isRewrite = ({ kind }: Piece) => kind === "rewrite" || kind === "correct";
+const isRewrite = ({ kind }: Piece) => kind === "rewrite" || kind === "correct" || kind === "recast";
 
 const FILE_FOR: Record<PieceKind, PromptFile> = {
   premises: "premises", pick: "pick", voice: "voice", beats: "beats", frame: "frame", clue: "clue", challenge: "challenge",
-  facts: "facts", correct: "rewrite", rewrite: "rewrite", judge: "judge", compare: "compare", solve: "solve", recheck: "solve", fix: "fix",
+  outline: "outline", facts: "facts", quiz: "quiz", cold: "cold", correct: "rewrite", recast: "rewrite", rewrite: "rewrite", judge: "judge", compare: "compare", solve: "solve", recheck: "solve", fix: "fix",
 };
 /** Readers and judges aren't told the house rules: they would only look for those. */
-const WRITERS: ReadonlySet<PieceKind> = new Set(["premises", "voice", "beats", "frame", "clue", "challenge", "correct", "rewrite", "fix"]);
+const WRITERS: ReadonlySet<PieceKind> = new Set(["premises", "voice", "beats", "frame", "clue", "challenge", "correct", "recast", "rewrite", "fix"]);
 
 /** The parts of a prompt that are the same for every hunt: what the writer must not copy. */
 export function instructionsFor(piece: Piece, prompts: PromptTexts): string {
@@ -218,9 +259,16 @@ export function instructionsFor(piece: Piece, prompts: PromptTexts): string {
   return [prompts["house-rules"], own, task].join("\n").replace(/\{\{\w+\}\}/g, " | ");
 }
 
+const howFile = ({ stops }: PlannedHunt, stop: number) =>
+  stop === stops.length ? "challenge-ending" : stops[stop - 1].answer.kind === "words" ? "challenge-choice" : "challenge-task";
+
 export function buildPrompt(run: Run, piece: Piece, story: Story, last: Submission | null, prompts: PromptTexts): string {
   const values = valuesFor(run, piece, story);
-  const task = isRewrite(piece) ? `${fill(prompts[piece.edit!.target], values)}\n\n${fill(prompts.rewrite, values)}` : fill(prompts[FILE_FOR[piece.kind]], values);
+  const extra = isRewrite(piece) ? prompts.rewrite : piece.lostAt ? prompts.mend : null;
+  const own = prompts[isRewrite(piece) ? piece.edit!.target : FILE_FOR[piece.kind]];
+  const isChallenge = piece.kind === "challenge" || (isRewrite(piece) && piece.edit!.target === "challenge");
+  const how = isChallenge ? [prompts[howFile(run.plan, piece.stop!)]] : [];
+  const task = [own, ...how, ...(extra ? [extra] : [])].map((t) => fill(t, values).trim()).join("\n\n");
   // Shown its own answer twice, a small model keeps patching it. The last try starts over.
   const retry = last
     ? fill(last.number >= MAX_TRIES - 1 ? prompts.fresh : prompts.retry, {

@@ -7,8 +7,11 @@ import type { PlannedHunt, StopWriting } from "@/lib/hunts/planner";
  */
 
 export type PieceKind =
-  | "premises" | "pick" | "voice" | "beats" | "frame" | "clue" | "challenge"
-  | "facts" | "correct" | "judge" | "rewrite" | "compare" | "solve" | "fix" | "recheck";
+  | "premises" | "pick" | "voice" | "beats" | "outline" | "frame" | "clue" | "challenge"
+  | "facts" | "quiz" | "correct" | "judge" | "rewrite" | "compare" | "cold" | "recast" | "solve" | "fix" | "recheck";
+
+/** What can be written again after a reader has seen it. */
+export type Target = "frame" | "clue" | "challenge";
 
 /** One small job for the model, with one answer. */
 export interface Piece {
@@ -19,39 +22,50 @@ export interface Piece {
   stop?: number;
   /** Clue hints the solver has seen: 0, 1 or 2. */
   hintsShown?: number;
-  /** The reader's note behind a rewrite, and what it is about. */
-  edit?: { target: "clue" | "challenge"; line: string; why: string; suggestion: string };
+  /** What a reader found wrong, for a piece that is written again. */
+  edit?: { target: Target; problem: string };
+  /** What a reader couldn't follow in the outline, for beats that are written again. */
+  lostAt?: string;
   /** The new version a comparison looks at. */
   rewritten?: ClueAnswer | ChallengeAnswer;
   /** What the solver named instead, for a fix. */
   wrongGuess?: string;
-  /** Stops the judge must leave alone, because they were just edited. */
-  skipStops?: number[];
 }
 
 export interface Premise {
+  /** The whole hunt in plain words: who wants what, what is in the way, what the player does. */
+  line: string;
   narrator: string;
   voice: string;
-  wants: string;
-  stakes: string;
-  running_thing: string;
-  ending: string;
+  /** The one other person in the story. */
+  other: string;
+  object: string;
+  /** What really happened, which the stops add up to. */
+  truth: string;
+  /** The player's last action, and what it settles. */
+  last_act: string;
 }
 export interface Voice {
   samples: string[];
-  would_say: string[];
-  would_never_say: string[];
   habit: string;
 }
 export interface Beat {
-  /** Why this stop's odd thing matters to the narrator's problem. */
-  means: string;
-  /** What the narrator does, admits or loses because of it. */
-  now: string;
+  /** The real fact that decides this stop, chosen first so that the claim is made to fit it. */
+  fact: string;
+  /** What somebody in the story says they did here. */
+  said: string;
+  /** What the real place proves about that. */
+  shows: string;
+  /** Why that sends them to the next stop; at the last stop, what they do and what it settles. */
+  so: string;
 }
 export interface Beats {
   beats: Beat[];
-  planted: { thing: string; stop: number; payoff: string };
+}
+export interface OutlineAnswer {
+  retell: string;
+  /** A quibble is left alone: a strict reader always has one. */
+  breaks: Array<{ stop: number; why: string; kind: "can't say what was learned" | "can't say why they go there" | "contradicts an earlier stop" | "quibble" }>;
 }
 export interface Frame {
   title: string;
@@ -70,7 +84,21 @@ export interface JudgeAnswer {
 }
 export interface FactsAnswer {
   /** A claim with no harm in it is left alone: a strict reader objects to the jokes first. */
-  claims: Array<{ line: string; why: string; harm: "false fact" | "wrong thing to look for" | "none" }>;
+  claims: Array<{ line: string; why: string; harm: "false fact" | "wrong thing to look for" | "feelings or words given to a real person" | "none" }>;
+}
+export interface QuizAnswer {
+  pick: string;
+  because: string;
+  /** Other answers a fair person could argue for. */
+  also_right: string[];
+}
+/** What somebody who has read only the player's side makes of it. */
+export interface ColdAnswer {
+  who_wants_what: string;
+  my_job: string;
+  stops: Array<{ learned: string; clear: "yes" | "no" }>;
+  ending: string;
+  settled_by_me: "yes" | "no";
 }
 export interface SolveAnswer {
   place: string;
@@ -142,19 +170,25 @@ export interface SolveResult {
 }
 
 export interface EditResult {
-  round: number;
   stop: number;
   target: "clue" | "challenge";
   line: string;
   result: "new version kept" | "old version kept" | "not rewritten" | "in progress";
 }
 
-/** A line a reader said the facts don't support. */
-export interface ClaimResult {
+/** Something a fact or quiz reader objected to. */
+export interface DoubtResult {
   stop: number;
-  line: string;
-  why: string;
-  corrected: boolean;
+  problem: string;
+  /** Written again, and the new version was read too. */
+  settled: boolean;
+}
+
+export interface ColdResult {
+  round: number;
+  answer: ColdAnswer;
+  /** The pieces that lost the reader. */
+  lost: string[];
 }
 
 export interface Survey {
@@ -162,7 +196,8 @@ export interface Survey {
   story: Story;
   solves: SolveResult[];
   edits: EditResult[];
-  claims: ClaimResult[];
+  doubts: DoubtResult[];
+  cold: ColdResult[];
   /** Nothing is left to do or wait for. */
   complete: boolean;
 }

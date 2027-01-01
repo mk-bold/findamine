@@ -10,4 +10,4 @@ VERSION X
 VERSION Y
 {{y}}
 
-Which one sounds more like a real, particular person talking, and would make you smile or want to go on? The reader already knows what came before, so telling it again is a fault. Ignore length and which one comes first. In why, quote the words that decided it.
+Which one sounds more like a real, particular person talking, and would make you smile or want to go on? The reader already knows what came before, so telling it again is a fault. If one of them leaves you unsure what to do or where things stand, choose the other. Ignore length and which one comes first. In why, quote the words that decided it.

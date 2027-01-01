@@ -1,0 +1,3 @@
+This is the end, and nothing comes after it. The question starts with what to write and to whom, in one plain sentence. Then you, still as "I", say what really happened, and name the two things from earlier stops that gave it away. Last, hand it over: what is left is a decision about a person, nobody has made it yet, and what they write is how it ends. {{max_words}} words at most.
+
+  Example: "Write my uncle his answer in three sentences, and put in one thing you can see from there. He never painted that pump and the ferry never ran on a Friday. He was out fishing and couldn't tell me. I'll send him whatever you write, so you decide if he's forgiven."

@@ -8,10 +8,13 @@ import type { Piece } from "./types";
 
 const text = z.string().trim().min(1);
 
-const premise = z.object({ narrator: text, voice: text, wants: text, stakes: text, running_thing: text, ending: text }).strict();
+const premise = z.object({ line: text, narrator: text, voice: text, other: text, object: text, truth: text, last_act: text }).strict();
+const frame = z.object({ title: text, description: text, theme: text, narrative: text }).strict();
 const clue = z.object({ clue: text, hints: z.array(text).length(2) }).strict();
 const solve = z.object({ place: text, sure: z.enum(["guess", "likely", "certain"]), because: text }).strict();
-const phrases = z.array(text).min(3).max(10);
+const BREAKS = ["can't say what was learned", "can't say why they go there", "contradicts an earlier stop", "quibble"] as const;
+const HARMS = ["false fact", "wrong thing to look for", "feelings or words given to a real person", "none"] as const;
+const yesNo = z.enum(["yes", "no"]);
 
 function challengeSchema({ answer }: PlannedStop) {
   const base = { task_title: text, question: text, challenge_hints: z.array(text).length(3) };
@@ -28,34 +31,36 @@ function challengeSchema({ answer }: PlannedStop) {
   }
 }
 
+/** A piece that is written again has the shape of the first one. */
+const isAgain = ({ kind }: Piece) => kind === "rewrite" || kind === "correct" || kind === "recast";
+
 function schemaFor(piece: Piece, plan: PlannedHunt): z.ZodType {
   const stops = plan.stops.length;
   const stopNumber = z.number().int().min(1).max(stops);
+  if (isAgain(piece)) return schemaFor({ ...piece, kind: piece.edit!.target }, plan);
   switch (piece.kind) {
     case "premises":
       return z.object({ premises: z.array(premise).length(PREMISES) }).strict();
     case "pick":
       return z.object({ pick: z.number().int().min(1).max(PREMISES), why: text }).strict();
     case "voice":
-      return z.object({ samples: z.array(text).length(VOICE_SAMPLES), would_say: phrases, would_never_say: phrases, habit: text }).strict();
+      return z.object({ samples: z.array(text).length(VOICE_SAMPLES), habit: text }).strict();
     case "beats":
-      return z
-        .object({
-          beats: z.array(z.object({ means: text, now: text }).strict()).length(stops),
-          planted: z.object({ thing: text, stop: z.number().int().min(1).max(stops - 1), payoff: text }).strict(),
-        })
-        .strict();
+      return z.object({ beats: z.array(z.object({ fact: text, said: text, shows: text, so: text }).strict()).length(stops) }).strict();
+    case "outline":
+      return z.object({ retell: text, breaks: z.array(z.object({ stop: stopNumber, why: text, kind: z.enum(BREAKS) }).strict()).max(stops) }).strict();
     case "frame":
-      return z.object({ title: text, description: text, theme: text, narrative: text }).strict();
+      return frame;
     case "clue":
       return clue;
     case "challenge":
       return challengeSchema(plan.stops[piece.stop! - 1]);
     case "facts":
-      return z.object({ claims: z.array(z.object({ line: text, why: text, harm: z.enum(["false fact", "wrong thing to look for", "none"]) }).strict()).max(MAX_CLAIMS) }).strict();
-    case "rewrite":
-    case "correct":
-      return piece.edit!.target === "clue" ? clue : challengeSchema(plan.stops[piece.stop! - 1]);
+      return z.object({ claims: z.array(z.object({ line: text, why: text, harm: z.enum(HARMS) }).strict()).max(MAX_CLAIMS) }).strict();
+    case "quiz":
+      return z.object({ pick: z.union([text, z.number()]).transform(String), because: text, also_right: z.array(text).max(WRONG_ANSWERS) }).strict();
+    case "cold":
+      return z.object({ who_wants_what: text, my_job: text, stops: z.array(z.object({ learned: text, clear: yesNo }).strict()).length(stops), ending: text, settled_by_me: yesNo }).strict();
     case "judge":
       return z.object({ liveliest: stopNumber, flattest: stopNumber, line: text, why: text, suggestion: text }).strict();
     case "compare":
@@ -65,6 +70,8 @@ function schemaFor(piece: Piece, plan: PlannedHunt): z.ZodType {
     case "solve":
     case "recheck":
       return solve;
+    default:
+      throw new Error(`No shape for ${piece.kind}.`);
   }
 }
 
@@ -111,16 +118,18 @@ function challengeShape({ answer }: PlannedStop): Record<string, unknown> {
 /** An example of the answer, for the prompt. */
 export function answerShape(piece: Piece, plan: PlannedHunt): string {
   const clueShape = { clue: "...", hints: repeat(2, "...") };
-  const shape = (): unknown => {
-    switch (piece.kind) {
+  const shape = (kind: string): unknown => {
+    switch (kind) {
       case "premises":
-        return { premises: repeat(PREMISES, { narrator: "...", voice: "...", wants: "...", stakes: "...", running_thing: "...", ending: "..." }) };
+        return { premises: repeat(PREMISES, { line: "...", narrator: "...", voice: "...", other: "...", object: "...", truth: "...", last_act: "..." }) };
       case "pick":
         return { pick: 1, why: "..." };
       case "voice":
-        return { samples: repeat(VOICE_SAMPLES, "..."), would_say: repeat(8, "..."), would_never_say: repeat(5, "..."), habit: "..." };
+        return { samples: repeat(VOICE_SAMPLES, "..."), habit: "..." };
       case "beats":
-        return { beats: repeat(plan.stops.length, { means: "...", now: "..." }), planted: { thing: "...", stop: 1, payoff: "..." } };
+        return { beats: repeat(plan.stops.length, { fact: "...", said: "...", shows: "...", so: "..." }) };
+      case "outline":
+        return { retell: "...", breaks: [{ stop: 1, why: "...", kind: BREAKS.join(" | ") }] };
       case "frame":
         return { title: "...", description: "...", theme: "...", narrative: "..." };
       case "clue":
@@ -128,10 +137,11 @@ export function answerShape(piece: Piece, plan: PlannedHunt): string {
       case "challenge":
         return challengeShape(plan.stops[piece.stop! - 1]);
       case "facts":
-        return { claims: [{ line: "...", why: "...", harm: "false fact | wrong thing to look for | none" }] };
-      case "rewrite":
-      case "correct":
-        return piece.edit!.target === "clue" ? clueShape : challengeShape(plan.stops[piece.stop! - 1]);
+        return { claims: [{ line: "...", why: "...", harm: HARMS.join(" | ") }] };
+      case "quiz":
+        return { pick: "...", because: "...", also_right: [] };
+      case "cold":
+        return { who_wants_what: "...", my_job: "...", stops: repeat(plan.stops.length, { learned: "...", clear: "yes | no" }), ending: "...", settled_by_me: "yes | no" };
       case "judge":
         return { liveliest: 1, flattest: 2, line: "...", why: "...", suggestion: "..." };
       case "compare":
@@ -143,5 +153,5 @@ export function answerShape(piece: Piece, plan: PlannedHunt): string {
         return { place: "...", sure: "guess | likely | certain", because: "..." };
     }
   };
-  return JSON.stringify(shape(), null, 2);
+  return JSON.stringify(shape(isAgain(piece) ? piece.edit!.target : piece.kind), null, 2);
 }

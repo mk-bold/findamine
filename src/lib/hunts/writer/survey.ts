@@ -1,10 +1,12 @@
 import type { PlannedHunt } from "@/lib/hunts/planner";
 import { hashSeed } from "@/lib/play/stop-order";
-import { findLine } from "./checks";
-import { JUDGE_ROUNDS, MAX_TRIES } from "./limits";
+import { lostPieces } from "./cold";
+import { COLD_ROUNDS, MAX_CORRECTIONS, MAX_TRIES, OUTLINE_ROUNDS } from "./limits";
+import { findLine, fullPassage } from "./material";
+import { quizProblem } from "./quiz";
 import type {
-  Beats, ChallengeAnswer, ClaimResult, ClueAnswer, EditResult, FactsAnswer, Frame, JudgeAnswer, Outcome, Piece, Premise, Run, Solvable, SolveAnswer, SolveResult, Story,
-  Submission, Survey, SurveyedPiece, Voice,
+  Beats, ChallengeAnswer, ClueAnswer, ColdAnswer, ColdResult, DoubtResult, EditResult, FactsAnswer, Frame, JudgeAnswer, Outcome, OutlineAnswer, Piece, Premise,
+  QuizAnswer, Run, Solvable, SolveAnswer, SolveResult, Story, Submission, Survey, SurveyedPiece, Target, Voice,
 } from "./types";
 
 /**
@@ -37,153 +39,257 @@ export function newVersionIs(plan: PlannedHunt, pieceId: string): "X" | "Y" {
 
 const replaced = <T>(items: readonly T[], at: number, value: T): T[] => items.map((x, i) => (i === at ? value : x));
 
-const withPiece = (story: Story, target: "clue" | "challenge", stop: number, words: ClueAnswer | ChallengeAnswer): Story =>
-  target === "clue"
-    ? { ...story, clues: replaced(story.clues, stop - 1, words as ClueAnswer) }
-    : { ...story, challenges: replaced(story.challenges, stop - 1, words as ChallengeAnswer) };
+type Words = ClueAnswer | ChallengeAnswer | Frame;
 
-export function surveyRun({ plan }: Run, submissions: readonly Submission[]): Survey {
-  const pieces: SurveyedPiece[] = [];
-  let story: Story = {
-    premises: null, premise: null, voice: null, beats: null, frame: null,
-    clues: plan.stops.map(() => null), challenges: plan.stops.map(() => null),
-  };
-  /** Records that a piece can be worked on now, and returns its outcome. */
-  const ask = (piece: Piece): Outcome => {
-    const outcome = outcomeOf(submissions, piece.id);
-    pieces.push({ piece, outcome, story });
-    return outcome;
-  };
-  const answerTo = <T>(piece: Piece): T | null => {
-    const outcome = ask(piece);
-    return outcome.state === "done" ? (outcome.answer as T) : null;
-  };
-  const result = (solves: SolveResult[], edits: EditResult[], claims: ClaimResult[] = []): Survey => ({
-    pieces, story, solves, edits, claims, complete: writtenInFull(story) && pieces.every((p) => p.outcome.state !== "open"),
-  });
-
-  const offered = answerTo<{ premises: Premise[] }>({ id: "premises", kind: "premises" });
-  if (!offered) return result([], []);
-  story = { ...story, premises: offered.premises };
-  const pick = ask({ id: "pick", kind: "pick" });
-  if (pick.state === "open") return result([], []);
-  // A choice nobody could make is no reason to stop.
-  story = { ...story, premise: offered.premises[pick.state === "done" ? (pick.answer as { pick: number }).pick - 1 : 0] };
-
-  const voice = answerTo<Voice>({ id: "voice", kind: "voice" });
-  const beats = answerTo<Beats>({ id: "beats", kind: "beats" });
-  if (!voice || !beats) return result([], []);
-  story = { ...story, voice, beats };
-  const frame = answerTo<Frame>({ id: "frame", kind: "frame" });
-  if (!frame) return result([], []);
-  story = { ...story, frame };
-
-  for (const { number } of plan.stops) {
-    const clue = answerTo<ClueAnswer>({ id: `clue-${number}`, kind: "clue", stop: number });
-    if (!clue) break;
-    story = withPiece(story, "clue", number, clue);
-    const challenge = answerTo<ChallengeAnswer>({ id: `challenge-${number}`, kind: "challenge", stop: number });
-    if (challenge) story = withPiece(story, "challenge", number, challenge);
+function withPiece(story: Story, target: Target, stop: number, words: Words): Story {
+  switch (target) {
+    case "frame":
+      return { ...story, frame: words as Frame };
+    case "clue":
+      return { ...story, clues: replaced(story.clues, stop - 1, words as ClueAnswer) };
+    case "challenge":
+      return { ...story, challenges: replaced(story.challenges, stop - 1, words as ChallengeAnswer) };
   }
-  if (!writtenInFull(story)) return result([], []);
-
-  const claims = plan.stops.flatMap(({ number }) => readFacts(submissions, number, story, ask, (next) => (story = next)));
-  if (pieces.some((p) => p.outcome.state === "open")) return result([], [], claims);
-  const edited = judgeRounds(plan, submissions, story, ask, (next) => (story = next));
-  if (!edited.finished) return result([], edited.edits, claims);
-  const solves = plan.stops.map(({ number }) => solveStop(plan, submissions, number, story, ask, (next) => (story = next)));
-  return result(solves, edited.edits, claims);
 }
 
+const nameOf = (target: Target, stop: number): string => (target === "frame" ? "frame" : `${target}-${stop}`);
+const again = (id: string, count: number): string => (count === 1 ? id : `${id}-${count}`);
 const writtenInFull = ({ clues, challenges }: Story): boolean => [...clues, ...challenges].every((p) => p !== null);
 
-/** A person's words are not a model's to change. */
-function isPersons(submissions: readonly Submission[], pieceId: string): boolean {
-  const outcome = outcomeOf(submissions, pieceId);
-  return outcome.state === "done" && outcome.by === "person";
-}
+/** Walks through the pieces in order, putting each finished answer into the story before the next one is asked for. */
+class Walk {
+  readonly pieces: SurveyedPiece[] = [];
+  readonly doubts: DoubtResult[] = [];
+  readonly cold: ColdResult[] = [];
+  edits: EditResult[] = [];
+  solves: SolveResult[] = [];
+  story: Story;
+  /** The words of each stop as its fact reader last saw them, and how often it was read. */
+  private readonly read = new Map<number, { text: string; times: number }>();
+  /** The same for a graded question and its choices. */
+  private readonly quizzed = new Map<number, { text: string; times: number }>();
 
-type Ask = (piece: Piece) => Outcome;
-type Update = (story: Story) => void;
-
-/** A reader compares the stop with its facts; each piece they object to is written again. */
-function readFacts(submissions: readonly Submission[], stop: number, start: Story, ask: Ask, update: Update): ClaimResult[] {
-  const read = ask({ id: `facts-${stop}`, kind: "facts", stop });
-  if (read.state !== "done") return [];
-  const found = (read.answer as FactsAnswer).claims.filter((c) => c.harm !== "none").map((c) => ({ ...c, target: findLine(start, stop, c.line) }));
-  let story = start;
-  return (["clue", "challenge"] as const).flatMap((target) => {
-    const mine = found.filter((c) => c.target === target);
-    if (mine.length === 0) return [];
-    const listed = (corrected: boolean) => mine.map(({ line, why }) => ({ stop, line, why, corrected }));
-    if (isPersons(submissions, `${target}-${stop}`)) return listed(false);
-    const edit = { target, line: mine.map((c) => c.line).join('" and "'), why: mine.map((c) => c.why).join(" "), suggestion: "Change as little as you can, and keep the jokes." };
-    const corrected = ask({ id: `correct-${target}-${stop}`, kind: "correct", stop, edit });
-    if (corrected.state !== "done") return listed(false);
-    story = withPiece(story, target, stop, corrected.answer as ClueAnswer | ChallengeAnswer);
-    update(story);
-    return listed(true);
-  });
-}
-
-function judgeRounds(plan: PlannedHunt, submissions: readonly Submission[], start: Story, ask: Ask, update: Update): { finished: boolean; edits: EditResult[] } {
-  let story = start;
-  let edits: EditResult[] = [];
-  for (let round = 1; round <= JUDGE_ROUNDS; round++) {
-    const judged = ask({ id: `judge-${round}`, kind: "judge", skipStops: edits.map((e) => e.stop) });
-    if (judged.state === "open") return { finished: false, edits };
-    if (judged.state === "stuck") continue;
-    const { flattest: stop, line, why, suggestion } = judged.answer as JudgeAnswer;
-    const target = findLine(story, stop, line);
-    if (!target) continue;
-    const edit = (result: EditResult["result"]): EditResult[] => [...edits, { round, stop, target, line, result }];
-    if (isPersons(submissions, `${target}-${stop}`)) {
-      edits = edit("not rewritten");
-      continue;
-    }
-    const rewrite = ask({ id: `rewrite-${round}`, kind: "rewrite", stop, edit: { target, line, why, suggestion } });
-    if (rewrite.state === "open") return { finished: false, edits: edit("in progress") };
-    // A rewrite that still has faults is no improvement to offer.
-    if (rewrite.state === "stuck" || rewrite.flags.length > 0) {
-      edits = edit("not rewritten");
-      continue;
-    }
-    const id = `compare-${round}`;
-    const rewritten = rewrite.answer as ClueAnswer | ChallengeAnswer;
-    const compared = ask({ id, kind: "compare", stop, edit: { target, line, why, suggestion }, rewritten });
-    if (compared.state === "open") return { finished: false, edits: edit("in progress") };
-    const isBetter = compared.state === "done" && (compared.answer as { pick: string }).pick === newVersionIs(plan, id);
-    if (isBetter) {
-      story = withPiece(story, target, stop, rewritten);
-      update(story);
-    }
-    edits = edit(isBetter ? "new version kept" : "old version kept");
+  constructor(private readonly plan: PlannedHunt, private readonly submissions: readonly Submission[]) {
+    const none = plan.stops.map(() => null);
+    this.story = { premises: null, premise: null, voice: null, beats: null, frame: null, clues: none, challenges: none };
   }
-  return { finished: true, edits };
+
+  /** Records that a piece can be worked on now, and returns its outcome. */
+  private ask(piece: Piece): Outcome {
+    const outcome = outcomeOf(this.submissions, piece.id);
+    this.pieces.push({ piece, outcome, story: this.story });
+    return outcome;
+  }
+
+  private answerTo<T>(piece: Piece): T | null {
+    const outcome = this.ask(piece);
+    return outcome.state === "done" ? (outcome.answer as T) : null;
+  }
+
+  /** Whether something asked for so far is still to come. */
+  private get waiting(): boolean {
+    return this.pieces.some((p) => p.outcome.state === "open");
+  }
+
+  /** A person's words are not a model's to change. */
+  private isPersons(target: Target, stop: number): boolean {
+    const outcome = outcomeOf(this.submissions, nameOf(target, stop));
+    return outcome.state === "done" && outcome.by === "person";
+  }
+
+  run(): void {
+    if (!this.plot() || !this.write()) return;
+    // Whatever changes a stop is followed by reading it again, so the last words are always read.
+    const steps = [() => this.settle(), () => this.judge(), () => this.settle(), () => this.readCold(), () => this.solve(), () => this.settle()];
+    for (const step of steps) {
+      step();
+      if (this.waiting) return;
+    }
+  }
+
+  private plot(): boolean {
+    const offered = this.answerTo<{ premises: Premise[] }>({ id: "premises", kind: "premises" });
+    if (!offered) return false;
+    this.story = { ...this.story, premises: offered.premises };
+    const pick = this.ask({ id: "pick", kind: "pick" });
+    if (pick.state === "open") return false;
+    // A choice nobody could make is no reason to stop.
+    this.story = { ...this.story, premise: offered.premises[pick.state === "done" ? (pick.answer as { pick: number }).pick - 1 : 0] };
+    const voice = this.answerTo<Voice>({ id: "voice", kind: "voice" });
+    if (voice) this.story = { ...this.story, voice };
+    if (!this.outline() || !voice) return false;
+    const frame = this.answerTo<Frame>({ id: "frame", kind: "frame" });
+    if (!frame) return false;
+    this.story = { ...this.story, frame };
+    return true;
+  }
+
+  /** The plain story is read, and mended, before any of it is styled. That is when it is cheap. */
+  private outline(): boolean {
+    let lostAt: string | undefined;
+    for (let round = 1; round <= OUTLINE_ROUNDS + 1; round++) {
+      const beats = this.answerTo<Beats>({ id: again("beats", round), kind: "beats", lostAt });
+      // Beats that couldn't be mended leave the version before them.
+      if (!beats) return round > 1 && !this.waiting;
+      this.story = { ...this.story, beats };
+      const byPerson = outcomeOf(this.submissions, again("beats", round));
+      if (round > OUTLINE_ROUNDS || (byPerson.state === "done" && byPerson.by === "person")) return true;
+      const read = this.ask({ id: again("outline", round), kind: "outline" });
+      if (read.state === "open") return false;
+      const breaks = read.state === "done" ? (read.answer as OutlineAnswer).breaks.filter((b) => b.kind !== "quibble") : [];
+      if (breaks.length === 0) return true;
+      lostAt = breaks.map((b) => `- Stop ${b.stop}: they ${b.kind === "contradicts an earlier stop" ? "said it contradicts an earlier stop" : b.kind}. ${b.why}`).join("\n");
+    }
+    return true;
+  }
+
+  private write(): boolean {
+    for (const { number: stop } of this.plan.stops) {
+      const clue = this.answerTo<ClueAnswer>({ id: `clue-${stop}`, kind: "clue", stop });
+      if (!clue) break;
+      this.story = withPiece(this.story, "clue", stop, clue);
+      const challenge = this.answerTo<ChallengeAnswer>({ id: `challenge-${stop}`, kind: "challenge", stop });
+      if (challenge) this.story = withPiece(this.story, "challenge", stop, challenge);
+    }
+    return writtenInFull(this.story);
+  }
+
+  // ── Facts and answers ──────────────────────────────────────
+
+  private settle(): void {
+    for (const { number } of this.plan.stops) this.settleStop(number);
+  }
+
+  /** Reads a stop, has what is wrong written again, and reads it again, until it is clean or has had its turns. */
+  private settleStop(stop: number): void {
+    for (let turn = 0; turn <= MAX_CORRECTIONS; turn++) {
+      const text = this.textOf(stop);
+      const before = this.read.get(stop);
+      if (before?.text === text) return;
+      const times = (before?.times ?? 0) + 1;
+      const found = this.readStop(stop, times);
+      if (!found) return;
+      this.read.set(stop, { text, times });
+      let changed = false;
+      for (const target of ["clue", "challenge"] as const) {
+        const problems = found.filter((f) => f.target === target).map((f) => f.problem);
+        if (problems.length === 0) continue;
+        const mended = turn < MAX_CORRECTIONS && !this.isPersons(target, stop) ? this.writeAgain("correct", target, stop, problems.join(" "), times) : "left";
+        if (mended === "waiting") return;
+        this.doubts.push(...problems.map((problem) => ({ stop, problem, settled: mended === "changed" })));
+        changed ||= mended === "changed";
+      }
+      if (!changed) return;
+    }
+  }
+
+  private textOf(stop: number): string {
+    return [fullPassage(this.story, stop), JSON.stringify(this.story.challenges[stop - 1])].join("\n");
+  }
+
+  /** Somebody tries a graded question, again whenever it has changed. Undefined means there is nothing to try. */
+  private quiz(stop: number): Outcome | undefined {
+    const { kind } = this.plan.stops[stop - 1].answer;
+    const text = JSON.stringify(this.story.challenges[stop - 1]);
+    const before = this.quizzed.get(stop);
+    if ((kind !== "words" && kind !== "number") || before?.text === text) return undefined;
+    const times = (before?.times ?? 0) + 1;
+    this.quizzed.set(stop, { text, times });
+    return this.ask({ id: again(`quiz-${stop}`, times), kind: "quiz", stop });
+  }
+
+  /** What the readers of one stop object to, or null while they are still reading. */
+  private readStop(stop: number, times: number): Array<{ target: "clue" | "challenge"; problem: string }> | null {
+    const facts = this.ask({ id: again(`facts-${stop}`, times), kind: "facts", stop });
+    const quiz = this.quiz(stop);
+    if (facts.state === "open" || quiz?.state === "open") return null;
+    const claims = facts.state === "done" ? (facts.answer as FactsAnswer).claims.filter((c) => c.harm !== "none") : [];
+    const asked = quiz?.state === "done" ? quizProblem(this.plan.stops[stop - 1], this.story.challenges[stop - 1]!, quiz.answer as QuizAnswer) : null;
+    return [
+      ...claims.map(({ line, why }) => ({ target: findLine(this.story, stop, line) ?? ("clue" as const), problem: `"${line}" isn't in the facts. ${why} Change as little as you can, and keep the jokes.` })),
+      ...(asked ? [{ target: "challenge" as const, problem: asked }] : []),
+    ];
+  }
+
+  private writeAgain(kind: "correct" | "recast", target: Target, stop: number, problem: string, times: number): "changed" | "left" | "waiting" {
+    const outcome = this.ask({ id: again(`${kind}-${nameOf(target, stop)}`, times), kind, ...(stop > 0 ? { stop } : {}), edit: { target, problem } });
+    if (outcome.state === "open") return "waiting";
+    if (outcome.state === "stuck") return "left";
+    this.story = withPiece(this.story, target, stop, outcome.answer as Words);
+    return "changed";
+  }
+
+  // ── Style ──────────────────────────────────────────────────
+
+  /** One reader finds the flattest line; another says whether the new version is better. */
+  private judge(): void {
+    const judged = this.ask({ id: "judge", kind: "judge" });
+    if (judged.state !== "done") return;
+    const { flattest: stop, line, why, suggestion } = judged.answer as JudgeAnswer;
+    const target = findLine(this.story, stop, line);
+    if (!target) return;
+    const edited = (result: EditResult["result"]) => (this.edits = [{ stop, target, line, result }]);
+    if (this.isPersons(target, stop)) return void edited("not rewritten");
+    const edit = { target, problem: `An editor stopped at this line: "${line}" ${why} An idea, if you have no better one: ${suggestion}` };
+    const rewrite = this.ask({ id: "rewrite", kind: "rewrite", stop, edit });
+    if (rewrite.state === "open") return void edited("in progress");
+    // A rewrite that still has faults is no improvement to offer.
+    if (rewrite.state === "stuck" || rewrite.flags.length > 0) return void edited("not rewritten");
+    const rewritten = rewrite.answer as ClueAnswer | ChallengeAnswer;
+    const compared = this.ask({ id: "compare", kind: "compare", stop, edit, rewritten });
+    if (compared.state === "open") return void edited("in progress");
+    const isBetter = compared.state === "done" && (compared.answer as { pick: string }).pick === newVersionIs(this.plan, "compare");
+    if (isBetter) this.story = withPiece(this.story, target, stop, rewritten);
+    edited(isBetter ? "new version kept" : "old version kept");
+  }
+
+  // ── Somebody who knows nothing ─────────────────────────────
+
+  private readCold(): void {
+    for (let round = 1; round <= COLD_ROUNDS; round++) {
+      const answer = this.answerTo<ColdAnswer>({ id: `cold-${round}`, kind: "cold" });
+      if (!answer) return;
+      const lost = lostPieces(this.story, answer);
+      this.cold.push({ round, answer, lost: lost.map((l) => nameOf(l.target, l.stop)) });
+      if (lost.length === 0 || round === COLD_ROUNDS) return;
+      const results = lost.filter((l) => !this.isPersons(l.target, l.stop)).map((l) => this.writeAgain("recast", l.target, l.stop, l.problem, round));
+      if (results.includes("waiting")) return;
+      this.settle();
+      if (this.waiting || !results.includes("changed")) return;
+    }
+  }
+
+  private solve(): void {
+    this.solves = this.plan.stops.map(({ number }) => this.solveStop(number));
+  }
+
+  private solveStop(stop: number): SolveResult {
+    const answer = this.plan.stops[stop - 1].file.place;
+    let guesses: string[] = [];
+    for (const [hintsShown, solved] of RUNGS.entries()) {
+      const id = hintsShown === 0 ? `solve-${stop}` : `solve-${stop}-hint-${hintsShown}`;
+      const tried = this.answerTo<SolveAnswer>({ id, kind: "solve", stop, hintsShown });
+      if (!tried) return { stop, solved: "unknown", giveaway: false, guesses };
+      guesses = [...guesses, tried.place];
+      if (tried.place === answer) return { stop, solved, giveaway: hintsShown === 0 && tried.sure === "certain", guesses };
+    }
+    const lost: SolveResult = { stop, solved: "only when named", giveaway: false, guesses };
+    if (this.isPersons("clue", stop)) return lost;
+    const fix = this.answerTo<{ hints: string[] }>({ id: `fix-${stop}`, kind: "fix", stop, wrongGuess: guesses[guesses.length - 1] });
+    if (!fix) return lost;
+    // Kept even if the new hints don't help either.
+    this.story = withPiece(this.story, "clue", stop, { ...this.story.clues[stop - 1]!, hints: fix.hints });
+    const retried = this.answerTo<SolveAnswer>({ id: `recheck-${stop}`, kind: "recheck", stop, hintsShown: 2 });
+    if (!retried) return lost;
+    return { ...lost, solved: retried.place === answer ? "after new hints" : lost.solved, guesses: [...guesses, retried.place] };
+  }
 }
 
 const RUNGS: readonly Solvable[] = ["from the clue", "after hint 1", "after hint 2"];
 
-function solveStop(plan: PlannedHunt, submissions: readonly Submission[], stop: number, story: Story, ask: Ask, update: Update): SolveResult {
-  const answer = plan.stops[stop - 1].file.place;
-  let guesses: string[] = [];
-  for (const [hintsShown, solved] of RUNGS.entries()) {
-    const id = hintsShown === 0 ? `solve-${stop}` : `solve-${stop}-hint-${hintsShown}`;
-    const tried = ask({ id, kind: "solve", stop, hintsShown });
-    if (tried.state !== "done") return { stop, solved: "unknown", giveaway: false, guesses };
-    const { place, sure } = tried.answer as SolveAnswer;
-    guesses = [...guesses, place];
-    if (place === answer) return { stop, solved, giveaway: hintsShown === 0 && sure === "certain", guesses };
-  }
-  const lost: SolveResult = { stop, solved: "only when named", giveaway: false, guesses };
-  if (isPersons(submissions, `clue-${stop}`)) return lost;
-  const fix = ask({ id: `fix-${stop}`, kind: "fix", stop, wrongGuess: guesses[guesses.length - 1] });
-  if (fix.state !== "done") return lost;
-  const clue = story.clues[stop - 1]!;
-  // Read by the next piece, and by the finished hunt even if the new hints don't help either.
-  update({ ...story, clues: replaced(story.clues, stop - 1, { ...clue, hints: (fix.answer as { hints: string[] }).hints }) });
-  const again = ask({ id: `recheck-${stop}`, kind: "recheck", stop, hintsShown: 2 });
-  if (again.state !== "done") return lost;
-  const { place } = again.answer as SolveAnswer;
-  return { ...lost, solved: place === answer ? "after new hints" : lost.solved, guesses: [...guesses, place] };
+export function surveyRun({ plan }: Run, submissions: readonly Submission[]): Survey {
+  const walk = new Walk(plan, submissions);
+  walk.run();
+  const { pieces, story, solves, edits, doubts, cold } = walk;
+  return { pieces, story, solves, edits, doubts, cold, complete: writtenInFull(story) && pieces.every((p) => p.outcome.state !== "open") };
 }

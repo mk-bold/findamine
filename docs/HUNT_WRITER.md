@@ -51,29 +51,40 @@ Exit codes: 0 done, 1 the answer or the hunt isn't good enough yet, 2 the comman
 
 ## The pieces
 
+The story comes first, in plain words. Nothing is styled until somebody who knows nothing about it can follow it.
+
 | Piece | What it is |
 |---|---|
-| `premises` | Three premises. The seed deals out who might be talking, so runs don't all sound alike |
+| `premises` | Three premises. The seed deals out the shape of each and who tells it. Each has one plain sentence, two people, one object, what really happened, and what the player decides at the end |
 | `pick` | A reader compares them and keeps one |
-| `voice`, `beats` | How the narrator talks; what changes at each stop, and a small thing planted early for the ending |
+| `voice` | How the narrator sounds |
+| `beats` | For each stop, in plain notes: what somebody says they did there with the object, what the real fact shows about that, and why the player goes on. Code says at which stops the fact catches somebody out, and at which one it backs them up, so the answer stays open |
+| `outline` | A reader retells the beats and says where they got lost. `beats-2` and `beats-3` mend it |
 | `frame` | Title, description, theme and opening |
 | `clue-N` | A clue and two hints. Code adds the third, the name |
 | `challenge-N` | Everything else at the stop |
-| `facts-N` | A reader compares the stop with its facts and quotes what they don't support |
-| `correct-clue-N`, `correct-challenge-N` | The piece again, without those lines |
-| `judge-1`, `judge-2` | A reader who isn't told who wrote it compares the stops and quotes the flattest line |
-| `rewrite-R`, `compare-R` | That piece again. Another reader sees old and new as X and Y, and the better one stays |
+| `facts-N` | A reader compares the stop with its facts, and quotes what they don't support and any feelings or words given to a real person |
+| `quiz-N` | A reader answers a graded question, and names any other answer that could be defended |
+| `correct-clue-N`, `correct-challenge-N` | The piece again, with what those two found put right. **Then both read it again** (`facts-N-2`, `quiz-N-2`) |
+| `judge`, `rewrite`, `compare` | A reader quotes the flattest line. It is written again, and another reader keeps the better one without knowing which is new |
+| `cold-1`, `cold-2` | A reader who sees only what a player sees says who wants what, what their job is, what each stop told them and how it ended. Code compares that with the beats, and with what really happened |
+| `recast-...` | The pieces that lost the cold reader, written again. At most three |
 | `solve-N` | A reader sees the clue and the pack's place names, and names the place. If they are wrong they get hint 1 (`solve-N-hint-1`), then hint 2 |
 | `fix-N`, `recheck-N` | New hints when nobody could solve it, tried once more |
+
+A stop whose words changed after its fact reader saw them is read again, whoever changed them. After two corrections, what is still wrong goes in the report for a person.
 
 ## Checks
 
 Code checks every answer when it is handed in:
 
 - the shape of the JSON
+- the story: two named people at most, a sentence that says what "you" do, an ending the player writes, a last question that says what really happened, and beats where a person does something with the object instead of reciting a fact
 - the [quality checker](HUNT_QUALITY_RUBRIC.md)'s rules
 - numbers, names, directions and things to see that weren't supplied
-- that the clue or challenge uses the stop's odd detail, and that the planted thing is there when it should be
+- feelings or quotes given to real people, and hints that lead to something on the stop's avoid list
+- that the clue or challenge uses the stop's odd detail, that the task comes first, and that the player is told what they found out
+- answers lifted from the primer, wrong answers that tempt nobody, and questions that do the thinking for the player
 - lines copied from the prompt or repeated at another stop
 - habits that sound like AI: groups of three, "not just X but Y", whispering walls, neat endings, clues that open alike. They are in `src/lib/hunts/writer/habits.ts`
 
@@ -89,8 +100,9 @@ A person can also replace any piece of writing this way after it was accepted, t
 
 ## What it can't do
 
+- Nothing compares the stops with each other for contradictions. A cold reader asked to do it missed a real one. When a stop is corrected, the later ones may still say the old thing, and the report says so.
 - Code compares words. A false claim made of true words gets past it, and the fact reader is a small model that misses things. **A person has to read each stop against its facts.**
-- The fact reader runs before the judge. Lines rewritten after that (`rewrite-R`, `fix-N`) have only been through the code checks.
+- The cold reader is a small model too. It can say a story is clear when a person would find it thin.
 - The solver reads place names, not the campus. "Solved" means the clue fits that name better than the others.
 - Nobody has walked it. The report lists what to check on foot.
 - The judge finds the flattest line. It can't tell whether the hunt is good.
