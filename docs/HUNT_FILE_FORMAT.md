@@ -97,7 +97,7 @@ The map's center and radius are worked out from the pins.
 | `clue`, `hints` | yes | The checker wants exactly three hints, and only the last may name the place |
 | `hot_cold` | | Show the hot/cold meter. `true` by default |
 | `scaffolding` | | `high`, `medium` (default) or `low` |
-| `primer` | | `title`, `text` and optional `items`: what a player reads before the challenge |
+| `primer` | | `title`, `text` and optional `items`: what a player reads first, before the clue, so it must not give the place away |
 | `reading_check` | | `{"questions": [{"question", "options", "correct_answer"}]}`, about the primer |
 | `task_title`, `type`, `content` | yes | The challenge, below |
 | `fact_sources` | | Where graded facts come from, below |
