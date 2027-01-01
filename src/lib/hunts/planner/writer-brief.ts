@@ -17,12 +17,17 @@ const AUDIENCE_NAMES: Record<PlannedHunt["request"]["audience"], string> = {
 export const HOW_TO_WRITE = `First think of four very different story ideas and pick the one you'd most want to play. Plan the whole arc before you write a word of it. Keep the other ideas and the planning to yourself.
 
 What makes one good:
-- You can say the story in one line, such as "a brownie thief is on the run across town". The player has a clear job from the first sentence, something changes at every stop, and the last stop settles it with something the player does.
-- The place and its odd true detail cause the story beat. The detail isn't pasted in beside it.
-- Clues are fun to solve. They describe the place sideways, without naming it, and a clever person gets there. One joke beats three.
+- Somebody in it wants something, and it matters to them. Make the player care about that person before you make them laugh. A small real hurt, hope or debt beats a wacky premise.
+- There is one question the player wants answered from the first paragraph, small enough to say in one line. The player has a clear job.
+- The places answer it. Each stop gives up one piece of evidence that only that place has, and a later stop uses it. With any stop cut, the ending wouldn't work.
+- Near the end, a piece of evidence overturns what the player believed. The last stop then gives them something to decide, make or say that settles it.
+- Every timeline, sum and motive holds up when a clever friend pokes at it, and the opening doesn't contradict the ending.
+- Every answer can be worked out from what the player has been told or can see there. Before you finish, answer each challenge yourself using only that. If two options both fit, add the missing detail or change the question.
+- If a later stop needs a number or a word from an earlier one, the earlier challenge checks it, so nobody walks on with a wrong one.
+- Clues are fun to solve. They describe the place sideways, without naming it, and a clever person gets there. Plain dry wit beats rhyme. One joke beats three.
 - It is specific, dry and warm. Trust the reader: don't explain jokes or sum up feelings.
 - The player always knows what to do. Instructions are plain.
-- Graded questions need a little thinking, and the wrong answers are tempting or funny.
+- The challenges feel different from each other: find it, work it out, catch the lie, do something silly together, write something. Two sums at most. The question never hands over what the player came to look at.
 - There are two or three characters at most, and nothing important happens offstage.`;
 
 export const WHAT_PLAYERS_SEE = `What a player sees, in order:
