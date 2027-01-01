@@ -43,19 +43,19 @@ export const SPONSOR_INQUIRY_HREF =
  */
 export const HOUSE_ADS: readonly TextAdConfig[] = [
   {
-    title: "FacultaStudio — AI-assisted research & course workspace",
+    title: "FacultaStudio: AI-assisted research & course workspace",
     description: "Organize literature, syllabi, and empirical workflows in one place.",
     domain: "facultastudio.com",
     href: "https://facultastudio.com",
   },
   {
-    title: "Skilled Graph — Verifiable skills & learning pathways",
+    title: "Skilled Graph: Verifiable skills & learning pathways",
     description: "Map competencies and track real-world project mastery.",
     domain: "skilledgraph.com",
     href: "https://skilledgraph.com",
   },
   {
-    title: "SEALED Research — Preregistered AI & behavioral studies",
+    title: "SEALED Research: Preregistered AI & behavioral studies",
     description: "Transparent field experiments on learning, privacy, and human-AI trust.",
     domain: "sealedresearch.org",
     href: "https://sealedresearch.org",

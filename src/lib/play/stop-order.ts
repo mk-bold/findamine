@@ -43,10 +43,15 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** Numbers in [0, 1) that are always the same for the same `seed`. */
+export function seededRandom(seed: string): () => number {
+  return mulberry32(hashSeed(seed));
+}
+
 /** A new array with the items in a random order fixed by `seed` (Fisher–Yates). */
 export function seededShuffle<T>(items: ReadonlyArray<T>, seed: string): T[] {
   const out = [...items];
-  const rand = mulberry32(hashSeed(seed));
+  const rand = seededRandom(seed);
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];

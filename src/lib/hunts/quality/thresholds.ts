@@ -84,6 +84,11 @@ export const BACKTRACK_MAX_STOPS = 9;
 /** Three kinds of challenge in five stops feels varied; more than four kinds adds little. */
 export const VARIETY = { shareOfStops: 0.6, maxNeeded: 4 };
 
+/** Kinds of challenge a hunt with this many stops needs for full marks. */
+export function varietyNeeded(stops: number): number {
+  return Math.min(VARIETY.maxNeeded, Math.ceil(stops * VARIETY.shareOfStops));
+}
+
 /** Under half the stops needing you there, the hunt could be played from a couch. */
 export const ON_SITE_SHARE = 0.5;
 

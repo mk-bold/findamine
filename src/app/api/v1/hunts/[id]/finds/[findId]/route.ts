@@ -17,6 +17,7 @@ import {
 import { internalError } from "@/lib/utils/internal-error";
 import { assertStopSetEditable } from "../../../delivery-guard";
 import { assertFindContentAllowed } from "../../../find-content-guard";
+import { editGuardFrom, editGuardFromQuery, notDraftResponse, staleResponse } from "../../../edit-guard";
 import { freezesStops } from "@/lib/hunts/delivery-lock";
 import { isScheduledHunt } from "@/lib/hunts/schedule";
 
@@ -45,6 +46,9 @@ export async function PUT(
     if (hunt.created_by !== user.id && !["admin", "researcher"].includes(user.role)) {
       throw new ApiError(403, "You can only edit finds in your own hunts");
     }
+    const guard = editGuardFrom(body);
+    const notDraft = notDraftResponse(guard, hunt.status);
+    if (notDraft) return notDraft;
 
     const updates = parseFindFields(body);
     if (Object.keys(updates).length === 0) {
@@ -84,16 +88,14 @@ export async function PUT(
       predicted = !!before && findTextChanged(before as unknown as Record<string, unknown>, updates);
     }
 
-    const { data: find, error } = await supabase
-      .from("finds")
-      .update(updates)
-      .eq("id", findId)
-      .eq("hunt_id", id)
-      .is("deleted_at", null)
+    const update = supabase.from("finds").update(updates).eq("id", findId).eq("hunt_id", id).is("deleted_at", null);
+    const { data: find, error } = await (guard.version ? update.eq("updated_at", guard.version) : update)
       .select("*, locations(*), tasks(*), primers(*)")
       .maybeSingle();
 
     if (error) throw internalError("/api/v1/hunts/[id]/finds/[findId]", error);
+    // Changed or removed since: either way the caller has to load what is there now.
+    if (!find && guard.version) return staleResponse();
     if (!find) throw new ApiError(404, "Stop not found in this hunt");
 
     if (await settleRequeue(supabase, id, wasListed, predicted)) {
@@ -128,18 +130,22 @@ export async function DELETE(
     if (hunt.created_by !== user.id && !["admin", "researcher"].includes(user.role)) {
       throw new ApiError(403, "You can only delete finds in your own hunts");
     }
+    const guard = editGuardFromQuery(new URL(request.url).searchParams);
+    const notDraft = notDraftResponse(guard, hunt.status);
+    if (notDraft) return notDraft;
     // A locked study hunt (or one with assigned orders) has frozen stops.
     await assertStopSetEditable(supabase, { hunt: { id, status: hunt.status, metadata: hunt.metadata, starts_at: hunt.starts_at, ends_at: hunt.ends_at }, route: ROUTE });
 
-    const { data: removed, error } = await supabase
+    const removal = supabase
       .from("finds")
       .update({ deleted_at: new Date().toISOString() })
       .eq("id", findId)
       .eq("hunt_id", id)
-      .is("deleted_at", null)
-      .select("id");
+      .is("deleted_at", null);
+    const { data: removed, error } = await (guard.version ? removal.eq("updated_at", guard.version) : removal).select("id");
 
     if (error) throw internalError("/api/v1/hunts/[id]/finds/[findId]", error);
+    if (guard.version && removed?.length === 0) return staleResponse();
     if (!removed || removed.length === 0) throw new ApiError(404, "Stop not found in this hunt");
 
     return Response.json({ message: "Find deleted" });

@@ -21,6 +21,7 @@ import { firstFlagged } from "@/lib/hunts/text-filter";
 import { logger } from "@/lib/utils/logger";
 import { huntHasPlaySessions, prepareMetadataUpdate } from "../delivery-guard";
 import { settleNavigationHelp } from "../navigation-help-guard";
+import { editGuardFrom, notDraftResponse, staleResponse } from "../edit-guard";
 import { isDeliveryLocked, stopsFrozen } from "@/lib/hunts/delivery-lock";
 import { fullDeliveryMetadata, saveClueOrders, storedMetadata } from "@/lib/hunts/clue-orders-store";
 import { readClueDelivery, withoutClueOrders } from "@/lib/play/clue-delivery";
@@ -149,6 +150,9 @@ export async function PUT(
     ) {
       throw new ApiError(403, "Not authorized to edit this hunt");
     }
+    const guard = editGuardFrom(body);
+    const notDraft = notDraftResponse(guard, existing.status);
+    if (notDraft) return notDraft;
 
     const allowedFields = [
       "title", "description", "target_audience", "play_mode",
@@ -223,17 +227,16 @@ export async function PUT(
       throw new ApiError(400, `${flagged[0].toUpperCase()}${flagged.slice(1)} contains language that isn't allowed on Findamine.`);
     }
 
-    const { data: hunt, error } = await supabase
-      .from("hunts")
-      .update(updates)
-      .eq("id", id)
-      .select()
-      .single();
+    const update = supabase.from("hunts").update(updates).eq("id", id);
+    const { data: hunt, error } = guard.version
+      ? await update.eq("updated_at", guard.version).select().maybeSingle()
+      : await update.select().single();
 
     if (error) {
       logger.error("hunt.update_failed", { huntId: id, error: error.message });
       throw new ApiError(500, "Couldn't save the hunt. Please try again.");
     }
+    if (!hunt) return staleResponse();
     if (delivery) {
       await saveClueOrders(supabase, { huntId: id, before: delivery.before, after: delivery.after, route: ROUTE });
       hunt.metadata = delivery.after;

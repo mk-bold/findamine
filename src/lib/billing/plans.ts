@@ -52,7 +52,7 @@ export const PLAN_CATALOG: readonly PlanDefinition[] = [
       `Up to ${EVENT_PASS_PLAYER_CAP} players for one hunt/event`,
       "Ad-free experience",
       "Great for campus orientations, reunions & youth groups",
-      "One-time $29 payment — never auto-renews",
+      "One-time $29 payment, never auto-renews",
     ],
   },
   {

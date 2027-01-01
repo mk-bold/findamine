@@ -21,6 +21,9 @@ file's shape and consistency. It can't tell whether a fact is true or a pin is i
 - A `mapped` pin came from a map. Only a `walked` pin has been stood on. Walk every stop before a hunt goes live.
 - Copy `hazardFlags`, and respect `access.avoid`, `sensitivity` and `hours`. `hours: null` means we could not confirm them.
 - Pick stops from one or two neighboring clusters, then run the hunt through `docs/HUNT_QUALITY_RUBRIC.md`.
+- `hold` marks a place that is in doubt, with the reason. Leave it out until someone has been there.
+
+[The hunt planner](HUNT_PLANNER.md) follows these rules for you.
 
 ## Adding a place
 
@@ -36,6 +39,9 @@ file's shape and consistency. It can't tell whether a fact is true or a pin is i
 5. **Look for the odd and specific**: a theft, a mistake, a failed plan, a nickname. Opening dates and square feet don't make a stop.
 6. **List what a player can see, count, read or hear.** Keep `needsWalk: true` unless two sources describe it and it is unlikely to change.
 7. Run the check.
+
+If something about a place is in doubt, such as building work or an unmapped door, add
+`"hold": { "reason": "...", "since": "YYYY-MM-DD" }`. Remove it once a person has checked.
 
 After walking a pin, correct `lat`, `lng` and `radiusM`, set `status` to `walked` and add `walkedOn`. Update `needsWalk` for
 what you saw.

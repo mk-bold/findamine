@@ -12,6 +12,8 @@ import { assertCleanFindText, canAccessHunt, requeuedMessage, settleRequeue } fr
 import { internalError } from "@/lib/utils/internal-error";
 import { assertStopSetEditable } from "../../delivery-guard";
 import { assertFindContentAllowed } from "../../find-content-guard";
+import { editGuardFrom, notDraftResponse } from "../../edit-guard";
+import { findWithId, parseFindId } from "../../find-with-id";
 
 export async function GET(
   request: NextRequest,
@@ -63,6 +65,7 @@ export async function POST(
     const body = await request.json();
     const fields = parseFindFields(body);
     assertCleanFindText(fields);
+    const findId = parseFindId(body.id);
     const supabase = await createSupabaseServiceClient();
 
     // Verify hunt ownership
@@ -77,6 +80,8 @@ export async function POST(
     if (hunt.created_by !== user.id && !["admin", "researcher"].includes(user.role)) {
       throw new ApiError(403, "You can only add finds to your own hunts");
     }
+    const notDraft = notDraftResponse(editGuardFrom(body), hunt.status);
+    if (notDraft) return notDraft;
     // A locked study hunt (or one with assigned orders) has frozen stops.
     await assertStopSetEditable(supabase, { hunt: { id, status: hunt.status, metadata: hunt.metadata, starts_at: hunt.starts_at, ends_at: hunt.ends_at }, route: "/api/v1/hunts/[id]/finds" });
 
@@ -105,11 +110,18 @@ export async function POST(
         hot_cold_enabled: true,
         metadata: {},
         ...fields,
+        ...(findId ? { id: findId } : {}),
         hunt_id: id,
       })
       .select("*, locations(*), tasks(*), primers(*)")
       .single();
 
+    // The id is taken: a repeated request, or a removed stop being put back.
+    if (error?.code === "23505" && findId) {
+      // Only in a draft, so nothing returns to a listed hunt without review.
+      if (hunt.status !== "draft") throw new ApiError(409, "That stop couldn't be added. Add it again.");
+      return Response.json({ find: await findWithId(supabase, { huntId: id, findId, sortOrder: nextOrder, route: "/api/v1/hunts/[id]/finds" }) });
+    }
     if (error) throw internalError("/api/v1/hunts/[id]/finds", error);
 
     // A new stop on a listed hunt is unreviewed content: back to the queue

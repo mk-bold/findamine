@@ -154,6 +154,12 @@ describe("checkPlacePack", () => {
     expect(warnings.join()).toContain("old-mill and mill-pond");
   });
 
+  it("lets a place be put on hold, with a reason and a real date", () => {
+    expect(check(makePack([makePlace({ hold: { reason: "Under repair.", since: "2026-12-31" } })])).errors).toEqual([]);
+    expect(check(makePack([makePlace({ hold: { since: "2026-12-31" } })])).errors.join()).toContain("hold.reason");
+    expect(check(makePack([makePlace({ hold: { reason: "Under repair.", since: "2027-02-01" } })])).errors.join()).toContain("in the future");
+  });
+
   it("uses the app's own hazard flags", () => {
     expect(PIN_HAZARD_FLAGS).toEqual(HAZARD_FLAGS);
   });

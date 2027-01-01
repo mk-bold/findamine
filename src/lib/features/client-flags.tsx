@@ -14,9 +14,11 @@ export interface ClientFlags {
   groups: boolean;
   /** Weekly boards inside groups (FINDAMINE_WEEKLY_BOARDS_ENABLED), for accounts that have groups. */
   weeklyBoards: boolean;
+  /** The new hunt builder, for this viewer (canUseHuntWorkspace). */
+  huntWorkspace: boolean;
 }
 
-const OFF: ClientFlags = { journal: false, groups: false, weeklyBoards: false };
+const OFF: ClientFlags = { journal: false, groups: false, weeklyBoards: false, huntWorkspace: false };
 
 const ClientFlagsContext = createContext<ClientFlags>(OFF);
 

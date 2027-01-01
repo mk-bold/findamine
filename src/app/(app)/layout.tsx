@@ -19,6 +19,8 @@ import type { AgeBand } from "@/lib/themes/tokens";
 import { bandForUser } from "@/lib/utils/age-band";
 import { LOOK_COOKIE, isLooksEnabled, resolveLook } from "@/lib/themes/looks";
 import { ClientFlagsProvider } from "@/lib/features/client-flags";
+import { canUseHuntWorkspace } from "@/lib/hunts/workspace/flag";
+import { HideInWorkspace } from "@/components/hunts/workspace/hide-in-workspace";
 import { isJournalEnabled } from "@/lib/journal/entry";
 import { canUseGroups } from "@/lib/groups/eligibility";
 import { groupsEnabled } from "@/lib/groups/flag";
@@ -204,10 +206,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       {/* Tab bar, active-hunt mini-bar, and the bottom padding they need. */}
       {/* Release flags for entry points only; each feature checks its own flag. */}
-      <ClientFlagsProvider flags={{ journal: isJournalEnabled(), groups: hasGroups, weeklyBoards: hasGroups && weeklyBoardsEnabled() }}>
+      <ClientFlagsProvider
+        flags={{
+          journal: isJournalEnabled(),
+          groups: hasGroups,
+          weeklyBoards: hasGroups && weeklyBoardsEnabled(),
+          huntWorkspace: canUseHuntWorkspace(viewer),
+        }}
+      >
         <AppChrome user={profile ? { role: profile.role, shows_my_hunts: myHunts } : null}>
           {children}
-          {adsEligible && profile && <SponsoredCard eligible={adsEligible} seed={profile.id} />}
+          {adsEligible && profile && (
+            <HideInWorkspace>
+              <SponsoredCard eligible={adsEligible} seed={profile.id} />
+            </HideInWorkspace>
+          )}
         </AppChrome>
       </ClientFlagsProvider>
     </AgeBandProvider>

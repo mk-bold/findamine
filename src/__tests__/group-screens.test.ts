@@ -70,7 +70,7 @@ const settings = async (d: GroupDetail) => {
   h.loads[`${API}/${ID}`] = ready(d);
   h.loads[`${API}/${ID}/board-visibility`] = ready({ board_visibility: "shown" });
   const page = await GroupSettingsPage({ params });
-  return html(ClientFlagsProvider({ flags: { journal: false, groups: true, weeklyBoards: true }, children: page }));
+  return html(ClientFlagsProvider({ flags: { journal: false, groups: true, weeklyBoards: true, huntWorkspace: false }, children: page }));
 };
 const invite = async (d: GroupDetail, invites: unknown[], query: { new?: string } = {}) => {
   h.loads[`${API}/${ID}`] = ready(d);
@@ -101,7 +101,7 @@ describe("the release switch", () => {
     h.loads[`${API}/${ID}`] = ready(detail("member"));
     h.loads[`${API}/${ID}/board-visibility`] = ready({ board_visibility: "shown" });
     const draw = async (page: Promise<ReactElement>, weeklyBoards: boolean) =>
-      html(ClientFlagsProvider({ flags: { journal: false, groups: true, weeklyBoards }, children: await page }));
+      html(ClientFlagsProvider({ flags: { journal: false, groups: true, weeklyBoards, huntWorkspace: false }, children: await page }));
     const homePage = () => GroupPage({ params, searchParams: none });
     expect(await draw(homePage(), true)).toContain("Loading this week's board");
     expect(await draw(homePage(), false)).not.toMatch(/board|mt-7 empty:hidden/i);
@@ -111,7 +111,7 @@ describe("the release switch", () => {
 
   it("decides whether Profile links to groups", () => {
     const profile = (groups: boolean) =>
-      html(ClientFlagsProvider({ flags: { journal: false, groups, weeklyBoards: false }, children: createElement(SettingsList, { role: "adult" }) }));
+      html(ClientFlagsProvider({ flags: { journal: false, groups, weeklyBoards: false, huntWorkspace: false }, children: createElement(SettingsList, { role: "adult" }) }));
     expect(profile(true)).toContain('href="/groups"');
     expect(profile(false)).not.toContain("/groups");
   });
