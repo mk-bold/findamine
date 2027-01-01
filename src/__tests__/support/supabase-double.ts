@@ -39,6 +39,8 @@ export interface DoubleOptions {
   embeds?: Record<string, Record<string, EmbedSpec>>;
   /** rpc handlers by function name. */
   rpc?: Record<string, (args: Row) => unknown>;
+  /** Set updated_at on every insert and update to a new, later time, as the database triggers do. */
+  touchUpdatedAt?: boolean;
   /** Bearer tokens → auth user (for getAuthUser's Bearer path). */
   authTokens?: Record<string, { id: string }>;
 }
@@ -347,7 +349,12 @@ class Query implements PromiseLike<Result> {
     const out = { ...row };
     if (out.id === undefined) out.id = randomUUID();
     if (out.created_at === undefined) out.created_at = new Date().toISOString();
+    if (this.db.touchUpdatedAt) out.updated_at = this.db.nextTimestamp();
     return out;
+  }
+
+  private touch(): Row {
+    return this.db.touchUpdatedAt ? { updated_at: this.db.nextTimestamp() } : {};
   }
 
   private execute(): Result {
@@ -382,7 +389,7 @@ class Query implements PromiseLike<Result> {
         for (const r of list) {
           const existing = this.rows().find((x) => cols.every((c) => eq(x[c], r[c])));
           if (existing) {
-            if (!this.upsertOpts.ignoreDuplicates) Object.assign(existing, r);
+            if (!this.upsertOpts.ignoreDuplicates) Object.assign(existing, r, this.touch());
             touched.push(existing);
           } else {
             const s = this.stamp(r);
@@ -396,7 +403,7 @@ class Query implements PromiseLike<Result> {
       }
       case "update": {
         const rows = this.matching();
-        for (const r of rows) Object.assign(r, this.payload as Row);
+        for (const r of rows) Object.assign(r, this.payload as Row, this.touch());
         return this.returning ? this.finish(rows) : { data: null, error: null, count: null };
       }
       case "delete": {
@@ -415,6 +422,8 @@ export class SupabaseDouble {
   readonly embeds: Record<string, Record<string, EmbedSpec>>;
   readonly rpcHandlers: Record<string, (args: Row) => unknown>;
   readonly authTokens: Record<string, { id: string }>;
+  readonly touchUpdatedAt: boolean;
+  private clock = Date.parse("2026-01-01T00:00:00Z");
   /** Every executed statement, for asserting "exactly N inserts" etc. */
   readonly log: { table: string; op: Op }[] = [];
 
@@ -425,6 +434,13 @@ export class SupabaseDouble {
     for (const [t, rels] of Object.entries(opts.embeds || {})) this.embeds[t] = { ...(this.embeds[t] || {}), ...rels };
     this.rpcHandlers = opts.rpc || {};
     this.authTokens = opts.authTokens || {};
+    this.touchUpdatedAt = opts.touchUpdatedAt ?? false;
+  }
+
+  /** Always later than the last one, so two quick updates never share a version. */
+  nextTimestamp(): string {
+    this.clock += 1000;
+    return new Date(this.clock).toISOString();
   }
 
   table(name: string): Row[] {

@@ -10,9 +10,11 @@ import { createContext, useContext, type ReactNode } from "react";
 export interface ClientFlags {
   /** The discovery journal (FINDAMINE_JOURNAL_ENABLED). */
   journal: boolean;
+  /** The new hunt builder, for this viewer (canUseHuntWorkspace). */
+  huntWorkspace: boolean;
 }
 
-const OFF: ClientFlags = { journal: false };
+const OFF: ClientFlags = { journal: false, huntWorkspace: false };
 
 const ClientFlagsContext = createContext<ClientFlags>(OFF);
 
