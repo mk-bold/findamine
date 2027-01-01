@@ -2,20 +2,20 @@ import { checkHunt, normalizeHunt, type Finding } from "@/lib/hunts/quality";
 import { MAX_STOP_RADIUS_M, MIN_STOP_RADIUS_M } from "@/lib/play/arrival-check";
 import { HAZARD_LABELS, normalizeHazardFlags } from "@/lib/safety/hazards";
 import { partPayload } from "./parts";
+import { describeQuality, type Quality } from "./suggestions";
 import type { Draft, SavedHunt, Stop } from "./types";
 
 /**
  * The "to fix" list: the hunt quality checker's must-pass rules, run on the
  * draft in the browser and worded for someone writing a hunt.
  *
- * The seam for the live quality score (B4): checkHunt already returns both
- * scores and the reader questions; only its gates are used here. Nothing in
- * this file decides whether a hunt may be submitted.
+ * The same run also gives the two quality scores; suggestions.ts puts those in
+ * words. Nothing in this file decides whether a hunt may be submitted.
  */
 
 /** The box in the stop editor (or Settings) a check points at. */
 export type CheckField =
-  | "title" | "description" | "place" | "safety" | "clue" | "hint-1" | "hint-2" | "hint-3" | "kind" | "question" | "answer" | "primer";
+  | "title" | "description" | "minutes" | "place" | "safety" | "clue" | "hint-1" | "hint-2" | "hint-3" | "kind" | "question" | "answer" | "primer";
 
 export interface Check {
   key: string;
@@ -132,8 +132,14 @@ function wordFinding(finding: Finding, draft: Draft, index: number): Check[] {
   return worded ? [{ key, stopId: stop?.id ?? null, field: worded[0], text: worded[1], note: false }] : [];
 }
 
-/** Hunt-wide checks first, then each stop's in order, notes last. */
-export function draftChecks(draft: Draft, saved: Pick<SavedHunt, "stops" | "metadata">): Check[] {
+export interface DraftReport {
+  /** Hunt-wide checks first, then each stop's in order, notes last. */
+  checks: Check[];
+  /** Null when the hunt can't be read. */
+  quality: Quality | null;
+}
+
+export function draftReport(draft: Draft, saved: Pick<SavedHunt, "stops" | "metadata">): DraftReport {
   const metadata = new Map(saved.stops.map((s) => [s.value.id, s.metadata]));
   const normalized = normalizeHunt({
     title: draft.hunt.title,
@@ -146,9 +152,14 @@ export function draftChecks(draft: Draft, saved: Pick<SavedHunt, "stops" | "meta
     stops: draft.stops.map((s) => stopInput(s, metadata.get(s.id))),
   });
   if (!normalized.ok) {
-    return [{ key: "unreadable", stopId: null, field: null, note: true, text: "Part of this hunt is in an old format, so it can't be checked here." }];
+    const text = "Part of this hunt is in an old format, so it can't be checked here.";
+    return { checks: [{ key: "unreadable", stopId: null, field: null, note: true, text }], quality: null };
   }
-  const checks = checkHunt(normalized.draft).findings.flatMap((f, i) => wordFinding(f, draft, i));
+  const report = checkHunt(normalized.draft);
+  const found = report.findings.flatMap((f, i) => wordFinding(f, draft, i));
   const rank = (c: Check) => (c.note ? draft.stops.length + 1 : draft.stops.findIndex((s) => s.id === c.stopId));
-  return [...checks].sort((a, b) => rank(a) - rank(b));
+  const checks = [...found].sort((a, b) => rank(a) - rank(b));
+  return { checks, quality: describeQuality(report, draft, checks) };
 }
+
+export const draftChecks = (...args: Parameters<typeof draftReport>): Check[] => draftReport(...args).checks;

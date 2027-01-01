@@ -3,35 +3,45 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { addStop, duplicateStop, movePin, moveStop, removeStop, setHunt, setPart } from "@/lib/hunts/workspace/edits";
 import type { Check, CheckField } from "@/lib/hunts/workspace/checks";
+import type { ShortcutAction } from "@/lib/hunts/workspace/shortcuts";
 import type { SaveState, WorkspaceStore } from "@/lib/hunts/workspace/store";
 import { ConflictList, FixList } from "./fix-list";
 import { fieldId, OUTLINE_BUTTON_CLASS, QUIET_BUTTON_CLASS } from "./fields";
+import { PlayerPreview } from "./player-preview";
+import { QualityPanel } from "./quality-panel";
 import { SettingsStrip } from "./settings-strip";
+import { ShortcutsHelp } from "./shortcuts-help";
 import { StopEditor, type SetPart } from "./stop-editor";
 import { StopList, stopName } from "./stop-list";
 import { useChecks } from "./use-checks";
+import { useShortcuts } from "./use-shortcuts";
 import { useWorkspaceState } from "./use-workspace-store";
 import { WorkspaceHeader } from "./workspace-header";
 import { WorkspaceMap } from "./workspace-map";
 
-const SETTINGS_FIELDS: ReadonlySet<CheckField> = new Set(["description"]);
+const SETTINGS_FIELDS: ReadonlySet<CheckField> = new Set(["description", "minutes"]);
+/** The heading of the right-hand column, whether it shows the editor or the preview. */
 const TITLE_ID = "stop-editor-title";
+const isWide = () => window.matchMedia("(min-width: 1024px)").matches;
 
 /** The stop list, the map and the stop editor on one screen. All state and saving is in the store. */
 export function Workspace({ store }: { store: WorkspaceStore }) {
   const { draft, saved, selectedId, canUndo, save, problems, conflicts, notice } = useWorkspaceState(store);
-  const checks = useChecks(draft, saved);
+  const report = useChecks(draft, saved);
+  const checks = report?.checks ?? null;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [said, setSaid] = useState("");
-  const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const [focus, setFocus] = useState<{ id: string; atTop?: boolean } | null>(null);
 
   // After the box asked for has been rendered (another stop, an opened section), go to it.
   useEffect(() => {
     if (!focus) return;
     const target = document.getElementById(focus.id);
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "center" });
+    target?.scrollIntoView({ block: focus.atTop ? "start" : "center" });
   }, [focus]);
 
   const { stops } = draft;
@@ -49,6 +59,8 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
   const goTo = (stopId: string | null, field: CheckField | null) => {
     if (stopId) store.select(stopId);
     if (field && SETTINGS_FIELDS.has(field)) setSettingsOpen(true);
+    // Every other box but the title is in the editor.
+    else if (field && field !== "title") setPreviewing(false);
     if (field || stopId) setFocus({ id: field ? fieldId(field) : TITLE_ID });
   };
   const add = useCallback(
@@ -56,6 +68,7 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
       const id = crypto.randomUUID();
       store.edit((d) => addStop(d, id, at), { select: id });
       setAdding(false);
+      setPreviewing(false);
       setSaid(`Added stop ${store.getState().draft.stops.length}.`);
       setFocus({ id: fieldId(at.name ? "clue" : "place") });
     },
@@ -78,11 +91,53 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
   };
   const duplicate = () => {
     if (!stop) return;
+    setPreviewing(false);
     const id = crypto.randomUUID();
     store.edit((d) => duplicateStop(d, stop.id, id), { select: id });
     setSaid(`Copied ${stopName(stop)} to stop ${index + 2}.`);
     setFocus({ id: fieldId("place") });
   };
+  const undo = () => {
+    if (!canUndo) return;
+    store.undo();
+    setSaid("Undone.");
+  };
+  const toggleAdd = () => {
+    if (!adding && !window.matchMedia("(min-width: 768px)").matches) setFocus({ id: "workspace-map" });
+    setAdding(!adding);
+  };
+  const preview = (on: boolean, moveFocus: boolean) => {
+    if (!stop) return;
+    setPreviewing(on);
+    // Below the three-column width the preview is further down the page; at the top of the screen the whole phone fits.
+    if (moveFocus || !isWide()) setFocus({ id: TITLE_ID, atTop: on });
+  };
+  const step = (by: 1 | -1) => {
+    const next = stops[index + by];
+    if (next) return goTo(next.id, null);
+    if (stop) setSaid(by > 0 ? "This is the last stop." : "This is the first stop.");
+  };
+  const arrange = (action: () => void) => {
+    if (canArrange) action();
+    else setSaid("Stops can't be added to a hunt that has been played.");
+  };
+  const addByKey = () => {
+    toggleAdd();
+    // Without a mouse the next step is the button on the map that adds a stop in the middle of it.
+    setFocus({ id: adding ? TITLE_ID : "workspace-map" });
+    setSaid(adding ? "Cancelled adding." : "Adding a stop. Click the map, or use the middle of the map.");
+  };
+  const SHORTCUT_ACTIONS: Record<ShortcutAction, () => void> = {
+    next: () => step(1),
+    previous: () => step(-1),
+    add: () => arrange(addByKey),
+    duplicate: () => arrange(duplicate),
+    preview: () => preview(!previewing, true),
+    undo,
+    help: () => setHelpOpen(true),
+  };
+  const { lettersOn, setLettersOn } = useShortcuts((action) => SHORTCUT_ACTIONS[action]());
+  const quality = <QualityPanel stops={stops} quality={report?.quality ?? null} onGo={(s) => goTo(s.stopId, s.field)} />;
 
   return (
     <main data-fm-workspace className="flex flex-col bg-themed-bg text-themed-text lg:h-[calc(100dvh-var(--fm-header-h,65px))]">
@@ -94,10 +149,11 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
         settingsOpen={settingsOpen}
         toFix={checks && checks.filter((c) => !c.note).length + problems.length}
         onTitle={(title) => store.edit((d) => setHunt(d, { title }), { group: "hunt:title" })}
-        onUndo={() => {
-          store.undo();
-          setSaid("Undone.");
-        }}
+        previewing={previewing && !!stop}
+        canPreview={!!stop}
+        onUndo={undo}
+        onTogglePreview={() => preview(!previewing, false)}
+        onShowShortcuts={() => setHelpOpen(true)}
         onToggleSettings={() => setSettingsOpen((open) => !open)}
         onShowFixes={() => setFocus({ id: "fix-list-title" })}
       />
@@ -131,15 +187,14 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
               setAdding(false);
               store.select(id);
               // Below the three-column width the editor is further down the page.
-              if (!window.matchMedia("(min-width: 1024px)").matches) setFocus({ id: TITLE_ID });
+              if (!isWide()) setFocus({ id: TITLE_ID });
             }}
             onMove={move}
-            onToggleAdd={() => {
-              if (!adding && !window.matchMedia("(min-width: 768px)").matches) setFocus({ id: "workspace-map" });
-              setAdding(!adding);
-            }}
+            onToggleAdd={toggleAdd}
           />
           <FixList stops={stops} checks={checks} problems={problems} onGo={(c: Check) => goTo(c.stopId, c.field)} onGoToProblem={(p) => goTo(p.stopId, p.part === "place" ? "safety" : p.part === "challenge" ? "question" : (p.part ?? (p.stopId ? null : "title")))} />
+          {/* Last in the column, so a longer or shorter list of ideas moves nothing else. */}
+          <div className="hidden lg:block">{quality}</div>
         </section>
         <section id="workspace-map" tabIndex={-1} aria-label="Map" className="h-[60dvh] min-h-[380px] min-w-0 border-y border-themed-border md:h-auto md:min-h-[420px] md:border-x md:border-y-0">
           <WorkspaceMap
@@ -154,9 +209,10 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
             onAdd={add}
           />
         </section>
-        {/* The player preview (B4) takes this column's place while it is on. */}
-        <section aria-label="Stop editor" className="min-w-0 px-5 py-5 md:col-span-2 md:border-t md:border-themed-border lg:col-span-1 lg:overflow-y-auto lg:border-t-0">
-          {stop ? (
+        <section aria-label={previewing && stop ? "Player preview" : "Stop editor"} className="min-w-0 px-5 py-5 md:col-span-2 md:border-t md:border-themed-border lg:col-span-1 lg:overflow-y-auto lg:border-t-0">
+          {stop && previewing ? (
+            <PlayerPreview stops={stops} index={index} hunt={draft.hunt} metadata={saved.metadata} onGo={(to) => store.select(stops[to].id)} onClose={() => preview(false, true)} />
+          ) : stop ? (
             <StopEditor
               key={stop.id}
               stop={stop}
@@ -175,7 +231,10 @@ export function Workspace({ store }: { store: WorkspaceStore }) {
             <p className="m-0 text-base text-themed-muted">Your stop&apos;s place, clue, hints and challenge will show here.</p>
           )}
         </section>
+        {/* Under the editor on narrow screens: above it, a changing list would move the box being typed in. */}
+        <div className="border-t border-themed-border px-5 py-6 md:col-span-2 lg:hidden">{quality}</div>
       </div>
+      {helpOpen && <ShortcutsHelp lettersOn={lettersOn} onLettersOn={setLettersOn} onClose={() => setHelpOpen(false)} />}
     </main>
   );
 }
