@@ -56,6 +56,49 @@ export async function displayAvatarUrl(
   }
 }
 
+/** The slice of a Supabase client the batch needs (kept narrow for tests). */
+export interface AvatarBatchStorage {
+  storage: {
+    from(bucket: string): {
+      createSignedUrls(
+        paths: string[],
+        expiresIn: number
+      ): PromiseLike<{ data: { path: string | null; signedUrl: string }[] | null; error: unknown }>;
+    };
+  };
+}
+
+/**
+ * displayAvatarUrl for a whole list in one request, keyed by the stored
+ * value. A value that can't be shown is absent; never throws.
+ */
+export async function displayAvatarUrls(
+  client: AvatarBatchStorage,
+  values: readonly (string | null)[]
+): Promise<Map<string, string>> {
+  const paths = new Map(
+    values.flatMap((value): [string, string][] => {
+      const path = avatarStoragePath(value);
+      return value && path ? [[value, path]] : [];
+    })
+  );
+  if (paths.size === 0) return new Map();
+  try {
+    const { data } = await client.storage
+      .from(AVATAR_BUCKET)
+      .createSignedUrls([...new Set(paths.values())], SIGNED_URL_SECONDS);
+    const signed = new Map((data ?? []).map((row) => [row.path, row.signedUrl]));
+    return new Map(
+      [...paths].flatMap(([value, path]): [string, string][] => {
+        const url = signed.get(path);
+        return url ? [[value, url]] : [];
+      })
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 /** The slice of a Supabase client the cleanup needs (kept narrow for tests). */
 export interface AvatarCleanupClient {
   storage: {

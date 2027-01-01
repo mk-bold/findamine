@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { ApiError, errorResponse, getAuthUser } from "@/lib/utils/api-auth";
 import { assertTrustedOrigin } from "@/lib/utils/origin";
-import { canSubmitToGallery, clubsEnabled, nextGalleryStatus, type GalleryStatus } from "@/lib/social/clubs";
+import { canSubmitToGallery, galleryEnabled, nextGalleryStatus, type GalleryStatus } from "@/lib/social/gallery";
 
 /**
  * Moderated gallery submission & review policy endpoint (off by default).
@@ -9,7 +9,7 @@ import { canSubmitToGallery, clubsEnabled, nextGalleryStatus, type GalleryStatus
  */
 export async function POST(request: NextRequest) {
   try {
-    if (!clubsEnabled()) throw new ApiError(404, "Not found");
+    if (!galleryEnabled()) throw new ApiError(404, "Not found");
     assertTrustedOrigin(request);
 
     const user = await getAuthUser(request);

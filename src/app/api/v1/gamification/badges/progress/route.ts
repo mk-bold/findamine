@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getAuthUser, errorResponse, ApiError } from "@/lib/utils/api-auth";
+import { canUseWeeklyBoards } from "@/lib/social/weekly-boards";
+import { WEEKLY_WINNER_BADGE, weeklyBoardsEnabled } from "@/lib/social/weekly-flag";
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +22,14 @@ export async function GET(request: NextRequest) {
     const earnedIds = new Set((earned || []).map((e) => e.badge_type_id));
     const earnedMap = new Map((earned || []).map((e) => [e.badge_type_id, e.earned_at]));
 
-    const badges = (allBadges || []).map((badge) => ({
+    // A badge from the weekly boards is not dangled in front of someone who
+    // can't use them. One already earned stays.
+    const showWeekly = weeklyBoardsEnabled() && (await canUseWeeklyBoards(supabase, user));
+    const listed = (allBadges || []).filter(
+      (badge) => badge.code !== WEEKLY_WINNER_BADGE || showWeekly || earnedIds.has(badge.id)
+    );
+
+    const badges = listed.map((badge) => ({
       ...badge,
       earned: earnedIds.has(badge.id),
       earned_at: earnedMap.get(badge.id) || null,

@@ -197,7 +197,7 @@ export default function ProfilePage() {
         <ul className="m-0 list-none overflow-hidden rounded-card border border-themed-border bg-surface p-0">
           <YouLink href={`/profile/${profile.id}`} icon={CircleUserRound} title="Your player page" description="What other players see, limited by your privacy settings" first />
           <YouLink href="/dashboard/badges" icon={Award} title="Badges" description="Everything you've earned and what's next" />
-          <YouLink href="/leaderboard" icon={Trophy} title="Leaderboard" description="Ranked by hunt score from finished hunts" />
+          <YouLink href="/leaderboard?view=all-time" icon={Trophy} title="Leaderboard" description="Ranked by hunt score from finished hunts" />
           {/* Shown only while the journal is released and this account may keep one. */}
           {flags.journal && mayKeepJournal(profile.role) && (
             <YouLink href="/journal" icon={NotebookPen} title="Journal" description="Private notes about what you noticed" />

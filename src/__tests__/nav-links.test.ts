@@ -276,6 +276,16 @@ describe("profileLinksFor (Profile tab settings list)", () => {
     expect(hrefList.indexOf("/settings/privacy")).toBe(hrefList.indexOf("/settings") + 1);
   });
 
+  it("lists Groups between Social and Teams, and only when this account may use it", () => {
+    const hrefList = profileLinksFor("adult", null, { groups: true }).map((l) => l.href);
+    const at = hrefList.indexOf("/groups");
+    expect(hrefList.slice(at - 1, at + 2)).toEqual(["/dashboard/social", "/groups", "/dashboard/teams"]);
+    expect(links("adult")).not.toContain("/groups");
+    expect(profileLinksFor("adult", null, { groups: false }).map((l) => l.href)).not.toContain("/groups");
+    for (const role of ALL_ROLES) expect(tabHrefs(role)).not.toContain("/groups");
+    expect(activeTabHref(tabsFor({ role: "adult" }), "/groups/abc/settings")).toBe("/dashboard/profile");
+  });
+
   it("omits the Privacy row when no user context is given", () => {
     expect(links("adult")).not.toContain("/settings/privacy");
   });

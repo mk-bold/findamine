@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, FileText, Heart, Lock, LogOut, MessageSquare, ScrollText, Settings, ShieldCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, Heart, Lock, LogOut, MessageSquare, ScrollText, Settings, ShieldCheck, Tent, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { profileLinksFor, type NavUser, type ProfileLinkIcon } from "@/components/layout/nav-links";
 import { useSignOut } from "@/components/layout/sign-out";
+import { useClientFlags } from "@/lib/features/client-flags";
 import { cn } from "@/lib/utils/cn";
 
 const ICONS: Record<ProfileLinkIcon, LucideIcon> = {
   settings: Settings,
   privacy: Lock,
   social: Heart,
+  groups: Tent,
   teams: UsersRound,
   rosters: Users,
   admin: ShieldCheck,
@@ -30,7 +32,7 @@ const ROW = "flex min-h-[68px] w-full items-center gap-3.5 px-4 py-3 text-left t
  */
 export function SettingsList({ role, user }: { role: string; user?: Pick<NavUser, "privacy_friction" | "metadata"> | null }) {
   const { signOut, signingOut, error } = useSignOut();
-  const links = profileLinksFor(role, user);
+  const links = profileLinksFor(role, user, { groups: useClientFlags().groups });
 
   return (
     <nav aria-label="Profile and settings" className="mt-7">

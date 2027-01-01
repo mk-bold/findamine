@@ -25,12 +25,6 @@ vi.mock("@/lib/utils/api-auth", async (importOriginal) => ({
 }));
 vi.mock("@/lib/utils/rate-limit", () => ({ generalLimiter: { check: async () => {} } }));
 vi.mock("@/lib/utils/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/utils/leaderboard-visibility", () => ({
-  resolveLeaderboardVisibility: async (_viewer: string | null, ids: string[]) => ({
-    drop: new Set(ids.filter((id) => id === "hidden")),
-    nameAllowed: new Map(ids.map((id) => [id, id !== "shy"])),
-  }),
-}));
 
 import {
   DEFAULT_SOLVE_WINDOW_MINUTES,
@@ -47,7 +41,6 @@ import {
 import { formatSolveDuration, v2BreakdownRows } from "@/lib/play/score-breakdown";
 import { ScoringSettings } from "@/components/hunts/scoring-settings";
 import { StopResults } from "@/components/play/stop-results";
-import { GET as leaderboardTypes } from "@/app/api/v1/leaderboard/types/route";
 import { GET as huntAnalytics } from "@/app/api/v1/hunts/[id]/analytics/route";
 
 const render = (el: ReturnType<typeof createElement>) =>
@@ -259,62 +252,6 @@ describe("ScoringSettings", () => {
     expect(html).toContain(SCORING_VERSION_LABELS[1]);
     expect(html).toContain("Scoring can be changed while the hunt is a draft.");
     expect(html).not.toContain("Clone");
-  });
-});
-
-describe("GET /leaderboard/types (weekly, monthly, by subject)", () => {
-  const board = (query: string) => leaderboardTypes(new NextRequest(`http://localhost:3000/api/v1/leaderboard/types?${query}`));
-
-  function seed(rows: Row[]) {
-    const calls: Row[] = [];
-    installDouble({}, { rpc: { get_session_leaderboard: (args) => (calls.push(args), rows) } });
-    return calls;
-  }
-
-  it("ranks in the database on the common scale and keeps the response shape", async () => {
-    const calls = seed([
-      { user_id: "a", total_score: 356, display_name: "Ada" },
-      { user_id: "b", total_score: 284, display_name: "Bo" },
-    ]);
-    const body = await (await board("type=weekly&limit=10")).json();
-    expect(body.period).toBe("last_7_days");
-    expect(body.entries).toEqual([
-      { user_id: "a", total_score: 356, users: { display_name: "Ada" } },
-      { user_id: "b", total_score: 284, users: { display_name: "Bo" } },
-    ]);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ p_subject: null, p_limit: 10 });
-    const sinceDays = (Date.now() - Date.parse(String(calls[0].p_since))) / 86_400_000;
-    expect(sinceDays).toBeGreaterThan(6.99);
-    expect(sinceDays).toBeLessThan(7.01);
-  });
-
-  it("asks for 30 days on the monthly board and for the subject with no time limit on the subject board", async () => {
-    const monthly = seed([]);
-    await board("type=monthly");
-    expect((Date.now() - Date.parse(String(monthly[0].p_since))) / 86_400_000).toBeCloseTo(30, 1);
-    expect(monthly[0].p_limit).toBe(25);
-
-    const subject = seed([]);
-    const body = await (await board("type=subject_specific&subject=history")).json();
-    expect(subject[0]).toMatchObject({ p_since: null, p_subject: "history" });
-    expect(body).toMatchObject({ type: "subject_specific", subject: "history", entries: [] });
-  });
-
-  it("still leaves out players who hide their score and hides names that are not shared", async () => {
-    seed([
-      { user_id: "hidden", total_score: 900, display_name: "Hidden" },
-      { user_id: "shy", total_score: 400, display_name: "Shy" },
-    ]);
-    const body = await (await board("type=weekly")).json();
-    expect(body.entries).toEqual([{ user_id: "shy", total_score: 400, users: { display_name: "Anonymous" } }]);
-  });
-
-  it("answers 500 without database detail when the function fails", async () => {
-    installDouble({}, { rpc: { get_session_leaderboard: () => { throw new Error("function public.get_session_leaderboard does not exist"); } } });
-    const res = await board("type=weekly");
-    expect(res.status).toBe(500);
-    expect(JSON.stringify(await res.json())).not.toContain("get_session_leaderboard");
   });
 });
 

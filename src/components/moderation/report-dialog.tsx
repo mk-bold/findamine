@@ -6,7 +6,7 @@ import { m } from "framer-motion";
 import { backdrop, dialog } from "@/lib/motion";
 import { socialErrorMessage } from "@/lib/social/friends";
 
-export type ReportTargetType = "message" | "kudos" | "user" | "hunt" | "wall_post" | "shoutout" | "review";
+export type ReportTargetType = "message" | "kudos" | "user" | "hunt" | "wall_post" | "shoutout" | "review" | "group";
 
 export const REPORT_REASONS = [
   { key: "mean_hurtful", label: "Mean or hurtful" },
@@ -34,9 +34,27 @@ interface ReportDialogProps {
 const OPTION =
   "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-themed-border bg-surface px-3 text-base text-themed-text transition-colors hover:bg-themed-bg has-[:checked]:border-brand has-[:checked]:bg-brand/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand";
 
+/** Tab from the last control goes to the first, and back. A radio group is one stop, at the chosen option or its ends. */
+function keepTabInside(e: KeyboardEvent, panel: HTMLElement) {
+  const radios = [...panel.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+  const chosen = radios.find((r) => r.checked);
+  const stops = [...panel.querySelectorAll<HTMLElement>("input, textarea, button")].filter(
+    (el) => !(el as HTMLButtonElement).disabled && !(chosen && radios.includes(el as HTMLInputElement) && el !== chosen)
+  );
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const active = document.activeElement;
+  const atStart = active === first || (!chosen && radios.includes(active as HTMLInputElement)) || !panel.contains(active);
+  if (e.shiftKey ? atStart : active === last || !panel.contains(active)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first)?.focus();
+  }
+}
+
 /**
- * Report a chat message, kudos, player or hunt for moderator review, with an
- * optional "also block" in the same step.
+ * Report a chat message, kudos, player, hunt or group for moderator review, with
+ * an optional "also block" in the same step. Focus stays inside while it is open
+ * and goes back to where it was afterwards.
  */
 export default function ReportDialog({
   targetType,
@@ -53,11 +71,18 @@ export default function ReportDialog({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const firstRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
     firstRef.current?.focus();
+    return () => previous?.focus?.();
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      if (e.key === "Tab" && panelRef.current) keepTabInside(e, panelRef.current);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -107,6 +132,7 @@ export default function ReportDialog({
       }}
     >
       <m.div
+        ref={panelRef}
         variants={dialog}
         className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-themed-border bg-surface p-5 shadow-xl"
       >
@@ -117,7 +143,8 @@ export default function ReportDialog({
           </h2>
         </div>
         <p className="mb-4 text-sm text-themed-muted">
-          A moderator reviews every report. The person won&apos;t know you reported them.
+          A moderator reviews every report.{" "}
+          {targetType === "group" ? "Nobody in the group will know you reported it." : "The person won't know you reported them."}
         </p>
 
         <fieldset className="space-y-2">

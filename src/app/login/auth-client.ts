@@ -11,17 +11,24 @@ export type PostResult =
   | { ok: false; status: number; error: string };
 
 /**
- * POST JSON and always come back with something a form can show: a network
+ * Send a request and always come back with something a form can show: a network
  * failure, a non-JSON error page and an API error all become `{ ok: false }`.
  * Never throws, so a form can't be left stuck in its loading state.
  */
-export async function postJson(url: string, body: unknown, fallbackError: string): Promise<PostResult> {
+export async function requestJson(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  url: string,
+  body: unknown,
+  fallbackError: string
+): Promise<PostResult> {
   let res: Response;
   try {
     res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      method,
+      ...(method === "GET" ? { cache: "no-store" } : null),
+      ...(body === undefined
+        ? null
+        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
   } catch {
     return { ok: false, status: 0, error: NETWORK_ERROR_MESSAGE };
@@ -46,6 +53,11 @@ export async function postJson(url: string, body: unknown, fallbackError: string
     return { ok: false, status: res.status, error: "Something went wrong on our end. Please try again in a moment." };
   }
   return { ok: false, status: res.status, error: fallbackError };
+}
+
+/** requestJson for the usual case. */
+export function postJson(url: string, body: unknown, fallbackError: string): Promise<PostResult> {
+  return requestJson("POST", url, body, fallbackError);
 }
 
 interface SupabaseAuthErrorLike {
