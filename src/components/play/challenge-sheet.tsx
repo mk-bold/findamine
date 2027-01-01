@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Lightbulb, ThumbsDown, ThumbsUp } from "lucide-react";
 import ChallengeInput from "@/components/play/challenge-input";
+import { ChallengeHeading } from "@/components/play/challenge/challenge-heading";
 import { PlaySheet } from "@/components/play/play-sheet";
 import { Button } from "@/components/ui/button";
 import { ReportProblem } from "@/components/play/report-problem";
@@ -10,19 +11,6 @@ import { questionOf } from "@/components/play/challenge/types";
 import type { StopFlow } from "@/lib/play/use-stop-flow";
 import { attemptStatus, maxAttemptsForMode } from "@/lib/hunts/attempt-limits";
 import type { Find } from "@/lib/play/play-types";
-
-const TYPE_LABELS: Record<string, string> = {
-  multiple_choice: "Multiple choice",
-  numeric_entry: "Number",
-  sorting_ordering: "Put in order",
-  photo_observation: "Photo",
-  sketch_draw: "Sketch",
-  audio_response: "Voice answer",
-  short_text: "Short answer",
-  creative_writing: "Writing",
-  data_collection: "Data collection",
-  team_debate: "Team debate",
-};
 
 const RATE_CLASS =
   "inline-flex h-12 w-12 items-center justify-center rounded-xl border border-themed-border bg-white text-ink transition-colors hover:bg-themed-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
@@ -44,11 +32,6 @@ export function ChallengeSheet({ huntId, stopNumber, find, flow, errorSlot }: Ch
   const type = find?.tasks?.challenge_type || "short_text";
   const content = find?.tasks?.content || {};
   const question = questionOf(content);
-  const title = find?.tasks?.title || "";
-  // The question is the heading when there is one; otherwise the task title is,
-  // and the input shows its own default prompt.
-  const heading = question || title || "Challenge";
-  const showTitleLine = !!question && !!title && title !== question;
 
   // Medium and Hard hunts: the challenge arrives only once the player has. An
   // empty answer box here would let them answer a question they can't see.
@@ -67,16 +50,7 @@ export function ChallengeSheet({ huntId, stopNumber, find, flow, errorSlot }: Ch
   return (
     <PlaySheet label={`Stop ${stopNumber} challenge`} topDvh={24}>
       {errorSlot}
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-bold uppercase tracking-[0.04em] text-juniper-deep">
-          Stop {stopNumber} · {TYPE_LABELS[type] ?? "Challenge"}
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        {showTitleLine && <p className="text-base font-semibold">{title}</p>}
-        <h2 className="m-0 font-[family-name:var(--font-display)] text-[26px] font-semibold leading-[1.2]">{heading}</h2>
-      </div>
+      <ChallengeHeading stopNumber={stopNumber} type={type} title={find?.tasks?.title || ""} content={content} />
 
       {hints.hintText && (
         <div className="rounded-2xl bg-sky-tint p-4">

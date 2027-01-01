@@ -13,15 +13,22 @@ export interface Token {
 
 const TOKEN = /[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu;
 
+/** Most words: nothing to fold but the case. The checker runs while someone types, so this is worth the shortcut. */
+const PLAIN_WORD = /^[A-Za-z]+$/;
+
 export function normalizeWord(raw: string): string {
-  const word = raw
+  const word = PLAIN_WORD.test(raw) ? raw.toLowerCase() : foldWord(raw);
+  return word === "saint" ? "st" : word;
+}
+
+function foldWord(raw: string): string {
+  return raw
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .replace(/’/g, "'")
     .toLowerCase()
     .replace(/'s$/, "")
     .replace(/'/g, "");
-  return word === "saint" ? "st" : word;
 }
 
 export function tokenize(text: string): Token[] {
@@ -63,9 +70,21 @@ export function overlap(needle: string, haystack: string): number {
   return wanted.filter((w) => have.has(w)).length / wanted.length;
 }
 
+const FLAT_KEPT = 500;
+const flatCache = new Map<string, string>();
+
+/** The text's words in one line. Remembered, because each stop's text is searched for dozens of phrases. */
+function flat(text: string): string {
+  const known = flatCache.get(text);
+  if (known !== undefined) return known;
+  const words = ` ${tokenize(text).map((t) => t.norm).join(" ")} `;
+  if (flatCache.size >= FLAT_KEPT) flatCache.clear();
+  flatCache.set(text, words);
+  return words;
+}
+
 /** Whether `phrase` appears in `text` as whole words, ignoring case and punctuation. */
 export function containsPhrase(text: string, phrase: string): boolean {
-  const flat = (s: string) => ` ${tokenize(s).map((t) => t.norm).join(" ")} `;
   const wanted = flat(phrase);
   return wanted.trim() !== "" && flat(text).includes(wanted);
 }

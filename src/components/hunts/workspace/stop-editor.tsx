@@ -190,7 +190,7 @@ function PrimerFields({ stop, error, needed, onPart }: { stop: Stop; error?: str
   const { title, text } = stop.primer;
   return (
     <Details summary="Primer" detail={title.trim() || text.trim() ? title.trim() || "Written" : "Optional"} forceOpen={!!error || needed}>
-      <p className="m-0 text-sm text-themed-muted">Something to read at the stop before the challenge. Put the facts the answer depends on here.</p>
+      <p className="m-0 text-sm text-themed-muted">Players read this before they get the clue, so don&apos;t give the place away. Put the facts the answer depends on here.</p>
       <Field id="workspace-primer-title" label="Primer title">
         <input id="workspace-primer-title" value={title} autoComplete="off" onChange={(e) => onPart("primer", { title: e.target.value }, "title")} className={INPUT_CLASS} />
       </Field>

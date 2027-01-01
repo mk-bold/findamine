@@ -96,7 +96,7 @@ describe("who gets the new builder", () => {
   });
 
   it("leads back to the old screens", () => {
-    const header = html(createElement(WorkspaceHeader, { huntId: "h1", title: "T", save: { kind: "saved" }, canUndo: false, settingsOpen: false, toFix: 2, onTitle: noop, onUndo: noop, onToggleSettings: noop, onShowFixes: noop }));
+    const header = html(createElement(WorkspaceHeader, { huntId: "h1", title: "T", save: { kind: "saved" }, canUndo: false, settingsOpen: false, previewing: false, canPreview: true, toFix: 2, onTitle: noop, onUndo: noop, onToggleSettings: noop, onTogglePreview: noop, onShowShortcuts: noop, onShowFixes: noop }));
     expect(header).toMatch(/href="\/dashboard\/hunts\/h1"[^>]*>Hunt page</);
   });
 });

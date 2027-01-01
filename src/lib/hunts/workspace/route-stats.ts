@@ -2,7 +2,7 @@ import { CHALLENGE_MINUTES, DETOUR_FACTOR, MINUTES_PER_STOP, WALK_METERS_PER_MIN
 import { distanceMeters } from "@/lib/play/geo-filter";
 import type { Stop } from "./types";
 
-const METERS_PER_MILE = 1609.344;
+export const METERS_PER_MILE = 1609.344;
 
 export interface RouteStats {
   minutes: number;
