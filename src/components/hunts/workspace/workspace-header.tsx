@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Undo2 } from "lucide-react";
+import { Keyboard, Undo2 } from "lucide-react";
 import type { SaveState } from "@/lib/hunts/workspace/store";
 import { cn } from "@/lib/utils/cn";
 import { fieldId, OUTLINE_BUTTON_CLASS } from "./fields";
@@ -28,15 +28,21 @@ interface WorkspaceHeaderProps {
   save: SaveState;
   canUndo: boolean;
   settingsOpen: boolean;
+  previewing: boolean;
+  canPreview: boolean;
   /** Null while the checker is loading. */
   toFix: number | null;
   onTitle: (title: string) => void;
   onUndo: () => void;
   onToggleSettings: () => void;
+  onTogglePreview: () => void;
+  onShowShortcuts: () => void;
   onShowFixes: () => void;
 }
 
-export function WorkspaceHeader({ huntId, title, save, canUndo, settingsOpen, toFix, onTitle, onUndo, onToggleSettings, onShowFixes }: WorkspaceHeaderProps) {
+export function WorkspaceHeader(props: WorkspaceHeaderProps) {
+  const { huntId, title, save, canUndo, settingsOpen, previewing, canPreview, toFix } = props;
+  const { onTitle, onUndo, onToggleSettings, onTogglePreview, onShowShortcuts, onShowFixes } = props;
   const trouble = save.kind === "blocked" || save.kind === "failed" || save.kind === "locked";
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-themed-border bg-surface px-4 py-3 lg:px-5">
@@ -59,14 +65,26 @@ export function WorkspaceHeader({ huntId, title, save, canUndo, settingsOpen, to
       </div>
       <span className={cn("ml-auto text-sm md:ml-0", trouble ? "font-semibold text-brand-dark" : "text-themed-muted")}>{saveLabel(save)}</span>
       <div className="flex flex-1 basis-full flex-wrap gap-2 md:flex-none md:basis-auto">
-        <button type="button" onClick={onUndo} disabled={!canUndo} className={OUTLINE_BUTTON_CLASS}>
+        {/* Only where there is something better than a finger: a phone has no keys to press. */}
+        <button type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" aria-keyshortcuts="?" onClick={onShowShortcuts} className={cn(OUTLINE_BUTTON_CLASS, "hidden w-11 px-0 any-pointer-fine:inline-flex")}>
+          <Keyboard className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button type="button" aria-keyshortcuts="Control+Z Meta+Z" onClick={onUndo} disabled={!canUndo} className={OUTLINE_BUTTON_CLASS}>
           <Undo2 className="h-4 w-4" aria-hidden="true" />
           Undo
         </button>
         <button type="button" aria-expanded={settingsOpen} aria-controls="workspace-settings" onClick={onToggleSettings} className={OUTLINE_BUTTON_CLASS}>
           Settings
         </button>
-        {/* Preview (B4) goes here. */}
+        <button
+          type="button"
+          aria-keyshortcuts="P"
+          onClick={onTogglePreview}
+          disabled={!canPreview}
+          className={cn(OUTLINE_BUTTON_CLASS, previewing && "border-ink bg-ink text-white hover:bg-ink-raised")}
+        >
+          {previewing ? "Back to editing" : "Preview"}
+        </button>
         {toFix ? (
           <button type="button" onClick={onShowFixes} className={cn(OUTLINE_BUTTON_CLASS, "flex-1 bg-themed-border md:flex-none")}>
             {toFix === 1 ? "1 thing to fix" : `${toFix} things to fix`}
